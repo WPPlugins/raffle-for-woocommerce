@@ -1,0 +1,258 @@
+<?php
+/**
+ * Automatic winner selection via WP-Cron.
+ *
+ * Checks for expired raffles and triggers automatic winner draws
+ * when raffles are configured to select winners automatically.
+ *
+ * @package RaffleForWooCommerce
+ * @since   1.0.0
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Runs scheduled automatic winner draws via WP-Cron.
+ *
+ * @since 1.0.0
+ */
+class RFWC_Scheduler {
+
+	/**
+	 * Constructor.
+	 *
+	 * @since 1.0.0
+	 */
+	public function __construct() {
+		$this->init_hooks();
+	}
+
+	/**
+	 * Initialize hooks.
+	 *
+	 * @since 1.0.0
+	 */
+	private function init_hooks() {
+		// Schedule cron events on plugin load.
+		add_action( 'init', array( $this, 'schedule_events' ) );
+
+		// Handle scheduled winner selection.
+		add_action( 'rfwc_check_expired_raffles', array( $this, 'process_expired_raffles' ) );
+
+		// Handle individual raffle drawing.
+		add_action( 'rfwc_auto_draw_raffle', array( $this, 'auto_draw_raffle' ), 10, 1 );
+	}
+
+	/**
+	 * Schedule recurring events.
+	 *
+	 * @since 1.0.0
+	 */
+	public function schedule_events() {
+		// Schedule hourly check for expired raffles.
+		if ( ! wp_next_scheduled( 'rfwc_check_expired_raffles' ) ) {
+			wp_schedule_event( time(), 'hourly', 'rfwc_check_expired_raffles' );
+		}
+	}
+
+	/**
+	 * Process expired raffles.
+	 *
+	 * Finds raffles that have ended and need winner selection.
+	 *
+	 * @since 1.0.0
+	 */
+	public function process_expired_raffles() {
+		// Get raffles that have ended and haven't been drawn.
+		$args = array(
+			'post_type'      => 'product',
+			'post_status'    => 'publish',
+			'posts_per_page' => 50,
+			'tax_query'      => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query
+				array(
+					'taxonomy' => 'product_type',
+					'field'    => 'slug',
+					'terms'    => 'raffle',
+				),
+			),
+			'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+				'relation' => 'AND',
+				array(
+					'key'     => '_rfwc_auto_draw',
+					'value'   => 'yes',
+					'compare' => '=',
+				),
+				array(
+					'key'     => '_rfwc_status',
+					'compare' => 'NOT EXISTS',
+				),
+			),
+		);
+
+		$raffles = get_posts( $args );
+
+		foreach ( $raffles as $raffle ) {
+			$product = wc_get_product( $raffle->ID );
+
+			if ( ! $product || 'raffle' !== $product->get_type() ) {
+				continue;
+			}
+
+			// Check if raffle has ended.
+			if ( ! $product->has_ended() ) {
+				continue;
+			}
+
+			// Check if already has winners.
+			if ( RFWC_Winner::raffle_has_winners( $raffle->ID ) ) {
+				continue;
+			}
+
+			// Schedule single event for this raffle draw.
+			if ( ! wp_next_scheduled( 'rfwc_auto_draw_raffle', array( $raffle->ID ) ) ) {
+				wp_schedule_single_event( time(), 'rfwc_auto_draw_raffle', array( $raffle->ID ) );
+			}
+		}
+	}
+
+	/**
+	 * Automatically draw winners for a raffle.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int $raffle_id Raffle product ID.
+	 */
+	public function auto_draw_raffle( $raffle_id ) {
+		$product = wc_get_product( $raffle_id );
+
+		if ( ! $product || 'raffle' !== $product->get_type() ) {
+			$this->log_error( $raffle_id, 'Invalid raffle product.' );
+			return;
+		}
+
+		// Double-check raffle has ended.
+		if ( ! $product->has_ended() ) {
+			return;
+		}
+
+		// Check if already has winners.
+		if ( RFWC_Winner::raffle_has_winners( $raffle_id ) ) {
+			return;
+		}
+
+		// Get number of winners and selection method.
+		$num_winners = absint( $product->get_meta( '_rfwc_number_of_winners' ) );
+		$num_winners = $num_winners > 0 ? $num_winners : 1;
+		$method      = get_option( 'rfwc_default_selection_method', 'secure_random' );
+
+		// Perform the draw.
+		$result = RFWC_Winner_Selector::select_winners( $raffle_id, $num_winners, $method, true );
+
+		if ( is_wp_error( $result ) ) {
+			$this->log_error( $raffle_id, $result->get_error_message() );
+			return;
+		}
+
+		// Log success.
+		$this->log_success(
+			$raffle_id,
+			sprintf(
+				/* translators: %d: number of winners */
+				_n(
+					'Automatic draw completed: %d winner selected.',
+					'Automatic draw completed: %d winners selected.',
+					count( $result ),
+					'raffle-for-woocommerce'
+				),
+				count( $result )
+			)
+		);
+	}
+
+	/**
+	 * Schedule a single raffle draw.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int    $raffle_id Raffle ID.
+	 * @param string $datetime  Datetime string for when to draw.
+	 */
+	public static function schedule_draw( $raffle_id, $datetime ) {
+		$timestamp = strtotime( $datetime );
+
+		if ( ! $timestamp || $timestamp < time() ) {
+			return false;
+		}
+
+		// Clear any existing scheduled draws for this raffle.
+		self::unschedule_draw( $raffle_id );
+
+		// Schedule the new draw.
+		return wp_schedule_single_event( $timestamp, 'rfwc_auto_draw_raffle', array( $raffle_id ) );
+	}
+
+	/**
+	 * Unschedule a raffle draw.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int $raffle_id Raffle ID.
+	 */
+	public static function unschedule_draw( $raffle_id ) {
+		$timestamp = wp_next_scheduled( 'rfwc_auto_draw_raffle', array( $raffle_id ) );
+
+		if ( $timestamp ) {
+			wp_unschedule_event( $timestamp, 'rfwc_auto_draw_raffle', array( $raffle_id ) );
+		}
+	}
+
+	/**
+	 * Log error to raffle audit trail.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int    $raffle_id Raffle ID.
+	 * @param string $message   Error message.
+	 */
+	private function log_error( $raffle_id, $message ) {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+		$wpdb->insert(
+			esc_sql( $wpdb->prefix . 'rfwc_log' ),
+			array(
+				'raffle_id' => $raffle_id,
+				'action'    => 'auto_draw_error',
+				'message'   => $message,
+				'user_id'   => 0,
+			),
+			array( '%d', '%s', '%s', '%d' )
+		);
+	}
+
+	/**
+	 * Log success to raffle audit trail.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int    $raffle_id Raffle ID.
+	 * @param string $message   Success message.
+	 */
+	private function log_success( $raffle_id, $message ) {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+		$wpdb->insert(
+			esc_sql( $wpdb->prefix . 'rfwc_log' ),
+			array(
+				'raffle_id' => $raffle_id,
+				'action'    => 'auto_draw_success',
+				'message'   => $message,
+				'user_id'   => 0,
+			),
+			array( '%d', '%s', '%s', '%d' )
+		);
+	}
+}

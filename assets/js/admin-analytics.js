@@ -1,0 +1,338 @@
+/**
+ * Admin Analytics JavaScript.
+ *
+ * @package RaffleForWooCommerce
+ * @since   1.0.0
+ */
+
+(function ($) {
+  "use strict";
+
+  var RFWAnalytics = {
+    ticketsChart: null,
+    giftChart: null,
+
+    /**
+     * Initialize the analytics dashboard.
+     */
+    init: function () {
+      this.bindEvents();
+      this.loadData();
+    },
+
+    /**
+     * Bind event handlers.
+     */
+    bindEvents: function () {
+      $("#rfwc-refresh-analytics").on("click", this.loadData.bind(this));
+      $("#rfwc-raffle-filter, #rfwc-date-range-filter").on(
+        "change",
+        this.loadData.bind(this)
+      );
+      $("#rfwc-export-csv").on("click", this.exportCSV.bind(this));
+    },
+
+    /**
+     * Load analytics data via AJAX.
+     */
+    loadData: function () {
+      var self = this;
+
+      // Show loading state.
+      $(
+        "#stat-total-tickets, #stat-total-revenue, #stat-gift-tickets, #stat-unique-customers"
+      ).text("-");
+      $("#top-raffles-table, #top-purchasers-table").html(
+        '<tr><td colspan="4">' + rfwc_analytics.i18n.loading + "</td></tr>"
+      );
+
+      $.ajax({
+        url: rfwc_analytics.ajax_url,
+        type: "POST",
+        data: {
+          action: "rfwc_get_analytics_data",
+          nonce: rfwc_analytics.nonce,
+          raffle_id: $("#rfwc-raffle-filter").val(),
+          date_range: $("#rfwc-date-range-filter").val(),
+        },
+        success: function (response) {
+          if (response.success) {
+            self.updateStats(response.data.stats);
+            self.updateCharts(response.data.chart_data, response.data.stats);
+            self.updateTopRaffles(response.data.top_raffles);
+            self.updateTopPurchasers(response.data.top_purchasers);
+          }
+        },
+        error: function () {
+          console.error("Failed to load analytics data.");
+        },
+      });
+    },
+
+    /**
+     * Update statistics display.
+     *
+     * @param {Object} stats Statistics data.
+     */
+    updateStats: function (stats) {
+      $("#stat-total-tickets").text(this.formatNumber(stats.total_tickets));
+      $("#stat-total-revenue").html(stats.total_revenue);
+      $("#stat-gift-tickets").text(
+        this.formatNumber(stats.gift_tickets) +
+          " (" +
+          stats.gift_percentage +
+          "%)"
+      );
+      $("#stat-unique-customers").text(
+        this.formatNumber(stats.unique_customers)
+      );
+    },
+
+    /**
+     * Update charts.
+     *
+     * @param {Object} chartData Chart data.
+     * @param {Object} stats     Statistics data.
+     */
+    updateCharts: function (chartData, stats) {
+      this.updateTicketsChart(chartData);
+      this.updateGiftChart(stats);
+    },
+
+    /**
+     * Update tickets over time chart.
+     *
+     * @param {Object} data Chart data.
+     */
+    updateTicketsChart: function (data) {
+      var ctx = document.getElementById("tickets-chart");
+      if (!ctx) {
+        return;
+      }
+
+      // Destroy existing chart.
+      if (this.ticketsChart) {
+        this.ticketsChart.destroy();
+      }
+
+      // Check for empty data.
+      if (!data.labels || data.labels.length === 0) {
+        ctx.parentElement.innerHTML =
+          '<p style="text-align: center; padding: 40px; color: #646970;">' +
+          rfwc_analytics.i18n.no_data +
+          "</p>";
+        return;
+      }
+
+      this.ticketsChart = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels: data.labels,
+          datasets: [
+            {
+              label: rfwc_analytics.i18n.tickets_sold,
+              data: data.totals,
+              borderColor: "#7f54b3",
+              backgroundColor: "rgba(127, 84, 179, 0.1)",
+              fill: true,
+              tension: 0.3,
+            },
+            {
+              label: rfwc_analytics.i18n.gift_purchases,
+              data: data.gifts,
+              borderColor: "#e91e63",
+              backgroundColor: "transparent",
+              borderDash: [5, 5],
+              tension: 0.3,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: {
+            duration: 1000,
+            easing: "easeOutQuart",
+          },
+          plugins: {
+            legend: {
+              position: "top",
+            },
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              ticks: {
+                precision: 0,
+              },
+            },
+          },
+        },
+      });
+    },
+
+    /**
+     * Update gift vs self purchases chart.
+     *
+     * @param {Object} stats Statistics data.
+     */
+    updateGiftChart: function (stats) {
+      var ctx = document.getElementById("gift-chart");
+      if (!ctx) {
+        return;
+      }
+
+      // Destroy existing chart.
+      if (this.giftChart) {
+        this.giftChart.destroy();
+      }
+
+      // Check for empty data.
+      if (stats.total_tickets === 0) {
+        ctx.parentElement.querySelector("canvas").style.display = "none";
+        return;
+      }
+
+      ctx.style.display = "block";
+
+      this.giftChart = new Chart(ctx, {
+        type: "doughnut",
+        data: {
+          labels: [
+            rfwc_analytics.i18n.gift_purchases,
+            rfwc_analytics.i18n.self_purchases,
+          ],
+          datasets: [
+            {
+              data: [stats.gift_tickets, stats.self_tickets],
+              backgroundColor: ["#e91e63", "#7f54b3"],
+              borderWidth: 0,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: {
+            duration: 1000,
+            easing: "easeOutQuart",
+            animateRotate: true,
+            animateScale: true,
+          },
+          plugins: {
+            legend: {
+              position: "bottom",
+            },
+          },
+          cutout: "60%",
+        },
+      });
+    },
+
+    /**
+     * Update top raffles table.
+     *
+     * @param {Array} raffles Top raffles data.
+     */
+    updateTopRaffles: function (raffles) {
+      var $tbody = $("#top-raffles-table");
+      $tbody.empty();
+
+      if (!raffles || raffles.length === 0) {
+        $tbody.html(
+          '<tr><td colspan="4">' + rfwc_analytics.i18n.no_data + "</td></tr>"
+        );
+        return;
+      }
+
+      raffles.forEach(function (raffle) {
+        var statusClass = raffle.status.class || "";
+        var row = "<tr>";
+        row +=
+          '<td><a href="' + raffle.edit_url + '">' + raffle.name + "</a></td>";
+        row += "<td>" + raffle.ticket_count + "</td>";
+        row += "<td>" + raffle.revenue + "</td>";
+        row +=
+          '<td><span class="rfwc-status-badge ' +
+          statusClass +
+          '">' +
+          raffle.status.label +
+          "</span></td>";
+        row += "</tr>";
+        $tbody.append(row);
+      });
+    },
+
+    /**
+     * Update top purchasers table.
+     *
+     * @param {Array} purchasers Top purchasers data.
+     */
+    updateTopPurchasers: function (purchasers) {
+      var $tbody = $("#top-purchasers-table");
+      $tbody.empty();
+
+      if (!purchasers || purchasers.length === 0) {
+        $tbody.html(
+          '<tr><td colspan="4">' + rfwc_analytics.i18n.no_data + "</td></tr>"
+        );
+        return;
+      }
+
+      purchasers.forEach(function (purchaser) {
+        var row = "<tr>";
+        row += "<td>" + purchaser.name + "</td>";
+        row += "<td>" + purchaser.ticket_count + "</td>";
+        row += "<td>" + purchaser.spent + "</td>";
+        row += "<td>" + purchaser.gift_count + "</td>";
+        row += "</tr>";
+        $tbody.append(row);
+      });
+    },
+
+    /**
+     * Export analytics to CSV.
+     */
+    exportCSV: function () {
+      var $btn = $("#rfwc-export-csv");
+      $btn.prop("disabled", true).text(rfwc_analytics.i18n.loading);
+
+      $.ajax({
+        url: rfwc_analytics.ajax_url,
+        type: "POST",
+        data: {
+          action: "rfwc_export_analytics",
+          nonce: rfwc_analytics.nonce,
+          raffle_id: $("#rfwc-raffle-filter").val(),
+          date_range: $("#rfwc-date-range-filter").val(),
+        },
+        success: function (response) {
+          if (response.success) {
+            // Trigger download.
+            window.location.href = response.data.download_url;
+          }
+          $btn.prop("disabled", false).text("Export CSV");
+        },
+        error: function () {
+          alert("Export failed. Please try again.");
+          $btn.prop("disabled", false).text("Export CSV");
+        },
+      });
+    },
+
+    /**
+     * Format number with comma separators.
+     *
+     * @param {number} num The number to format.
+     * @return {string} Formatted number.
+     */
+    formatNumber: function (num) {
+      return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    },
+  };
+
+  // Initialize on document ready.
+  $(function () {
+    RFWAnalytics.init();
+  });
+})(jQuery);

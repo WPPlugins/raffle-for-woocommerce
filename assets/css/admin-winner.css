@@ -1,0 +1,274 @@
+/**
+ * Admin Winner Selection Styles.
+ *
+ * @package RaffleForWooCommerce
+ * @since   1.0.0
+ */
+
+.rfwc-winner-selection-wrap {
+	padding: 12px;
+}
+
+/* Stats boxes */
+.rfwc-winner-stats {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 12px;
+	margin-bottom: 20px;
+}
+
+.rfwc-stat-box {
+	background: #f8f9fa;
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+	padding: 12px;
+	text-align: center;
+}
+
+.rfwc-stat-number {
+	display: block;
+	font-size: 24px;
+	font-weight: 600;
+	color: #7f54b3;
+	line-height: 1.2;
+}
+
+.rfwc-stat-label {
+	display: block;
+	font-size: 11px;
+	color: #646970;
+	text-transform: uppercase;
+	letter-spacing: 0.5px;
+	margin-top: 4px;
+}
+
+/* Winners list */
+.rfwc-winners-list {
+	margin-top: 16px;
+}
+
+.rfwc-winners-list h4 {
+	margin: 0 0 12px;
+	font-size: 13px;
+	font-weight: 600;
+}
+
+.rfwc-winners-list .wp-list-table {
+	margin-bottom: 16px;
+}
+
+.rfwc-winners-list .column-tier {
+	width: 50px;
+}
+
+.rfwc-winners-list .column-status {
+	width: 80px;
+}
+
+.rfwc-winners-list .column-actions {
+	width: 140px;
+}
+
+.rfwc-prize-tier {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 26px;
+	height: 26px;
+	background: #7f54b3;
+	color: #fff;
+	border-radius: 50%;
+	font-weight: 600;
+	font-size: 12px;
+}
+
+/* WooCommerce status badges */
+.rfwc-winners-list mark.order-status {
+	display: inline-block;
+}
+
+/* Action buttons */
+.rfwc-winners-list .button-small {
+	margin: 2px;
+}
+
+/* Clear winners */
+.rfwc-clear-winners-wrap {
+	margin-top: 12px;
+	padding-top: 12px;
+	border-top: 1px solid #dcdcde;
+}
+
+.rfwc-clear-winners-wrap .button {
+	margin-right: 8px;
+}
+
+.rfwc-clear-winners-wrap .description {
+	color: #d63638;
+	font-style: normal;
+}
+
+/* Draw section */
+.rfwc-draw-section h4,
+.rfwc-manual-section h4 {
+	margin: 0 0 12px;
+	font-size: 13px;
+	font-weight: 600;
+}
+
+/* Form fields - WooCommerce style */
+.rfwc-winner-selection-wrap .form-field {
+	margin-bottom: 12px;
+}
+
+.rfwc-winner-selection-wrap .form-field label {
+	display: block;
+	margin-bottom: 4px;
+	font-weight: 400;
+}
+
+.rfwc-winner-selection-wrap .form-field input.rfwc-field,
+.rfwc-winner-selection-wrap .form-field select.rfwc-field {
+	width: 300px !important;
+	max-width: 100% !important;
+	box-sizing: border-box;
+}
+
+.rfwc-winner-selection-wrap .form-field .description {
+	display: block;
+	margin-top: 4px;
+	color: #646970;
+}
+
+.rfwc-winner-selection-wrap .form-field .select2-container {
+	width: 300px !important;
+	max-width: 100% !important;
+}
+
+/* Manual section */
+.rfwc-manual-section {
+	margin-top: 16px;
+}
+
+.rfwc-manual-section > .description {
+	margin-bottom: 12px;
+	color: #646970;
+}
+
+/* No tickets message */
+.rfwc-no-tickets {
+	padding: 16px;
+	background: #f8f9fa;
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+	text-align: center;
+	color: #646970;
+}
+
+.rfwc-no-tickets p {
+	margin: 0;
+}
+
+/* Ajax message */
+.rfwc-ajax-message {
+	padding: 10px 12px;
+	margin-top: 12px;
+	border-radius: 4px;
+}
+
+.rfwc-message-success {
+	background: #d4edda;
+	border: 1px solid #c3e6cb;
+	color: #155724;
+}
+
+.rfwc-message-error {
+	background: #f8d7da;
+	border: 1px solid #f5c6cb;
+	color: #721c24;
+}
+
+.rfwc-message-info {
+	background: #e7f3ff;
+	border: 1px solid #b8daff;
+	color: #004085;
+}
+
+/* HR styling */
+.rfwc-winner-selection-wrap hr {
+	margin: 16px 0;
+	border: 0;
+	border-top: 1px solid #dcdcde;
+}
+
+/* Responsive */
+@media screen and (max-width: 782px) {
+	.rfwc-winner-stats {
+		grid-template-columns: repeat(3, 1fr);
+		gap: 8px;
+	}
+
+	.rfwc-stat-box {
+		padding: 8px;
+	}
+
+	.rfwc-stat-number {
+		font-size: 18px;
+	}
+
+	.rfwc-stat-label {
+		font-size: 9px;
+	}
+
+	.rfwc-winners-list .wp-list-table {
+		display: block;
+		overflow-x: auto;
+	}
+
+	.rfwc-winner-selection-wrap .form-field input.rfwc-field,
+	.rfwc-winner-selection-wrap .form-field select.rfwc-field {
+		width: 100% !important;
+	}
+
+	.rfwc-winner-selection-wrap .form-field .select2-container {
+		width: 100% !important;
+	}
+
+	.rfwc-winner-selection-wrap .form-field .description {
+		display: block;
+		margin-left: 0;
+		margin-top: 4px;
+	}
+
+	.rfwc-winners-list .column-actions {
+		width: auto;
+	}
+
+	.rfwc-winners-list .column-actions .button-small {
+		display: block;
+		width: 100%;
+		margin: 4px 0;
+	}
+}
+
+@media screen and (max-width: 480px) {
+	.rfwc-winner-stats {
+		grid-template-columns: 1fr;
+	}
+
+	.rfwc-stat-box {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		text-align: left;
+	}
+
+	.rfwc-stat-number {
+		order: 2;
+	}
+
+	.rfwc-stat-label {
+		order: 1;
+		margin-top: 0;
+	}
+}

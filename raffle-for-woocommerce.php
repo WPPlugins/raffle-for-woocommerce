@@ -1,0 +1,550 @@
+<?php
+/**
+ * Plugin Name:       Raffle for WooCommerce
+ * Plugin URI:        https://wordpress.org/plugins/raffle-for-woocommerce
+ * Description:       Run raffles with WooCommerce. Sell tickets and let customers buy tickets for friends and family. PDF tickets, QR validation, and winner selection included.
+ * Version:           1.0.0
+ * Author:            Themology
+ * Author URI:        https://themology.com
+ * License:           GPL v2 or later
+ * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
+ * Text Domain:       raffle-for-woocommerce
+ * Domain Path:       /languages
+ * Requires at least: 6.0
+ * Requires PHP:      7.4
+ * Requires Plugins:  woocommerce
+ * WC requires at least: 8.0
+ * WC tested up to:   10.4.3
+ *
+ * @package RaffleForWooCommerce
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit; // Exit if accessed directly.
+}
+
+/**
+ * Plugin version.
+ *
+ * @var string
+ */
+define( 'RFWC_VERSION', '1.0.0' );
+
+/**
+ * Plugin file path.
+ *
+ * @var string
+ */
+define( 'RFWC_PLUGIN_FILE', __FILE__ );
+
+/**
+ * Plugin directory path.
+ *
+ * @var string
+ */
+define( 'RFWC_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
+
+/**
+ * Plugin directory URL.
+ *
+ * @var string
+ */
+define( 'RFWC_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
+
+/**
+ * Plugin directory path (alias for RFWC_PLUGIN_DIR).
+ *
+ * @var string
+ */
+define( 'RFWC_PLUGIN_PATH', RFWC_PLUGIN_DIR );
+
+/**
+ * Plugin basename.
+ *
+ * @var string
+ */
+define( 'RFWC_PLUGIN_BASENAME', plugin_basename( __FILE__ ) );
+
+/**
+ * Minimum WooCommerce version required.
+ *
+ * @var string
+ */
+define( 'RFWC_WC_MIN_VERSION', '8.0' );
+
+/**
+ * Main plugin class.
+ *
+ * @since 1.0.0
+ */
+final class Raffle_For_WooCommerce {
+
+	/**
+	 * Single instance of the class.
+	 *
+	 * @var Raffle_For_WooCommerce|null
+	 */
+	private static $instance = null;
+
+	/**
+	 * Plugin loader instance.
+	 *
+	 * @var RFWC_Loader|null
+	 */
+	public $loader = null;
+
+	/**
+	 * Admin instance.
+	 *
+	 * @var RFWC_Admin|null
+	 */
+	public $admin = null;
+
+	/**
+	 * Admin notices instance.
+	 *
+	 * @var RFWC_Admin_Notices|null
+	 */
+	public $admin_notices = null;
+
+	/**
+	 * Returns the single instance of the class.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return Raffle_For_WooCommerce Single instance of the class.
+	 */
+	public static function instance() {
+		if ( is_null( self::$instance ) ) {
+			self::$instance = new self();
+		}
+		return self::$instance;
+	}
+
+	/**
+	 * Constructor.
+	 *
+	 * @since 1.0.0
+	 */
+	private function __construct() {
+		$this->define_constants();
+		$this->includes();
+		$this->init_hooks();
+
+		// Initialize admin notices early (doesn't depend on WooCommerce).
+		if ( is_admin() ) {
+			$this->admin_notices = new RFWC_Admin_Notices();
+		}
+	}
+
+	/**
+	 * Cloning is forbidden.
+	 *
+	 * @since 1.0.0
+	 */
+	public function __clone() {
+		_doing_it_wrong( __FUNCTION__, esc_html__( 'Cloning is forbidden.', 'raffle-for-woocommerce' ), '1.0.0' );
+	}
+
+	/**
+	 * Unserializing instances is forbidden.
+	 *
+	 * @since 1.0.0
+	 */
+	public function __wakeup() {
+		_doing_it_wrong( __FUNCTION__, esc_html__( 'Unserializing instances is forbidden.', 'raffle-for-woocommerce' ), '1.0.0' );
+	}
+
+	/**
+	 * Define additional constants if needed.
+	 *
+	 * @since 1.0.0
+	 */
+	private function define_constants() {
+		// Additional constants can be defined here.
+	}
+
+	/**
+	 * Include required files.
+	 *
+	 * Only loads files that don't depend on WooCommerce here.
+	 * WooCommerce-dependent files are loaded in init() after WC is available.
+	 *
+	 * @since 1.0.0
+	 */
+	private function includes() {
+		// Core classes that don't depend on WooCommerce.
+		require_once RFWC_PLUGIN_DIR . 'includes/class-rfwc-install.php';
+		require_once RFWC_PLUGIN_DIR . 'includes/class-rfwc-loader.php';
+
+		// Blocks integration - must load early to register Store API callback
+		// before woocommerce_blocks_loaded fires.
+		require_once RFWC_PLUGIN_DIR . 'includes/class-rfwc-blocks-integration.php';
+
+		// Admin classes that don't depend on WooCommerce.
+		if ( is_admin() ) {
+			require_once RFWC_PLUGIN_DIR . 'includes/admin/class-rfwc-admin-notices.php';
+		}
+	}
+
+	/**
+	 * Include WooCommerce-dependent files.
+	 *
+	 * Called after WooCommerce is loaded.
+	 *
+	 * @since 1.0.0
+	 */
+	private function includes_wc() {
+		// Product class - extends WC_Product, must load after WooCommerce.
+		require_once RFWC_PLUGIN_DIR . 'includes/class-rfwc-product-raffle.php';
+
+		// Ticket management classes.
+		require_once RFWC_PLUGIN_DIR . 'includes/class-rfwc-ticket.php';
+		require_once RFWC_PLUGIN_DIR . 'includes/class-rfwc-ticket-generator.php';
+		require_once RFWC_PLUGIN_DIR . 'includes/class-rfwc-my-account.php';
+
+		// Winner management classes.
+		require_once RFWC_PLUGIN_DIR . 'includes/class-rfwc-winner.php';
+		require_once RFWC_PLUGIN_DIR . 'includes/class-rfwc-winner-selector.php';
+		require_once RFWC_PLUGIN_DIR . 'includes/class-rfwc-scheduler.php';
+
+		// Email classes.
+		require_once RFWC_PLUGIN_DIR . 'includes/class-rfwc-emails.php';
+
+		// Admin classes that depend on WooCommerce.
+		if ( is_admin() ) {
+			require_once RFWC_PLUGIN_DIR . 'includes/admin/class-rfwc-admin.php';
+			require_once RFWC_PLUGIN_DIR . 'includes/admin/class-rfwc-settings.php';
+			require_once RFWC_PLUGIN_DIR . 'includes/admin/class-rfwc-admin-order.php';
+			require_once RFWC_PLUGIN_DIR . 'includes/admin/class-rfwc-admin-tickets.php';
+			require_once RFWC_PLUGIN_DIR . 'includes/admin/class-rfwc-admin-winner.php';
+		}
+
+		// Frontend classes.
+		if ( ! is_admin() || defined( 'DOING_AJAX' ) ) {
+			require_once RFWC_PLUGIN_DIR . 'includes/class-rfwc-frontend.php';
+			require_once RFWC_PLUGIN_DIR . 'includes/class-rfwc-gift-checkout.php';
+		}
+
+		// Prize fulfillment (handles auto-orders for winners).
+		require_once RFWC_PLUGIN_DIR . 'includes/class-rfwc-prize-fulfillment.php';
+
+		// QR code generation (using QR Server API - no external library required).
+		require_once RFWC_PLUGIN_DIR . 'includes/class-rfwc-qr-code.php';
+
+		// Printable ticket generation (HTML-based - no external library required).
+		require_once RFWC_PLUGIN_DIR . 'includes/class-rfwc-pdf-ticket.php';
+
+		// QR code validation.
+		require_once RFWC_PLUGIN_DIR . 'includes/class-rfwc-qr-validator.php';
+
+		// Privacy and GDPR compliance.
+		require_once RFWC_PLUGIN_DIR . 'includes/class-rfwc-privacy.php';
+
+		// Analytics dashboard (admin only).
+		if ( is_admin() ) {
+			require_once RFWC_PLUGIN_DIR . 'includes/admin/class-rfwc-admin-analytics.php';
+		}
+
+		// Note: RFWC_Blocks_Integration is loaded early in includes() to ensure
+		// Store API callback is registered before woocommerce_blocks_loaded fires.
+	}
+
+	/**
+	 * Initialize hooks.
+	 *
+	 * @since 1.0.0
+	 */
+	private function init_hooks() {
+		// Check WooCommerce dependency.
+		add_action( 'plugins_loaded', array( $this, 'check_woocommerce' ), 1 );
+
+		// Initialize plugin after WooCommerce is loaded.
+		add_action( 'plugins_loaded', array( $this, 'init' ), 10 );
+
+		// Load text domain.
+		add_action( 'init', array( $this, 'load_textdomain' ) );
+
+		// Declare HPOS compatibility.
+		add_action( 'before_woocommerce_init', array( $this, 'declare_hpos_compatibility' ) );
+
+		// Plugin action links.
+		add_filter( 'plugin_action_links_' . RFWC_PLUGIN_BASENAME, array( $this, 'plugin_action_links' ) );
+
+		// Plugin row meta.
+		add_filter( 'plugin_row_meta', array( $this, 'plugin_row_meta' ), 10, 2 );
+
+		// Activation and deactivation hooks.
+		register_activation_hook( RFWC_PLUGIN_FILE, array( 'RFWC_Install', 'activate' ) );
+		register_deactivation_hook( RFWC_PLUGIN_FILE, array( 'RFWC_Install', 'deactivate' ) );
+	}
+
+	/**
+	 * Check if WooCommerce is active and meets minimum version.
+	 *
+	 * @since 1.0.0
+	 */
+	public function check_woocommerce() {
+		if ( ! class_exists( 'WooCommerce' ) ) {
+			add_action( 'admin_notices', array( $this, 'woocommerce_missing_notice' ) );
+			return;
+		}
+
+		if ( version_compare( WC_VERSION, RFWC_WC_MIN_VERSION, '<' ) ) {
+			add_action( 'admin_notices', array( $this, 'woocommerce_version_notice' ) );
+			return;
+		}
+	}
+
+	/**
+	 * Display notice if WooCommerce is not installed.
+	 *
+	 * @since 1.0.0
+	 */
+	public function woocommerce_missing_notice() {
+		?>
+		<div class="notice notice-error">
+			<p>
+				<?php
+				printf(
+					/* translators: %s: WooCommerce link */
+					esc_html__( 'Raffle for WooCommerce requires %s to be installed and activated.', 'raffle-for-woocommerce' ),
+					'<a href="https://woocommerce.com/" target="_blank">WooCommerce</a>'
+				);
+				?>
+			</p>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Display notice if WooCommerce version is too old.
+	 *
+	 * @since 1.0.0
+	 */
+	public function woocommerce_version_notice() {
+		?>
+		<div class="notice notice-error">
+			<p>
+				<?php
+				printf(
+					/* translators: %s: WooCommerce minimum version */
+					esc_html__( 'Raffle for WooCommerce requires WooCommerce %s or higher.', 'raffle-for-woocommerce' ),
+					esc_html( RFWC_WC_MIN_VERSION )
+				);
+				?>
+			</p>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Initialize the plugin.
+	 *
+	 * @since 1.0.0
+	 */
+	public function init() {
+		// Only initialize if WooCommerce is active.
+		if ( ! class_exists( 'WooCommerce' ) ) {
+			return;
+		}
+
+		// Include WooCommerce-dependent files.
+		$this->includes_wc();
+
+		// Check database version and upgrade if needed.
+		$this->maybe_upgrade_database();
+
+		// Initialize loader.
+		$this->loader = new RFWC_Loader();
+
+		// Initialize ticket management (works on both admin and frontend).
+		new RFWC_Ticket_Generator();
+		new RFWC_My_Account();
+
+		// Initialize scheduler for automatic winner draws.
+		new RFWC_Scheduler();
+
+		// Initialize prize fulfillment (auto-creates orders for winners).
+		new RFWC_Prize_Fulfillment();
+
+		// Initialize emails (registers with WooCommerce email system).
+		new RFWC_Emails();
+
+		// Initialize PDF ticket generator.
+		new RFWC_PDF_Ticket();
+
+		// Initialize QR code validator.
+		new RFWC_QR_Validator();
+
+		// Initialize privacy and GDPR compliance.
+		new RFWC_Privacy();
+
+		// Initialize admin.
+		if ( is_admin() ) {
+			$this->admin = new RFWC_Admin();
+			new RFWC_Admin_Order();
+			new RFWC_Admin_Tickets();
+			new RFWC_Admin_Winner();
+			new RFWC_Admin_Analytics();
+		}
+
+		// Initialize frontend.
+		if ( ! is_admin() || defined( 'DOING_AJAX' ) ) {
+			new RFWC_Frontend();
+			new RFWC_Gift_Checkout();
+			new RFWC_Blocks_Integration();
+		}
+	}
+
+	/**
+	 * Check and upgrade database if needed.
+	 *
+	 * @since 1.0.0
+	 */
+	private function maybe_upgrade_database() {
+		$db_version = get_option( 'rfwc_db_version', '1.0.0' );
+
+		// Version 1.0.1: Add details column to log table.
+		if ( version_compare( $db_version, '1.0.1', '<' ) ) {
+			global $wpdb;
+			$log_table = esc_sql( $wpdb->prefix . 'rfwc_log' );
+
+			// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.DirectDatabaseQuery.SchemaChange,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+			// Check if details column exists.
+			$column_exists = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = %s AND TABLE_NAME = %s AND COLUMN_NAME = 'details'",
+					DB_NAME,
+					$log_table
+				)
+			);
+
+			if ( empty( $column_exists ) ) {
+				$wpdb->query( "ALTER TABLE {$log_table} ADD COLUMN details TEXT AFTER action" );
+			}
+
+			// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.DirectDatabaseQuery.SchemaChange,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+			update_option( 'rfwc_db_version', '1.0.1' );
+		}
+	}
+
+	/**
+	 * Load plugin text domain.
+	 *
+	 * Note: For plugins hosted on WordPress.org, translations are loaded
+	 * automatically since WordPress 4.6. This method is kept for compatibility
+	 * with self-hosted installations or custom translation loading.
+	 *
+	 * @since 1.0.0
+	 */
+	public function load_textdomain() {
+		// Translations are automatically loaded by WordPress.org for hosted plugins.
+		// No manual loading required since WordPress 4.6.
+	}
+
+	/**
+	 * Declare HPOS compatibility.
+	 *
+	 * @since 1.0.0
+	 */
+	public function declare_hpos_compatibility() {
+		if ( class_exists( '\Automattic\WooCommerce\Utilities\FeaturesUtil' ) ) {
+			\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility(
+				'custom_order_tables',
+				RFWC_PLUGIN_FILE,
+				true
+			);
+		}
+	}
+
+	/**
+	 * Add plugin action links.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param array $links Existing links.
+	 * @return array Modified links.
+	 */
+	public function plugin_action_links( $links ) {
+		$settings_url = admin_url( 'admin.php?page=wc-settings&tab=raffle' );
+		$action_links = array(
+			'settings' => sprintf(
+				'<a href="%s">%s</a>',
+				esc_url( $settings_url ),
+				esc_html__( 'Settings', 'raffle-for-woocommerce' )
+			),
+		);
+
+		return array_merge( $action_links, $links );
+	}
+
+	/**
+	 * Add plugin row meta links.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param array  $links Existing links.
+	 * @param string $file  Plugin file.
+	 * @return array Modified links.
+	 */
+	public function plugin_row_meta( $links, $file ) {
+		if ( RFWC_PLUGIN_BASENAME !== $file ) {
+			return $links;
+		}
+
+		$row_meta = array(
+			'docs'    => sprintf(
+				'<a href="%s" target="_blank" rel="noopener noreferrer">%s</a>',
+				esc_url( 'https://themology.com/docs/raffle-for-woocommerce' ),
+				esc_html__( 'Documentation', 'raffle-for-woocommerce' )
+			),
+			'support' => sprintf(
+				'<a href="%s" target="_blank" rel="noopener noreferrer">%s</a>',
+				esc_url( 'https://wordpress.org/support/plugin/raffle-for-woocommerce/' ),
+				esc_html__( 'Support', 'raffle-for-woocommerce' )
+			),
+		);
+
+		return array_merge( $links, $row_meta );
+	}
+
+	/**
+	 * Get the plugin path.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return string Plugin path.
+	 */
+	public function plugin_path() {
+		return untrailingslashit( RFWC_PLUGIN_DIR );
+	}
+
+	/**
+	 * Get the plugin URL.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return string Plugin URL.
+	 */
+	public function plugin_url() {
+		return untrailingslashit( RFWC_PLUGIN_URL );
+	}
+}
+
+/**
+ * Returns the main instance of Raffle_For_WooCommerce.
+ *
+ * @since 1.0.0
+ *
+ * @return Raffle_For_WooCommerce Main instance.
+ */
+function rfwc() {
+	return Raffle_For_WooCommerce::instance();
+}
+
+// Initialize the plugin.
+rfwc();
+

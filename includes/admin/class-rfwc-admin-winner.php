@@ -1,0 +1,514 @@
+<?php
+/**
+ * Admin winner selection interface.
+ *
+ * Displays winner draw controls on raffle product pages.
+ * Supports manual, automatic, and Random.org selection methods.
+ *
+ * @package RaffleForWooCommerce
+ * @since   1.0.0
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Product page metabox for drawing raffle winners.
+ *
+ * @since 1.0.0
+ */
+class RFWC_Admin_Winner {
+
+	/**
+	 * Constructor.
+	 *
+	 * @since 1.0.0
+	 */
+	public function __construct() {
+		$this->init_hooks();
+	}
+
+	/**
+	 * Initialize hooks.
+	 *
+	 * @since 1.0.0
+	 */
+	private function init_hooks() {
+		// Add metabox for winner selection.
+		add_action( 'add_meta_boxes', array( $this, 'add_winner_metabox' ) );
+
+		// Handle AJAX requests.
+		add_action( 'wp_ajax_rfwc_draw_winners', array( $this, 'ajax_draw_winners' ) );
+		add_action( 'wp_ajax_rfwc_select_manual_winner', array( $this, 'ajax_select_manual_winner' ) );
+		add_action( 'wp_ajax_rfwc_clear_winners', array( $this, 'ajax_clear_winners' ) );
+		add_action( 'wp_ajax_rfwc_resend_winner_notification', array( $this, 'ajax_resend_notification' ) );
+		add_action( 'wp_ajax_rfwc_mark_prize_claimed', array( $this, 'ajax_mark_claimed' ) );
+
+		// Enqueue scripts.
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_scripts' ) );
+	}
+
+	/**
+	 * Add winner selection metabox.
+	 *
+	 * @since 1.0.0
+	 */
+	public function add_winner_metabox() {
+		global $post;
+
+		if ( ! $post ) {
+			return;
+		}
+
+		$product = wc_get_product( $post->ID );
+
+		if ( ! $product || 'raffle' !== $product->get_type() ) {
+			return;
+		}
+
+		add_meta_box(
+			'rfwc-winner-selection',
+			__( 'Winner Selection', 'raffle-for-woocommerce' ),
+			array( $this, 'render_winner_metabox' ),
+			'product',
+			'normal',
+			'low'
+		);
+	}
+
+	/**
+	 * Render winner selection metabox.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param WP_Post $post Post object.
+	 */
+	public function render_winner_metabox( $post ) {
+		$raffle_id      = $post->ID;
+		$product        = wc_get_product( $raffle_id );
+		$winners        = RFWC_Winner::get_by_raffle( $raffle_id );
+		$eligible_count = count( RFWC_Winner_Selector::get_eligible_tickets( $raffle_id ) );
+		$total_tickets  = RFWC_Ticket::count_by_raffle( $raffle_id, '' );
+		$num_winners    = absint( $product->get_meta( '_rfwc_number_of_winners' ) );
+		$num_winners    = $num_winners > 0 ? $num_winners : 1;
+		$has_winners    = ! empty( $winners );
+
+		wp_nonce_field( 'rfwc_winner_nonce', 'rfwc_winner_nonce' );
+		?>
+		<div class="rfw-winner-selection-wrap">
+			<div class="rfw-winner-stats">
+				<div class="rfw-stat-box">
+					<span class="rfw-stat-number"><?php echo esc_html( $total_tickets ); ?></span>
+					<span class="rfw-stat-label"><?php esc_html_e( 'Total Tickets', 'raffle-for-woocommerce' ); ?></span>
+				</div>
+				<div class="rfw-stat-box">
+					<span class="rfw-stat-number"><?php echo esc_html( $eligible_count ); ?></span>
+					<span class="rfw-stat-label"><?php esc_html_e( 'Eligible', 'raffle-for-woocommerce' ); ?></span>
+				</div>
+				<div class="rfw-stat-box">
+					<span class="rfw-stat-number"><?php echo esc_html( count( $winners ) ); ?></span>
+					<span class="rfw-stat-label"><?php esc_html_e( 'Winners', 'raffle-for-woocommerce' ); ?></span>
+				</div>
+			</div>
+
+			<?php if ( $has_winners ) : ?>
+				<div class="rfw-winners-list">
+					<h4><?php esc_html_e( 'Selected Winners', 'raffle-for-woocommerce' ); ?></h4>
+					<table class="wp-list-table widefat fixed striped">
+						<thead>
+							<tr>
+								<th class="column-tier"><?php esc_html_e( 'Tier', 'raffle-for-woocommerce' ); ?></th>
+								<th class="column-ticket"><?php esc_html_e( 'Ticket', 'raffle-for-woocommerce' ); ?></th>
+								<th class="column-winner"><?php esc_html_e( 'Winner', 'raffle-for-woocommerce' ); ?></th>
+								<th class="column-status"><?php esc_html_e( 'Status', 'raffle-for-woocommerce' ); ?></th>
+								<th class="column-actions"><?php esc_html_e( 'Actions', 'raffle-for-woocommerce' ); ?></th>
+							</tr>
+						</thead>
+						<tbody>
+							<?php
+							foreach ( $winners as $winner ) :
+								$ticket = $winner->get_ticket();
+								if ( ! $ticket ) {
+									continue;
+								}
+								?>
+								<tr>
+									<td class="column-tier">
+										<span class="rfw-prize-tier"><?php echo esc_html( $winner->get_prize_tier() ); ?></span>
+									</td>
+									<td class="column-ticket">
+										<strong><?php echo esc_html( $ticket->get_formatted_ticket_number() ); ?></strong>
+									</td>
+									<td class="column-winner">
+										<?php echo esc_html( $ticket->get_holder_name() ); ?><br>
+										<small><?php echo esc_html( $ticket->get_holder_email() ); ?></small>
+									</td>
+									<td class="column-status">
+										<?php if ( $winner->is_claimed() ) : ?>
+											<mark class="order-status status-completed"><span><?php esc_html_e( 'Claimed', 'raffle-for-woocommerce' ); ?></span></mark>
+										<?php elseif ( $winner->is_notified() ) : ?>
+											<mark class="order-status status-processing"><span><?php esc_html_e( 'Notified', 'raffle-for-woocommerce' ); ?></span></mark>
+										<?php else : ?>
+											<mark class="order-status status-pending"><span><?php esc_html_e( 'Pending', 'raffle-for-woocommerce' ); ?></span></mark>
+										<?php endif; ?>
+									</td>
+									<td class="column-actions">
+										<?php if ( ! $winner->is_notified() ) : ?>
+											<button type="button" class="button button-small rfw-resend-notification" data-winner-id="<?php echo esc_attr( $winner->get_id() ); ?>">
+												<?php esc_html_e( 'Notify', 'raffle-for-woocommerce' ); ?>
+											</button>
+										<?php else : ?>
+											<button type="button" class="button button-small rfw-resend-notification" data-winner-id="<?php echo esc_attr( $winner->get_id() ); ?>">
+												<?php esc_html_e( 'Resend', 'raffle-for-woocommerce' ); ?>
+											</button>
+										<?php endif; ?>
+										<?php if ( ! $winner->is_claimed() ) : ?>
+											<button type="button" class="button button-small rfw-mark-claimed" data-winner-id="<?php echo esc_attr( $winner->get_id() ); ?>">
+												<?php esc_html_e( 'Claimed', 'raffle-for-woocommerce' ); ?>
+											</button>
+										<?php endif; ?>
+									</td>
+								</tr>
+							<?php endforeach; ?>
+						</tbody>
+					</table>
+
+					<p class="rfw-clear-winners-wrap">
+						<button type="button" class="button rfw-clear-winners" data-raffle-id="<?php echo esc_attr( $raffle_id ); ?>">
+							<?php esc_html_e( 'Clear All Winners', 'raffle-for-woocommerce' ); ?>
+						</button>
+						<span class="description"><?php esc_html_e( 'Removes all winners and restores tickets.', 'raffle-for-woocommerce' ); ?></span>
+					</p>
+				</div>
+			<?php else : ?>
+				<?php if ( $eligible_count > 0 ) : ?>
+					<div class="rfw-draw-section">
+						<h4><?php esc_html_e( 'Draw Winners', 'raffle-for-woocommerce' ); ?></h4>
+
+						<p class="form-field">
+							<label for="rfwc_num_winners"><?php esc_html_e( 'Number of Winners', 'raffle-for-woocommerce' ); ?></label>
+							<input type="number" id="rfwc_num_winners" name="rfwc_num_winners" value="<?php echo esc_attr( $num_winners ); ?>" min="1" max="<?php echo esc_attr( $eligible_count ); ?>" class="rfw-field">
+							<span class="description">
+								<?php
+								printf(
+									/* translators: %d: eligible ticket count */
+									esc_html__( 'Max: %d', 'raffle-for-woocommerce' ),
+									(int) $eligible_count
+								);
+								?>
+							</span>
+						</p>
+
+						<p class="form-field">
+							<label for="rfwc_selection_method"><?php esc_html_e( 'Selection Method', 'raffle-for-woocommerce' ); ?></label>
+							<select id="rfwc_selection_method" name="rfwc_selection_method" class="rfw-field">
+								<?php foreach ( RFWC_Winner_Selector::get_selection_methods() as $method => $label ) : ?>
+									<option value="<?php echo esc_attr( $method ); ?>" <?php selected( $method, 'secure_random' ); ?>>
+										<?php echo esc_html( $label ); ?>
+									</option>
+								<?php endforeach; ?>
+							</select>
+						</p>
+
+						<p class="form-field">
+							<label for="rfwc_send_notifications">
+								<input type="checkbox" id="rfwc_send_notifications" name="rfwc_send_notifications" value="1" checked>
+								<?php esc_html_e( 'Send email notifications to winners', 'raffle-for-woocommerce' ); ?>
+							</label>
+						</p>
+
+						<p class="form-field">
+							<button type="button" class="button button-primary rfw-draw-winners" data-raffle-id="<?php echo esc_attr( $raffle_id ); ?>">
+								<?php esc_html_e( 'Draw Winners', 'raffle-for-woocommerce' ); ?>
+							</button>
+						</p>
+					</div>
+
+					<hr>
+
+					<div class="rfw-manual-section">
+						<h4><?php esc_html_e( 'Manual Selection', 'raffle-for-woocommerce' ); ?></h4>
+						<p class="description"><?php esc_html_e( 'Or select a specific ticket as winner.', 'raffle-for-woocommerce' ); ?></p>
+
+						<p class="form-field">
+							<label for="rfwc_manual_ticket"><?php esc_html_e( 'Select Ticket', 'raffle-for-woocommerce' ); ?></label>
+							<select id="rfwc_manual_ticket" name="rfwc_manual_ticket" class="rfw-field wc-enhanced-select">
+								<option value=""><?php esc_html_e( 'Select a ticket...', 'raffle-for-woocommerce' ); ?></option>
+								<?php
+								$tickets = RFWC_Winner_Selector::get_eligible_tickets( $raffle_id );
+								foreach ( $tickets as $ticket ) :
+									?>
+									<option value="<?php echo esc_attr( $ticket->get_id() ); ?>">
+										<?php
+										printf(
+											'%s - %s',
+											esc_html( $ticket->get_formatted_ticket_number() ),
+											esc_html( $ticket->get_holder_name() )
+										);
+										?>
+									</option>
+								<?php endforeach; ?>
+							</select>
+						</p>
+
+						<p class="form-field">
+							<label for="rfwc_manual_tier"><?php esc_html_e( 'Prize Tier', 'raffle-for-woocommerce' ); ?></label>
+							<input type="number" id="rfwc_manual_tier" name="rfwc_manual_tier" value="1" min="1" class="rfw-field">
+						</p>
+
+						<p class="form-field">
+							<button type="button" class="button rfw-select-manual-winner" data-raffle-id="<?php echo esc_attr( $raffle_id ); ?>">
+								<?php esc_html_e( 'Select as Winner', 'raffle-for-woocommerce' ); ?>
+							</button>
+						</p>
+					</div>
+				<?php else : ?>
+					<div class="rfw-no-tickets">
+						<p><?php esc_html_e( 'No eligible tickets available. Tickets are generated when orders are completed.', 'raffle-for-woocommerce' ); ?></p>
+					</div>
+				<?php endif; ?>
+			<?php endif; ?>
+
+			<div class="rfw-ajax-message rfw-hidden"></div>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Enqueue admin scripts.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $hook Current admin page.
+	 */
+	public function enqueue_scripts( $hook ) {
+		global $post;
+
+		if ( 'post.php' !== $hook && 'post-new.php' !== $hook ) {
+			return;
+		}
+
+		if ( ! $post || 'product' !== $post->post_type ) {
+			return;
+		}
+
+		$product = wc_get_product( $post->ID );
+		if ( ! $product || 'raffle' !== $product->get_type() ) {
+			return;
+		}
+
+		wp_enqueue_script(
+			'rfwc-admin-winner',
+			RFWC_PLUGIN_URL . 'assets/js/admin-winner.js',
+			array( 'jquery' ),
+			RFWC_VERSION,
+			true
+		);
+
+		wp_localize_script(
+			'rfwc-admin-winner',
+			'rfwcWinner',
+			array(
+				'ajaxUrl'       => admin_url( 'admin-ajax.php' ),
+				'nonce'         => wp_create_nonce( 'rfwc_winner_nonce' ),
+				'confirmDraw'   => __( 'Are you sure you want to draw winners? This action cannot be undone.', 'raffle-for-woocommerce' ),
+				'confirmClear'  => __( 'Are you sure you want to clear all winners? Tickets will be restored to active status.', 'raffle-for-woocommerce' ),
+				'confirmManual' => __( 'Are you sure you want to select this ticket as a winner?', 'raffle-for-woocommerce' ),
+				'drawing'       => __( 'Drawing winners...', 'raffle-for-woocommerce' ),
+				'success'       => __( 'Success!', 'raffle-for-woocommerce' ),
+				'error'         => __( 'Error:', 'raffle-for-woocommerce' ),
+				'selectTicket'  => __( 'Please select a ticket.', 'raffle-for-woocommerce' ),
+			)
+		);
+
+		wp_enqueue_style(
+			'rfwc-admin-winner',
+			RFWC_PLUGIN_URL . 'assets/css/admin-winner.css',
+			array(),
+			RFWC_VERSION . '.' . filemtime( RFWC_PLUGIN_PATH . 'assets/css/admin-winner.css' )
+		);
+	}
+
+	/**
+	 * AJAX handler for drawing winners.
+	 *
+	 * @since 1.0.0
+	 */
+	public function ajax_draw_winners() {
+		check_ajax_referer( 'rfwc_winner_nonce', 'nonce' );
+
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Permission denied.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		$raffle_id   = isset( $_POST['raffle_id'] ) ? absint( $_POST['raffle_id'] ) : 0;
+		$num_winners = isset( $_POST['num_winners'] ) ? absint( $_POST['num_winners'] ) : 1;
+		$method      = isset( $_POST['method'] ) ? sanitize_text_field( wp_unslash( $_POST['method'] ) ) : 'secure_random';
+		$send_notify = isset( $_POST['send_notifications'] ) && 'true' === sanitize_text_field( wp_unslash( $_POST['send_notifications'] ) );
+
+		if ( ! $raffle_id ) {
+			wp_send_json_error( array( 'message' => __( 'Invalid raffle ID.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		$result = RFWC_Winner_Selector::select_winners( $raffle_id, $num_winners, $method, $send_notify );
+
+		if ( is_wp_error( $result ) ) {
+			wp_send_json_error( array( 'message' => $result->get_error_message() ) );
+		}
+
+		wp_send_json_success(
+			array(
+				'message' => sprintf(
+				/* translators: %d: number of winners */
+					_n( '%d winner selected successfully!', '%d winners selected successfully!', count( $result ), 'raffle-for-woocommerce' ),
+					count( $result )
+				),
+				'reload'  => true,
+			)
+		);
+	}
+
+	/**
+	 * AJAX handler for manual winner selection.
+	 *
+	 * @since 1.0.0
+	 */
+	public function ajax_select_manual_winner() {
+		check_ajax_referer( 'rfwc_winner_nonce', 'nonce' );
+
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Permission denied.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		$raffle_id  = isset( $_POST['raffle_id'] ) ? absint( $_POST['raffle_id'] ) : 0;
+		$ticket_id  = isset( $_POST['ticket_id'] ) ? absint( $_POST['ticket_id'] ) : 0;
+		$prize_tier = isset( $_POST['prize_tier'] ) ? absint( $_POST['prize_tier'] ) : 1;
+
+		if ( ! $raffle_id || ! $ticket_id ) {
+			wp_send_json_error( array( 'message' => __( 'Invalid raffle or ticket ID.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		$result = RFWC_Winner_Selector::select_winner_manually( $raffle_id, $ticket_id, $prize_tier, true );
+
+		if ( is_wp_error( $result ) ) {
+			wp_send_json_error( array( 'message' => $result->get_error_message() ) );
+		}
+
+		wp_send_json_success(
+			array(
+				'message' => __( 'Winner selected successfully!', 'raffle-for-woocommerce' ),
+				'reload'  => true,
+			)
+		);
+	}
+
+	/**
+	 * AJAX handler for clearing winners.
+	 *
+	 * @since 1.0.0
+	 */
+	public function ajax_clear_winners() {
+		check_ajax_referer( 'rfwc_winner_nonce', 'nonce' );
+
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Permission denied.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		$raffle_id = isset( $_POST['raffle_id'] ) ? absint( $_POST['raffle_id'] ) : 0;
+
+		if ( ! $raffle_id ) {
+			wp_send_json_error( array( 'message' => __( 'Invalid raffle ID.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		RFWC_Winner_Selector::clear_winners( $raffle_id );
+
+		wp_send_json_success(
+			array(
+				'message' => __( 'All winners cleared.', 'raffle-for-woocommerce' ),
+				'reload'  => true,
+			)
+		);
+	}
+
+	/**
+	 * AJAX handler for resending notification.
+	 *
+	 * @since 1.0.0
+	 */
+	public function ajax_resend_notification() {
+		check_ajax_referer( 'rfwc_winner_nonce', 'nonce' );
+
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Permission denied.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		$winner_id = isset( $_POST['winner_id'] ) ? absint( $_POST['winner_id'] ) : 0;
+
+		if ( ! $winner_id ) {
+			wp_send_json_error( array( 'message' => __( 'Invalid winner ID.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		$winner = new RFWC_Winner( $winner_id );
+
+		if ( ! $winner->get_id() ) {
+			wp_send_json_error( array( 'message' => __( 'Winner not found.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		$ticket = $winner->get_ticket();
+
+		if ( ! $ticket ) {
+			wp_send_json_error( array( 'message' => __( 'Ticket not found.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		// Ensure WooCommerce emails are loaded for AJAX requests.
+		if ( function_exists( 'WC' ) && WC()->mailer() ) {
+			do_action( 'rfwc_winner_selected', $ticket, $winner->get_raffle_id() );
+		}
+
+		$winner->set_notified( true );
+		$winner->save();
+
+		wp_send_json_success(
+			array(
+				'message' => __( 'Notification sent!', 'raffle-for-woocommerce' ),
+			)
+		);
+	}
+
+	/**
+	 * AJAX handler for marking prize as claimed.
+	 *
+	 * @since 1.0.0
+	 */
+	public function ajax_mark_claimed() {
+		check_ajax_referer( 'rfwc_winner_nonce', 'nonce' );
+
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Permission denied.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		$winner_id = isset( $_POST['winner_id'] ) ? absint( $_POST['winner_id'] ) : 0;
+
+		if ( ! $winner_id ) {
+			wp_send_json_error( array( 'message' => __( 'Invalid winner ID.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		$winner = new RFWC_Winner( $winner_id );
+
+		if ( ! $winner->get_id() ) {
+			wp_send_json_error( array( 'message' => __( 'Winner not found.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		$winner->set_claimed( true );
+		$winner->save();
+
+		wp_send_json_success(
+			array(
+				'message' => __( 'Prize marked as claimed!', 'raffle-for-woocommerce' ),
+				'reload'  => true,
+			)
+		);
+	}
+}
+

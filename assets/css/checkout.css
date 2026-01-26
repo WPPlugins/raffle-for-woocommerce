@@ -1,0 +1,109 @@
+/**
+ * Raffle for WooCommerce - Checkout Styles
+ *
+ * Styles for gift purchase fields on the checkout page.
+ *
+ * @package RaffleForWooCommerce
+ * @since   1.0.0
+ */
+
+/**
+ * Gift checkout section.
+ */
+.rfwc-gift-checkout {
+	margin: 2em 0;
+	padding: 1.5em;
+	background: #f8f8f8;
+	border: 1px solid #e0e0e0;
+	border-radius: 4px;
+}
+
+.rfwc-gift-checkout h3 {
+	margin: 0 0 0.5em;
+	padding: 0;
+	font-size: 1.2em;
+	color: #333;
+}
+
+.rfwc-gift-description {
+	margin: 0 0 1em;
+	font-size: 0.9em;
+	color: #666;
+}
+
+/**
+ * Gift checkbox field.
+ */
+.rfwc-is-gift-field {
+	margin-bottom: 1em;
+}
+
+.rfwc-is-gift-field label {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5em;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.rfwc-is-gift-field input[type="checkbox"] {
+	width: 18px;
+	height: 18px;
+	margin: 0;
+}
+
+/**
+ * Recipient fields container.
+ */
+.rfwc-gift-recipient-fields {
+	margin-top: 1em;
+	padding-top: 1em;
+	border-top: 1px solid #e0e0e0;
+}
+
+.rfwc-gift-recipient-fields .form-row {
+	margin-bottom: 1em;
+}
+
+.rfwc-gift-recipient-fields .form-row label {
+	font-weight: 500;
+}
+
+.rfwc-gift-recipient-fields .form-row input,
+.rfwc-gift-recipient-fields .form-row textarea {
+	width: 100%;
+}
+
+.rfwc-gift-recipient-fields .form-row textarea {
+	min-height: 80px;
+	resize: vertical;
+}
+
+.rfwc-gift-recipient-fields .description {
+	margin-top: 0.25em;
+	font-size: 0.85em;
+	color: #666;
+}
+
+/**
+ * Required field indicator.
+ */
+.rfwc-gift-recipient-fields .required {
+	color: #c00;
+}
+
+/**
+ * Responsive adjustments.
+ */
+@media screen and (max-width: 768px) {
+	.rfwc-gift-checkout {
+		padding: 1em;
+	}
+
+	.rfwc-gift-recipient-fields .form-row-first,
+	.rfwc-gift-recipient-fields .form-row-last {
+		width: 100%;
+		float: none;
+	}
+}
+

@@ -1,0 +1,148 @@
+/**
+ * Raffle for WooCommerce - Block Checkout Styles
+ *
+ * Styles for gift purchase fields in the WooCommerce Block checkout.
+ *
+ * @package RaffleForWooCommerce
+ * @since   1.0.0
+ */
+
+/**
+ * Gift checkout block container.
+ */
+.rfwc-gift-checkout-block {
+	margin: 1.5em 0;
+	padding: 1.5em;
+	background: #f8f8f8;
+	border: 1px solid #e0e0e0;
+	border-radius: 4px;
+}
+
+.rfwc-gift-checkout-block .rfwc-gift-title {
+	margin: 0 0 0.5em;
+	padding: 0;
+	font-size: 1.1em;
+	font-weight: 600;
+	color: #333;
+}
+
+.rfwc-gift-checkout-block .rfwc-gift-description {
+	margin: 0 0 1em;
+	font-size: 0.9em;
+	color: #666;
+	line-height: 1.5;
+}
+
+/**
+ * Gift checkbox.
+ */
+.rfwc-gift-checkout-block .rfwc-is-gift-field {
+	margin-bottom: 1em;
+}
+
+.rfwc-gift-checkout-block .rfwc-checkbox-label {
+	display: flex;
+	align-items: center;
+	gap: 0.5em;
+	cursor: pointer;
+	font-weight: 500;
+}
+
+.rfwc-gift-checkout-block .rfwc-is-gift-checkbox {
+	width: 18px;
+	height: 18px;
+	margin: 0;
+	cursor: pointer;
+}
+
+/**
+ * Recipient fields.
+ */
+.rfwc-gift-checkout-block .rfwc-gift-recipient-fields {
+	margin-top: 1em;
+	padding-top: 1em;
+	border-top: 1px solid #e0e0e0;
+}
+
+.rfwc-gift-checkout-block .rfwc-gift-name-row {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 1em;
+}
+
+.rfwc-gift-checkout-block .rfwc-field {
+	margin-bottom: 1em;
+}
+
+.rfwc-gift-checkout-block .rfwc-field:last-child {
+	margin-bottom: 0;
+}
+
+.rfwc-gift-checkout-block .rfwc-field label {
+	display: block;
+	font-weight: 500;
+	margin-bottom: 0.5em;
+	color: #333;
+}
+
+.rfwc-gift-checkout-block .rfwc-field input[type="text"],
+.rfwc-gift-checkout-block .rfwc-field input[type="email"],
+.rfwc-gift-checkout-block .rfwc-field textarea {
+	width: 100%;
+	padding: 0.75em;
+	border: 1px solid #ddd;
+	border-radius: 4px;
+	font-size: 1em;
+	font-family: inherit;
+	background: #fff;
+	transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.rfwc-gift-checkout-block .rfwc-field input:focus,
+.rfwc-gift-checkout-block .rfwc-field textarea:focus {
+	border-color: #7f54b3;
+	outline: none;
+	box-shadow: 0 0 0 1px #7f54b3;
+}
+
+.rfwc-gift-checkout-block .rfwc-field input.has-error,
+.rfwc-gift-checkout-block .rfwc-field textarea.has-error {
+	border-color: #cc1818;
+}
+
+.rfwc-gift-checkout-block .rfwc-field input.has-error:focus,
+.rfwc-gift-checkout-block .rfwc-field textarea.has-error:focus {
+	box-shadow: 0 0 0 1px #cc1818;
+}
+
+.rfwc-gift-checkout-block .rfwc-field textarea {
+	min-height: 80px;
+	resize: vertical;
+}
+
+.rfwc-gift-checkout-block .rfwc-field-help {
+	display: block;
+	margin-top: 0.25em;
+	font-size: 0.85em;
+	color: #666;
+}
+
+.rfwc-gift-checkout-block .rfwc-field-error {
+	display: block;
+	margin-top: 0.25em;
+	font-size: 0.85em;
+	color: #cc1818;
+}
+
+/**
+ * Responsive adjustments.
+ */
+@media screen and (max-width: 600px) {
+	.rfwc-gift-checkout-block {
+		padding: 1em;
+	}
+
+	.rfwc-gift-checkout-block .rfwc-gift-name-row {
+		grid-template-columns: 1fr;
+	}
+}

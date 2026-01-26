@@ -1,0 +1,672 @@
+<?php
+/**
+ * WooCommerce product admin integration.
+ *
+ * Adds raffle settings tabs to the product edit screen and saves
+ * raffle configuration like dates, ticket limits, and prizes.
+ *
+ * @package RaffleForWooCommerce
+ * @since   1.0.0
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Admin class.
+ *
+ * @since 1.0.0
+ */
+class RFWC_Admin {
+
+	/**
+	 * Admin notices instance.
+	 *
+	 * @var RFWC_Admin_Notices
+	 */
+	private $notices;
+
+	/**
+	 * Settings instance.
+	 *
+	 * @var RFWC_Settings
+	 */
+	private $settings;
+
+	/**
+	 * Constructor.
+	 *
+	 * @since 1.0.0
+	 */
+	public function __construct() {
+		$this->notices  = new RFWC_Admin_Notices();
+		$this->settings = new RFWC_Settings();
+
+		$this->init_hooks();
+	}
+
+	/**
+	 * Initialize hooks.
+	 *
+	 * @since 1.0.0
+	 */
+	private function init_hooks() {
+		// Enqueue admin scripts and styles.
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_scripts' ) );
+
+		// Add product data tabs.
+		add_filter( 'woocommerce_product_data_tabs', array( $this, 'add_product_data_tab' ) );
+		add_action( 'woocommerce_product_data_panels', array( $this, 'product_data_panel' ) );
+
+		// Save product meta.
+		add_action( 'woocommerce_process_product_meta_raffle', array( $this, 'save_product_meta' ) );
+
+		// Show raffle type options.
+		add_action( 'woocommerce_product_options_general_product_data', array( $this, 'show_if_raffle' ) );
+
+		// Hide default tabs for raffle products.
+		add_filter( 'woocommerce_product_data_tabs', array( $this, 'hide_default_tabs' ) );
+	}
+
+	/**
+	 * Enqueue admin scripts and styles.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $hook Current admin page hook.
+	 */
+	public function enqueue_scripts( $hook ) {
+		$screen = get_current_screen();
+
+		// Only load on relevant pages.
+		if ( ! $screen ) {
+			return;
+		}
+
+		// Load on product edit screens, settings, and order pages.
+		$load_styles = 'product' === $screen->post_type
+			|| 'woocommerce_page_wc-settings' === $screen->id
+			|| 'shop_order' === $screen->post_type
+			|| 'woocommerce_page_wc-orders' === $screen->id;
+
+		if ( $load_styles ) {
+			wp_enqueue_style(
+				'rfwc-admin',
+				RFWC_PLUGIN_URL . 'assets/css/admin.css',
+				array(),
+				RFWC_VERSION
+			);
+
+			// Enqueue jQuery UI datepicker (WooCommerce uses this).
+			wp_enqueue_script( 'jquery-ui-datepicker' );
+
+			wp_enqueue_script(
+				'rfwc-admin',
+				RFWC_PLUGIN_URL . 'assets/js/admin.js',
+				array( 'jquery' ),
+				RFWC_VERSION,
+				true
+			);
+
+			wp_localize_script(
+				'rfwc-admin',
+				'rfwc_admin_params',
+				array(
+					'ajax_url'      => admin_url( 'admin-ajax.php' ),
+					'nonce'         => wp_create_nonce( 'rfwc-admin-nonce' ),
+					'dismiss_nonce' => wp_create_nonce( 'rfwc_dismiss_notice' ),
+					'i18n'          => array(
+						'confirm_draw' => __( 'Are you sure you want to draw a winner? This action cannot be undone.', 'raffle-for-woocommerce' ),
+					),
+				)
+			);
+		}
+	}
+
+	/**
+	 * Add raffle product data tab.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param array $tabs Product data tabs.
+	 * @return array Modified tabs.
+	 */
+	public function add_product_data_tab( $tabs ) {
+		$tabs['raffle'] = array(
+			'label'    => __( 'Raffle Settings', 'raffle-for-woocommerce' ),
+			'target'   => 'raffle_product_data',
+			'class'    => array( 'show_if_raffle', 'raffle_options' ),
+			'priority' => 21,
+		);
+
+		return $tabs;
+	}
+
+	/**
+	 * Modify default tabs for raffle products.
+	 *
+	 * Shows General tab (for pricing) and hides Shipping tab for raffles.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param array $tabs Product data tabs.
+	 * @return array Modified tabs.
+	 */
+	public function hide_default_tabs( $tabs ) {
+		// Show General tab for raffles (for pricing fields).
+		if ( isset( $tabs['general'] ) ) {
+			if ( ! isset( $tabs['general']['class'] ) ) {
+				$tabs['general']['class'] = array();
+			}
+			$tabs['general']['class'][] = 'show_if_raffle';
+		}
+
+		// Hide shipping tab for raffles.
+		if ( isset( $tabs['shipping'] ) ) {
+			$tabs['shipping']['class'][] = 'hide_if_raffle';
+		}
+
+		return $tabs;
+	}
+
+	/**
+	 * Show CSS class for raffle product type.
+	 *
+	 * @since 1.0.0
+	 */
+	public function show_if_raffle() {
+		global $post;
+
+		$product_type = '';
+		if ( $post && $post->ID ) {
+			$product = wc_get_product( $post->ID );
+			if ( $product ) {
+				$product_type = $product->get_type();
+			}
+		}
+	}
+
+	/**
+	 * Output raffle product data panel.
+	 *
+	 * @since 1.0.0
+	 */
+	public function product_data_panel() {
+		global $post;
+
+		$product = wc_get_product( $post->ID );
+		?>
+		<div id="raffle_product_data" class="panel woocommerce_options_panel hidden">
+			<div class="options_group">
+				<?php
+				woocommerce_wp_text_input(
+					array(
+						'id'                => '_rfwc_start_date',
+						'label'             => __( 'Start date', 'raffle-for-woocommerce' ),
+						'placeholder'       => 'YYYY-MM-DD',
+						'class'             => 'short date-picker',
+						'desc_tip'          => true,
+						'description'       => __( 'The date when the raffle starts. Leave empty to start immediately.', 'raffle-for-woocommerce' ),
+						'value'             => $product ? $product->get_meta( '_rfwc_start_date', true ) : '',
+						'custom_attributes' => array(
+							'maxlength' => 10,
+							'pattern'   => '[0-9]{4}-(0[1-9]|1[012])-(0[1-9]|1[0-9]|2[0-9]|3[01])',
+						),
+					)
+				);
+
+				woocommerce_wp_text_input(
+					array(
+						'id'                => '_rfwc_start_time',
+						'label'             => __( 'Start time', 'raffle-for-woocommerce' ),
+						'placeholder'       => 'HH:MM',
+						'class'             => 'short',
+						'desc_tip'          => true,
+						'description'       => __( 'The time when the raffle starts (24-hour format). Defaults to 00:00 if empty.', 'raffle-for-woocommerce' ),
+						'value'             => $product ? $product->get_meta( '_rfwc_start_time', true ) : '',
+						'custom_attributes' => array(
+							'maxlength' => 5,
+							'pattern'   => '([01]?[0-9]|2[0-3]):[0-5][0-9]',
+						),
+					)
+				);
+
+				woocommerce_wp_text_input(
+					array(
+						'id'                => '_rfwc_end_date',
+						'label'             => __( 'End date', 'raffle-for-woocommerce' ),
+						'placeholder'       => 'YYYY-MM-DD',
+						'class'             => 'short date-picker',
+						'desc_tip'          => true,
+						'description'       => __( 'The date when the raffle ends. Leave empty for no end date.', 'raffle-for-woocommerce' ),
+						'value'             => $product ? $product->get_meta( '_rfwc_end_date', true ) : '',
+						'custom_attributes' => array(
+							'maxlength' => 10,
+							'pattern'   => '[0-9]{4}-(0[1-9]|1[012])-(0[1-9]|1[0-9]|2[0-9]|3[01])',
+						),
+					)
+				);
+
+				woocommerce_wp_text_input(
+					array(
+						'id'                => '_rfwc_end_time',
+						'label'             => __( 'End time', 'raffle-for-woocommerce' ),
+						'placeholder'       => 'HH:MM',
+						'class'             => 'short',
+						'desc_tip'          => true,
+						'description'       => __( 'The time when the raffle ends (24-hour format). Defaults to 23:59 if empty.', 'raffle-for-woocommerce' ),
+						'value'             => $product ? $product->get_meta( '_rfwc_end_time', true ) : '',
+						'custom_attributes' => array(
+							'maxlength' => 5,
+							'pattern'   => '([01]?[0-9]|2[0-3]):[0-5][0-9]',
+						),
+					)
+				);
+				?>
+			</div>
+
+			<div class="options_group">
+				<?php
+				woocommerce_wp_text_input(
+					array(
+						'id'                => '_rfwc_total_tickets',
+						'label'             => __( 'Total tickets', 'raffle-for-woocommerce' ),
+						'type'              => 'number',
+						'desc_tip'          => true,
+						'description'       => __( 'Maximum number of tickets available. Leave empty for unlimited.', 'raffle-for-woocommerce' ),
+						'custom_attributes' => array(
+							'min'  => 0,
+							'step' => 1,
+						),
+						'value'             => $product ? $product->get_meta( '_rfwc_total_tickets', true ) : '',
+					)
+				);
+
+				woocommerce_wp_text_input(
+					array(
+						'id'                => '_rfwc_max_tickets_per_customer',
+						'label'             => __( 'Max per customer', 'raffle-for-woocommerce' ),
+						'type'              => 'number',
+						'desc_tip'          => true,
+						'description'       => __( 'Maximum tickets one customer can buy. Leave empty for unlimited.', 'raffle-for-woocommerce' ),
+						'custom_attributes' => array(
+							'min'  => 0,
+							'step' => 1,
+						),
+						'value'             => $product ? $product->get_meta( '_rfwc_max_tickets_per_customer', true ) : '',
+					)
+				);
+
+				woocommerce_wp_select(
+					array(
+						'id'          => '_rfwc_ticket_format',
+						'label'       => __( 'Ticket format', 'raffle-for-woocommerce' ),
+						'desc_tip'    => true,
+						'description' => __( 'How ticket numbers should be generated.', 'raffle-for-woocommerce' ),
+						'options'     => array(
+							''           => __( 'Use global setting', 'raffle-for-woocommerce' ),
+							'sequential' => __( 'Sequential (000001, 000002...)', 'raffle-for-woocommerce' ),
+							'random'     => __( 'Random (A7X9B2, K3M5N8...)', 'raffle-for-woocommerce' ),
+						),
+						'value'       => $product ? $product->get_meta( '_rfwc_ticket_format', true ) : '',
+						'class'       => 'select short',
+					)
+				);
+
+				woocommerce_wp_text_input(
+					array(
+						'id'          => '_rfwc_ticket_prefix',
+						'label'       => __( 'Ticket prefix', 'raffle-for-woocommerce' ),
+						'desc_tip'    => true,
+						'description' => __( 'Optional prefix for ticket numbers (e.g., RAFFLE-).', 'raffle-for-woocommerce' ),
+						'value'       => $product ? $product->get_meta( '_rfwc_ticket_prefix', true ) : '',
+					)
+				);
+				?>
+			</div>
+
+			<div class="options_group">
+				<?php
+				woocommerce_wp_select(
+					array(
+						'id'          => '_rfwc_enable_gift',
+						'label'       => __( 'Gift purchase', 'raffle-for-woocommerce' ),
+						'desc_tip'    => true,
+						'description' => __( 'Allow customers to buy tickets for someone else.', 'raffle-for-woocommerce' ),
+						'options'     => array(
+							''    => __( 'Use global setting', 'raffle-for-woocommerce' ),
+							'yes' => __( 'Yes', 'raffle-for-woocommerce' ),
+							'no'  => __( 'No', 'raffle-for-woocommerce' ),
+						),
+						'value'       => $product ? $product->get_meta( '_rfwc_enable_gift', true ) : '',
+						'class'       => 'select short',
+					)
+				);
+				?>
+			</div>
+
+			<div class="options_group">
+				<?php
+				woocommerce_wp_text_input(
+					array(
+						'id'                => '_rfwc_number_of_winners',
+						'label'             => __( 'Number of winners', 'raffle-for-woocommerce' ),
+						'type'              => 'number',
+						'desc_tip'          => true,
+						'description'       => __( 'How many winners to select.', 'raffle-for-woocommerce' ),
+						'custom_attributes' => array(
+							'min'  => 1,
+							'step' => 1,
+						),
+						'value'             => $product ? $product->get_meta( '_rfwc_number_of_winners', true ) : '1',
+					)
+				);
+
+				woocommerce_wp_checkbox(
+					array(
+						'id'          => '_rfwc_auto_draw',
+						'label'       => __( 'Automatic draw', 'raffle-for-woocommerce' ),
+						'desc_tip'    => true,
+						'description' => __( 'Automatically draw winners when the raffle ends.', 'raffle-for-woocommerce' ),
+						'value'       => $product ? $product->get_meta( '_rfwc_auto_draw', true ) : 'no',
+					)
+				);
+				?>
+			</div>
+
+			<div class="options_group rfwc-prize-settings">
+				<?php
+				$current_prize_type = $product ? $product->get_meta( '_rfwc_prize_type', true ) : 'custom';
+				if ( ! $current_prize_type ) {
+					$current_prize_type = 'custom';
+				}
+
+				woocommerce_wp_select(
+					array(
+						'id'          => '_rfwc_prize_type',
+						'label'       => __( 'Prize type', 'raffle-for-woocommerce' ),
+						'desc_tip'    => true,
+						'description' => __( 'How the prize will be awarded to winners.', 'raffle-for-woocommerce' ),
+						'options'     => array(
+							'custom'       => __( 'Custom', 'raffle-for-woocommerce' ),
+							'product'      => __( 'Product from store', 'raffle-for-woocommerce' ),
+							'store_credit' => __( 'Store credit', 'raffle-for-woocommerce' ),
+						),
+						'value'       => $current_prize_type,
+						'class'       => 'select short rfwc-prize-type-select',
+					)
+				);
+				?>
+
+				<div class="rfwc-prize-product-fields<?php echo 'product' !== $current_prize_type ? ' rfwc-hidden' : ''; ?>">
+					<?php
+					// Get number of winners for prize tiers.
+					$num_winners    = $product ? absint( $product->get_meta( '_rfwc_number_of_winners', true ) ) : 1;
+					$num_winners    = max( 1, $num_winners );
+					$prize_products = $product ? $product->get_meta( '_rfwc_prize_products', true ) : array();
+					if ( ! is_array( $prize_products ) ) {
+						$prize_products = array();
+					}
+
+					$tier_labels = array(
+						1 => __( '1st prize product', 'raffle-for-woocommerce' ),
+						2 => __( '2nd prize product', 'raffle-for-woocommerce' ),
+						3 => __( '3rd prize product', 'raffle-for-woocommerce' ),
+						/* translators: %d: prize tier number */
+						4 => sprintf( __( '%dth prize product', 'raffle-for-woocommerce' ), 4 ),
+						/* translators: %d: prize tier number */
+						5 => sprintf( __( '%dth prize product', 'raffle-for-woocommerce' ), 5 ),
+					);
+
+					// Pre-render all 5 tiers for JS control.
+					for ( $tier = 1; $tier <= 5; $tier++ ) :
+						$selected_product_id = isset( $prize_products[ $tier ] ) ? $prize_products[ $tier ] : '';
+						$selected_product    = $selected_product_id ? wc_get_product( $selected_product_id ) : null;
+
+						woocommerce_wp_select(
+							array(
+								'id'                => '_rfwc_prize_product_' . $tier,
+								'name'              => '_rfwc_prize_products[' . $tier . ']',
+								'label'             => $tier_labels[ $tier ],
+								'class'             => 'wc-product-search',
+								'options'           => $selected_product ? array( $selected_product_id => $selected_product->get_formatted_name() ) : array( '' => '' ),
+								'value'             => $selected_product_id,
+								'custom_attributes' => array(
+									'data-placeholder'  => __( 'Search for a product&hellip;', 'raffle-for-woocommerce' ),
+									'data-action'       => 'woocommerce_json_search_products',
+									'data-exclude_type' => 'raffle',
+								),
+							)
+						);
+					endfor;
+
+					woocommerce_wp_checkbox(
+						array(
+							'id'          => '_rfwc_auto_fulfill',
+							'label'       => __( 'Auto-fulfill prize', 'raffle-for-woocommerce' ),
+							'desc_tip'    => true,
+							'description' => __( 'Automatically create a free order for the winner with the prize product.', 'raffle-for-woocommerce' ),
+							'value'       => $product ? $product->get_meta( '_rfwc_auto_fulfill', true ) : 'no',
+						)
+					);
+					?>
+				</div>
+
+				<div class="rfwc-prize-credit-fields<?php echo 'store_credit' !== $current_prize_type ? ' rfwc-hidden' : ''; ?>">
+					<?php
+					// Get stored credit amounts array.
+					$prize_credits = $product ? $product->get_meta( '_rfwc_prize_credits', true ) : array();
+					if ( ! is_array( $prize_credits ) ) {
+						// Backward compatibility: migrate single value to array.
+						$old_credit    = $product ? $product->get_meta( '_rfwc_prize_credit_amount', true ) : '';
+						$prize_credits = array( 1 => $old_credit );
+					}
+
+					$credit_tier_labels = array(
+						1 => __( '1st place credit amount', 'raffle-for-woocommerce' ),
+						2 => __( '2nd place credit amount', 'raffle-for-woocommerce' ),
+						3 => __( '3rd place credit amount', 'raffle-for-woocommerce' ),
+						/* translators: %d: prize tier number */
+						4 => sprintf( __( '%dth place credit amount', 'raffle-for-woocommerce' ), 4 ),
+						/* translators: %d: prize tier number */
+						5 => sprintf( __( '%dth place credit amount', 'raffle-for-woocommerce' ), 5 ),
+					);
+
+					// Pre-render all 5 tiers for JS control.
+					for ( $tier = 1; $tier <= 5; $tier++ ) :
+						$credit_value = isset( $prize_credits[ $tier ] ) ? $prize_credits[ $tier ] : '';
+
+						woocommerce_wp_text_input(
+							array(
+								'id'                => '_rfwc_prize_credit_' . $tier,
+								'name'              => '_rfwc_prize_credits[' . $tier . ']',
+								'label'             => $credit_tier_labels[ $tier ] . ' (' . get_woocommerce_currency_symbol() . ')',
+								'type'              => 'number',
+								'desc_tip'          => true,
+								'description'       => __( 'Amount to award as store credit or coupon.', 'raffle-for-woocommerce' ),
+								'custom_attributes' => array(
+									'min'  => 0,
+									'step' => 'any',
+								),
+								'value'             => $credit_value,
+							)
+						);
+					endfor;
+					?>
+				</div>
+
+				<div class="rfwc-prize-custom-fields<?php echo 'custom' !== $current_prize_type ? ' rfwc-hidden' : ''; ?>">
+					<?php
+					// Get stored custom prizes arrays.
+					$prize_descriptions = $product ? $product->get_meta( '_rfwc_prize_descriptions', true ) : array();
+					$prize_values       = $product ? $product->get_meta( '_rfwc_prize_values', true ) : array();
+
+					if ( ! is_array( $prize_descriptions ) ) {
+						// Backward compatibility: migrate single values to arrays.
+						$old_desc           = $product ? $product->get_meta( '_rfwc_prize_description', true ) : '';
+						$prize_descriptions = array( 1 => $old_desc );
+					}
+					if ( ! is_array( $prize_values ) ) {
+						$old_value    = $product ? $product->get_meta( '_rfwc_prize_value', true ) : '';
+						$prize_values = array( 1 => $old_value );
+					}
+
+					$desc_tier_labels = array(
+						1 => __( '1st place description', 'raffle-for-woocommerce' ),
+						2 => __( '2nd place description', 'raffle-for-woocommerce' ),
+						3 => __( '3rd place description', 'raffle-for-woocommerce' ),
+						/* translators: %d: prize tier number */
+						4 => sprintf( __( '%dth place description', 'raffle-for-woocommerce' ), 4 ),
+						/* translators: %d: prize tier number */
+						5 => sprintf( __( '%dth place description', 'raffle-for-woocommerce' ), 5 ),
+					);
+
+					$value_tier_labels = array(
+						1 => __( '1st place value', 'raffle-for-woocommerce' ),
+						2 => __( '2nd place value', 'raffle-for-woocommerce' ),
+						3 => __( '3rd place value', 'raffle-for-woocommerce' ),
+						/* translators: %d: prize tier number */
+						4 => sprintf( __( '%dth place value', 'raffle-for-woocommerce' ), 4 ),
+						/* translators: %d: prize tier number */
+						5 => sprintf( __( '%dth place value', 'raffle-for-woocommerce' ), 5 ),
+					);
+
+					// Pre-render all 5 tiers for JS control.
+					for ( $tier = 1; $tier <= 5; $tier++ ) :
+						$description = isset( $prize_descriptions[ $tier ] ) ? $prize_descriptions[ $tier ] : '';
+						$value       = isset( $prize_values[ $tier ] ) ? $prize_values[ $tier ] : '';
+
+						woocommerce_wp_textarea_input(
+							array(
+								'id'          => '_rfwc_prize_description_' . $tier,
+								'name'        => '_rfwc_prize_descriptions[' . $tier . ']',
+								'label'       => $desc_tier_labels[ $tier ],
+								'desc_tip'    => true,
+								'description' => __( 'Describe the prize for this tier.', 'raffle-for-woocommerce' ),
+								'value'       => $description,
+							)
+						);
+
+						woocommerce_wp_text_input(
+							array(
+								'id'                => '_rfwc_prize_value_' . $tier,
+								'name'              => '_rfwc_prize_values[' . $tier . ']',
+								'label'             => $value_tier_labels[ $tier ] . ' (' . get_woocommerce_currency_symbol() . ')',
+								'type'              => 'number',
+								'desc_tip'          => true,
+								'description'       => __( 'Estimated value for display purposes.', 'raffle-for-woocommerce' ),
+								'custom_attributes' => array(
+									'min'  => 0,
+									'step' => 'any',
+								),
+								'value'             => $value,
+							)
+						);
+					endfor;
+					?>
+				</div>
+			</div>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Save raffle product meta data.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int $post_id Product post ID.
+	 */
+	public function save_product_meta( $post_id ) {
+		$product = wc_get_product( $post_id );
+
+		if ( ! $product ) {
+			return;
+		}
+
+		$fields = array(
+			'_rfwc_start_date',
+			'_rfwc_start_time',
+			'_rfwc_end_date',
+			'_rfwc_end_time',
+			'_rfwc_total_tickets',
+			'_rfwc_max_tickets_per_customer',
+			'_rfwc_ticket_format',
+			'_rfwc_ticket_prefix',
+			'_rfwc_enable_gift',
+			'_rfwc_number_of_winners',
+			'_rfwc_prize_type',
+		);
+
+		foreach ( $fields as $field ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing
+			if ( isset( $_POST[ $field ] ) ) {
+				// phpcs:ignore WordPress.Security.NonceVerification.Missing
+				$value = sanitize_text_field( wp_unslash( $_POST[ $field ] ) );
+				$product->update_meta_data( $field, $value );
+			}
+		}
+
+		// Handle checkbox fields.
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$auto_draw = isset( $_POST['_rfwc_auto_draw'] ) ? 'yes' : 'no';
+		$product->update_meta_data( '_rfwc_auto_draw', $auto_draw );
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$auto_fulfill = isset( $_POST['_rfwc_auto_fulfill'] ) ? 'yes' : 'no';
+		$product->update_meta_data( '_rfwc_auto_fulfill', $auto_fulfill );
+
+		// Handle prize products array.
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- WooCommerce handles nonce verification.
+		if ( isset( $_POST['_rfwc_prize_products'] ) && is_array( $_POST['_rfwc_prize_products'] ) ) {
+			$prize_products = array();
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Values sanitized with absint below.
+			$raw_products = wp_unslash( $_POST['_rfwc_prize_products'] );
+			foreach ( $raw_products as $tier => $product_id ) {
+				$prize_products[ absint( $tier ) ] = absint( $product_id );
+			}
+			$product->update_meta_data( '_rfwc_prize_products', $prize_products );
+		}
+
+		// Handle tiered store credit amounts array.
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- WooCommerce handles nonce verification.
+		if ( isset( $_POST['_rfwc_prize_credits'] ) && is_array( $_POST['_rfwc_prize_credits'] ) ) {
+			$prize_credits = array();
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Values sanitized below.
+			$raw_credits = wp_unslash( $_POST['_rfwc_prize_credits'] );
+			foreach ( $raw_credits as $tier => $amount ) {
+				$prize_credits[ absint( $tier ) ] = floatval( $amount );
+			}
+			$product->update_meta_data( '_rfwc_prize_credits', $prize_credits );
+		}
+
+		// Handle tiered custom prize descriptions array.
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- WooCommerce handles nonce verification.
+		if ( isset( $_POST['_rfwc_prize_descriptions'] ) && is_array( $_POST['_rfwc_prize_descriptions'] ) ) {
+			$prize_descriptions = array();
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Values sanitized below.
+			$raw_descriptions = wp_unslash( $_POST['_rfwc_prize_descriptions'] );
+			foreach ( $raw_descriptions as $tier => $desc ) {
+				$prize_descriptions[ absint( $tier ) ] = sanitize_textarea_field( $desc );
+			}
+			$product->update_meta_data( '_rfwc_prize_descriptions', $prize_descriptions );
+		}
+
+		// Handle tiered custom prize values array.
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- WooCommerce handles nonce verification.
+		if ( isset( $_POST['_rfwc_prize_values'] ) && is_array( $_POST['_rfwc_prize_values'] ) ) {
+			$prize_values = array();
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Values sanitized below.
+			$raw_values = wp_unslash( $_POST['_rfwc_prize_values'] );
+			foreach ( $raw_values as $tier => $value ) {
+				$prize_values[ absint( $tier ) ] = floatval( $value );
+			}
+			$product->update_meta_data( '_rfwc_prize_values', $prize_values );
+		}
+
+		$product->set_virtual( true );
+		$product->save();
+	}
+}
+

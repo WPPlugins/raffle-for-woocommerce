@@ -1,0 +1,138 @@
+/**
+ * Raffle for WooCommerce - Admin Tickets Page Styles
+ *
+ * @package RaffleForWooCommerce
+ * @since   1.0.0
+ */
+
+.rfwc-tickets-page .wp-heading-inline {
+	margin-right: 10px;
+}
+
+.rfwc-tickets-filters-bar {
+	margin: 20px 0;
+	padding: 15px;
+	background: #fff;
+	border: 1px solid #ccd0d4;
+	box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04);
+}
+
+.rfwc-tickets-filters-bar form {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	align-items: center;
+}
+
+.rfwc-tickets-filters-bar select {
+	min-width: 200px;
+}
+
+.rfwc-no-tickets {
+	padding: 40px;
+	text-align: center;
+	background: #fff;
+	border: 1px solid #ccd0d4;
+}
+
+.rfwc-no-tickets p {
+	margin: 0;
+	color: #666;
+	font-size: 14px;
+}
+
+.rfwc-tickets-table {
+	margin-top: 0;
+}
+
+.rfwc-tickets-table .column-ticket {
+	width: 100px;
+}
+
+.rfwc-tickets-table .column-raffle {
+	width: 15%;
+}
+
+.rfwc-tickets-table .column-holder,
+.rfwc-tickets-table .column-purchaser {
+	width: 15%;
+}
+
+.rfwc-tickets-table .column-type,
+.rfwc-tickets-table .column-status {
+	width: 80px;
+}
+
+.rfwc-tickets-table .column-order {
+	width: 80px;
+}
+
+.rfwc-tickets-table .column-date {
+	width: 100px;
+}
+
+.rfwc-tickets-table td {
+	vertical-align: top;
+	padding: 10px 8px;
+}
+
+.rfwc-tickets-table td small {
+	display: block;
+	color: #888;
+	font-size: 12px;
+}
+
+.rfwc-tickets-table .column-ticket strong {
+	font-family: "SF Mono", Monaco, Consolas, monospace;
+	font-size: 13px;
+}
+
+/* Badges */
+.rfwc-badge {
+	display: inline-block;
+	padding: 3px 8px;
+	border-radius: 3px;
+	font-size: 11px;
+	font-weight: 600;
+	line-height: 1.3;
+	text-transform: uppercase;
+}
+
+.rfwc-badge-active {
+	background: #d4edda;
+	color: #155724;
+}
+
+.rfwc-badge-cancelled {
+	background: #e2e3e5;
+	color: #6c757d;
+}
+
+.rfwc-badge-winner {
+	background: #ffd700;
+	color: #333;
+}
+
+.rfwc-badge-gift {
+	background: #fce4ec;
+	color: #c2185b;
+}
+
+.rfwc-badge-regular {
+	background: #e3f2fd;
+	color: #1565c0;
+}
+
+/* Responsive */
+@media screen and (max-width: 782px) {
+	.rfwc-tickets-filters-bar form {
+		flex-direction: column;
+		align-items: stretch;
+	}
+
+	.rfwc-tickets-filters-bar select {
+		min-width: auto;
+		width: 100%;
+	}
+}
+

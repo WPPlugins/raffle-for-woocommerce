@@ -1,0 +1,499 @@
+<?php
+/**
+ * Raffle settings in WooCommerce.
+ *
+ * Adds a Raffle tab to WooCommerce Settings with options for
+ * ticket numbering, gift purchases, and Random.org API.
+ *
+ * @package RaffleForWooCommerce
+ * @since   1.0.0
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit; // Exit if accessed directly.
+}
+
+/**
+ * WooCommerce settings tab for raffle configuration.
+ *
+ * @since 1.0.0
+ */
+class RFWC_Settings {
+
+	/**
+	 * Constructor.
+	 *
+	 * @since 1.0.0
+	 */
+	public function __construct() {
+		add_filter( 'woocommerce_settings_tabs_array', array( $this, 'add_settings_tab' ), 50 );
+		add_action( 'woocommerce_settings_tabs_raffle', array( $this, 'settings_tab_content' ) );
+		add_action( 'woocommerce_update_options_raffle', array( $this, 'save_settings' ) );
+		add_action( 'woocommerce_sections_raffle', array( $this, 'output_sections' ) );
+	}
+
+	/**
+	 * Add settings tab to WooCommerce settings.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param array $tabs Settings tabs.
+	 * @return array Modified tabs.
+	 */
+	public function add_settings_tab( $tabs ) {
+		$tabs['raffle'] = __( 'Raffle', 'raffle-for-woocommerce' );
+		return $tabs;
+	}
+
+	/**
+	 * Get settings sections.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return array Sections.
+	 */
+	public function get_sections() {
+		$sections = array(
+			''             => __( 'General', 'raffle-for-woocommerce' ),
+			'tickets'      => __( 'Tickets', 'raffle-for-woocommerce' ),
+			'display'      => __( 'Display', 'raffle-for-woocommerce' ),
+			'print_ticket' => __( 'Print Ticket', 'raffle-for-woocommerce' ),
+			'emails'       => __( 'Emails', 'raffle-for-woocommerce' ),
+		);
+
+		return apply_filters( 'rfwc_get_sections', $sections );
+	}
+
+	/**
+	 * Output sections navigation.
+	 *
+	 * @since 1.0.0
+	 */
+	public function output_sections() {
+		global $current_section;
+
+		$sections = $this->get_sections();
+
+		if ( empty( $sections ) || 1 === count( $sections ) ) {
+			return;
+		}
+
+		echo '<ul class="subsubsub">';
+
+		$array_keys = array_keys( $sections );
+
+		foreach ( $sections as $id => $label ) {
+			$url       = admin_url( 'admin.php?page=wc-settings&tab=raffle&section=' . sanitize_title( $id ) );
+			$class     = ( $current_section === $id ) ? 'current' : '';
+			$separator = ( end( $array_keys ) === $id ) ? '' : '|';
+
+			printf(
+				'<li><a href="%s" class="%s">%s</a> %s</li>',
+				esc_url( $url ),
+				esc_attr( $class ),
+				esc_html( $label ),
+				esc_html( $separator )
+			);
+		}
+
+		echo '</ul><br class="clear" />';
+	}
+
+	/**
+	 * Output settings tab content.
+	 *
+	 * @since 1.0.0
+	 */
+	public function settings_tab_content() {
+		global $current_section;
+
+		$settings = $this->get_settings( $current_section );
+
+		WC_Admin_Settings::output_fields( $settings );
+	}
+
+	/**
+	 * Save settings.
+	 *
+	 * @since 1.0.0
+	 */
+	public function save_settings() {
+		global $current_section;
+
+		$settings = $this->get_settings( $current_section );
+
+		WC_Admin_Settings::save_fields( $settings );
+	}
+
+	/**
+	 * Get settings for a section.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $section Section ID.
+	 * @return array Settings.
+	 */
+	public function get_settings( $section = '' ) {
+		switch ( $section ) {
+			case 'tickets':
+				$settings = $this->get_ticket_settings();
+				break;
+
+			case 'display':
+				$settings = $this->get_display_settings();
+				break;
+
+			case 'print_ticket':
+				$settings = $this->get_print_ticket_settings();
+				break;
+
+			case 'emails':
+				$settings = $this->get_email_settings();
+				break;
+
+			default:
+				$settings = $this->get_general_settings();
+				break;
+		}
+
+		return apply_filters( 'rfwc_get_settings_' . $section, $settings );
+	}
+
+	/**
+	 * Get general settings.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return array Settings.
+	 */
+	private function get_general_settings() {
+		return array(
+			array(
+				'title' => __( 'General Settings', 'raffle-for-woocommerce' ),
+				'type'  => 'title',
+				'desc'  => __( 'Configure general raffle settings.', 'raffle-for-woocommerce' ),
+				'id'    => 'rfwc_general_options',
+			),
+
+			array(
+				'title'    => __( 'Enable Gift Purchase', 'raffle-for-woocommerce' ),
+				'desc'     => __( 'Allow customers to buy tickets for someone else', 'raffle-for-woocommerce' ),
+				'id'       => 'rfwc_enable_gift_purchase',
+				'default'  => 'yes',
+				'type'     => 'checkbox',
+				'desc_tip' => __( 'When enabled, customers can enter a recipient name and email at checkout.', 'raffle-for-woocommerce' ),
+			),
+
+			array(
+				'title'    => __( 'Generate Tickets On', 'raffle-for-woocommerce' ),
+				'desc'     => __( 'When to generate raffle tickets for an order', 'raffle-for-woocommerce' ),
+				'id'       => 'rfwc_generate_tickets_on',
+				'default'  => 'payment',
+				'type'     => 'select',
+				'class'    => 'wc-enhanced-select',
+				'options'  => array(
+					'payment'    => __( 'Payment complete', 'raffle-for-woocommerce' ),
+					'processing' => __( 'Order processing', 'raffle-for-woocommerce' ),
+					'completed'  => __( 'Order completed', 'raffle-for-woocommerce' ),
+				),
+				'desc_tip' => __( 'Select at which order status tickets should be generated.', 'raffle-for-woocommerce' ),
+			),
+
+			array(
+				'title'    => __( 'Auto-close Sold Out', 'raffle-for-woocommerce' ),
+				'desc'     => __( 'Automatically end raffle when all tickets are sold', 'raffle-for-woocommerce' ),
+				'id'       => 'rfwc_auto_close_sold_out',
+				'default'  => 'yes',
+				'type'     => 'checkbox',
+				'desc_tip' => __( 'When enabled, raffles will automatically end when all available tickets have been sold.', 'raffle-for-woocommerce' ),
+			),
+
+			array(
+				'type' => 'sectionend',
+				'id'   => 'rfwc_general_options',
+			),
+
+			array(
+				'title' => __( 'Winner Selection', 'raffle-for-woocommerce' ),
+				'type'  => 'title',
+				'desc'  => __( 'Configure winner selection settings.', 'raffle-for-woocommerce' ),
+				'id'    => 'rfwc_winner_options',
+			),
+
+			array(
+				'title'    => __( 'Default Selection Method', 'raffle-for-woocommerce' ),
+				'desc'     => __( 'Default method for automatic winner selection', 'raffle-for-woocommerce' ),
+				'id'       => 'rfwc_default_selection_method',
+				'default'  => 'secure_random',
+				'type'     => 'select',
+				'class'    => 'wc-enhanced-select',
+				'options'  => array(
+					'php_random'    => __( 'Standard Random', 'raffle-for-woocommerce' ),
+					'secure_random' => __( 'Cryptographically Secure - Recommended', 'raffle-for-woocommerce' ),
+					'random_org'    => __( 'Random.org (True Random)', 'raffle-for-woocommerce' ),
+				),
+				'desc_tip' => __( 'Choose the default randomization method for drawing winners.', 'raffle-for-woocommerce' ),
+			),
+
+			array(
+				'title'    => __( 'Random.org API Key', 'raffle-for-woocommerce' ),
+				'desc'     => sprintf(
+					/* translators: %s: Random.org API URL */
+					__( 'API key for Random.org true random number generation. Get one at %s', 'raffle-for-woocommerce' ),
+					'<a href="https://api.random.org/api-keys" target="_blank">api.random.org</a>'
+				),
+				'id'       => 'rfwc_random_org_api_key',
+				'default'  => '',
+				'type'     => 'password',
+				'desc_tip' => __( 'Optional. Required only if using Random.org for winner selection.', 'raffle-for-woocommerce' ),
+			),
+
+			array(
+				'type' => 'sectionend',
+				'id'   => 'rfwc_winner_options',
+			),
+		);
+	}
+
+	/**
+	 * Get ticket settings.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return array Settings.
+	 */
+	private function get_ticket_settings() {
+		return array(
+			array(
+				'title' => __( 'Ticket Settings', 'raffle-for-woocommerce' ),
+				'type'  => 'title',
+				'desc'  => __( 'Configure default ticket settings for new raffles.', 'raffle-for-woocommerce' ),
+				'id'    => 'rfwc_ticket_options',
+			),
+
+			array(
+				'title'    => __( 'Ticket Number Format', 'raffle-for-woocommerce' ),
+				'desc'     => __( 'Default format for ticket numbers', 'raffle-for-woocommerce' ),
+				'id'       => 'rfwc_ticket_number_format',
+				'default'  => 'sequential',
+				'type'     => 'select',
+				'class'    => 'wc-enhanced-select',
+				'options'  => array(
+					'sequential' => __( 'Sequential (000001, 000002...)', 'raffle-for-woocommerce' ),
+					'random'     => __( 'Random (A7X9B2, K3M5N8...)', 'raffle-for-woocommerce' ),
+				),
+				'desc_tip' => __( 'Choose how ticket numbers should be generated by default.', 'raffle-for-woocommerce' ),
+			),
+
+			array(
+				'title'    => __( 'Ticket Prefix', 'raffle-for-woocommerce' ),
+				'desc'     => __( 'Default prefix for ticket numbers', 'raffle-for-woocommerce' ),
+				'id'       => 'rfwc_ticket_prefix',
+				'default'  => '',
+				'type'     => 'text',
+				'desc_tip' => __( 'Optional prefix added before ticket numbers (e.g., RAFFLE-).', 'raffle-for-woocommerce' ),
+			),
+
+			array(
+				'title'             => __( 'Starting Number', 'raffle-for-woocommerce' ),
+				'desc'              => __( 'First ticket number for sequential format', 'raffle-for-woocommerce' ),
+				'id'                => 'rfwc_ticket_start_number',
+				'default'           => '1',
+				'type'              => 'number',
+				'custom_attributes' => array(
+					'min'  => 1,
+					'step' => 1,
+				),
+				'desc_tip'          => __( 'The starting number for sequential ticket generation.', 'raffle-for-woocommerce' ),
+			),
+
+			array(
+				'title'             => __( 'Number Padding', 'raffle-for-woocommerce' ),
+				'desc'              => __( 'Pad sequential numbers with zeros', 'raffle-for-woocommerce' ),
+				'id'                => 'rfwc_ticket_number_padding',
+				'default'           => '6',
+				'type'              => 'number',
+				'custom_attributes' => array(
+					'min' => 0,
+					'max' => 10,
+				),
+				'desc_tip'          => __( 'Number of digits for padding (e.g., 6 = 000001).', 'raffle-for-woocommerce' ),
+			),
+
+			array(
+				'type' => 'sectionend',
+				'id'   => 'rfwc_ticket_options',
+			),
+		);
+	}
+
+	/**
+	 * Get display settings.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return array Settings.
+	 */
+	private function get_display_settings() {
+		return array(
+			array(
+				'title' => __( 'Display Settings', 'raffle-for-woocommerce' ),
+				'type'  => 'title',
+				'desc'  => __( 'Configure how raffle information is displayed on the frontend.', 'raffle-for-woocommerce' ),
+				'id'    => 'rfwc_display_options',
+			),
+
+			array(
+				'title'   => __( 'Show Countdown Timer', 'raffle-for-woocommerce' ),
+				'desc'    => __( 'Display countdown timer on raffle product pages', 'raffle-for-woocommerce' ),
+				'id'      => 'rfwc_show_countdown',
+				'default' => 'yes',
+				'type'    => 'checkbox',
+			),
+
+			array(
+				'title'   => __( 'Show Progress Bar', 'raffle-for-woocommerce' ),
+				'desc'    => __( 'Display ticket sales progress bar', 'raffle-for-woocommerce' ),
+				'id'      => 'rfwc_show_progress_bar',
+				'default' => 'yes',
+				'type'    => 'checkbox',
+			),
+
+			array(
+				'title'   => __( 'Show Participants Count', 'raffle-for-woocommerce' ),
+				'desc'    => __( 'Display number of participants', 'raffle-for-woocommerce' ),
+				'id'      => 'rfwc_show_participants_count',
+				'default' => 'yes',
+				'type'    => 'checkbox',
+			),
+
+			array(
+				'title'   => __( 'Show Tickets Sold', 'raffle-for-woocommerce' ),
+				'desc'    => __( 'Display number of tickets sold', 'raffle-for-woocommerce' ),
+				'id'      => 'rfwc_show_tickets_sold',
+				'default' => 'yes',
+				'type'    => 'checkbox',
+			),
+
+			array(
+				'title'   => __( 'Show Prize Value', 'raffle-for-woocommerce' ),
+				'desc'    => __( 'Display the prize value on product pages', 'raffle-for-woocommerce' ),
+				'id'      => 'rfwc_show_prize_value',
+				'default' => 'yes',
+				'type'    => 'checkbox',
+			),
+
+			array(
+				'type' => 'sectionend',
+				'id'   => 'rfwc_display_options',
+			),
+		);
+	}
+
+	/**
+	 * Get print ticket settings.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return array Settings.
+	 */
+	private function get_print_ticket_settings() {
+		return array(
+			array(
+				'title' => __( 'Print Ticket Appearance', 'raffle-for-woocommerce' ),
+				'type'  => 'title',
+				'desc'  => __( 'Customize the appearance of printable raffle tickets.', 'raffle-for-woocommerce' ),
+				'id'    => 'rfwc_print_ticket_options',
+			),
+
+			array(
+				'title'    => __( 'Primary Color', 'raffle-for-woocommerce' ),
+				'desc'     => __( 'Main color used for ticket header and accents', 'raffle-for-woocommerce' ),
+				'id'       => 'rfwc_ticket_primary_color',
+				'default'  => '#7f54b3',
+				'type'     => 'color',
+				'desc_tip' => __( 'This color is used for the ticket header background and ticket number highlight.', 'raffle-for-woocommerce' ),
+			),
+
+			array(
+				'title'    => __( 'Footer Text', 'raffle-for-woocommerce' ),
+				'desc'     => __( 'Custom message displayed at the bottom of the ticket', 'raffle-for-woocommerce' ),
+				'id'       => 'rfwc_ticket_footer_text',
+				'default'  => __( 'Keep this ticket safe. You will need it to claim your prize if you win.', 'raffle-for-woocommerce' ),
+				'type'     => 'textarea',
+				'css'      => 'width: 100%; height: 80px;',
+				'desc_tip' => __( 'This text appears in the footer of the printable ticket.', 'raffle-for-woocommerce' ),
+			),
+
+			array(
+				'title'    => __( 'Badge Text', 'raffle-for-woocommerce' ),
+				'desc'     => __( 'Text displayed in the header badge', 'raffle-for-woocommerce' ),
+				'id'       => 'rfwc_ticket_badge_text',
+				'default'  => __( 'RAFFLE TICKET', 'raffle-for-woocommerce' ),
+				'type'     => 'text',
+				'desc_tip' => __( 'The badge text shown in the top-right corner of the ticket.', 'raffle-for-woocommerce' ),
+			),
+
+			array(
+				'type' => 'sectionend',
+				'id'   => 'rfwc_print_ticket_options',
+			),
+		);
+	}
+
+	/**
+	 * Get email settings.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return array Settings.
+	 */
+	private function get_email_settings() {
+		return array(
+			array(
+				'title' => __( 'Email Settings', 'raffle-for-woocommerce' ),
+				'type'  => 'title',
+				'desc'  => __( 'Configure raffle email notifications. Emails use WooCommerce email templates.', 'raffle-for-woocommerce' ),
+				'id'    => 'rfwc_email_options',
+			),
+
+			array(
+				'title'   => __( 'Send Ticket Confirmation', 'raffle-for-woocommerce' ),
+				'desc'    => __( 'Send ticket details email to purchaser', 'raffle-for-woocommerce' ),
+				'id'      => 'rfwc_email_ticket_confirmation',
+				'default' => 'yes',
+				'type'    => 'checkbox',
+			),
+
+			array(
+				'title'    => __( 'Send Gift Notification', 'raffle-for-woocommerce' ),
+				'desc'     => __( 'Send notification email to gift recipients', 'raffle-for-woocommerce' ),
+				'id'       => 'rfwc_email_gift_notification',
+				'default'  => 'yes',
+				'type'     => 'checkbox',
+				'desc_tip' => __( 'When someone buys a ticket for another person, notify the recipient.', 'raffle-for-woocommerce' ),
+			),
+
+			array(
+				'title'   => __( 'Send Winner Notification', 'raffle-for-woocommerce' ),
+				'desc'    => __( 'Send notification email to raffle winners', 'raffle-for-woocommerce' ),
+				'id'      => 'rfwc_email_winner_notification',
+				'default' => 'yes',
+				'type'    => 'checkbox',
+			),
+
+			array(
+				'title'   => __( 'Admin Winner Alert', 'raffle-for-woocommerce' ),
+				'desc'    => __( 'Send email to admin when a winner is selected', 'raffle-for-woocommerce' ),
+				'id'      => 'rfwc_email_admin_winner',
+				'default' => 'yes',
+				'type'    => 'checkbox',
+			),
+
+			array(
+				'type' => 'sectionend',
+				'id'   => 'rfwc_email_options',
+			),
+		);
+	}
+}

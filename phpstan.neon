@@ -1,0 +1,36 @@
+parameters:
+	level: 2
+	paths:
+		- .
+	excludePaths:
+		analyseAndScan:
+			- vendor
+			- node_modules (?)
+			- docs (?)
+			- assets/js/lib
+	parallel:
+		maximumNumberOfProcesses: 1
+	bootstrapFiles:
+		- vendor/php-stubs/wordpress-stubs/wordpress-stubs.php
+		- vendor/php-stubs/woocommerce-stubs/woocommerce-stubs.php
+	ignoreErrors:
+		# Constants defined in main plugin file or WordPress
+		- '#Constant RFW_.+ not found#'
+		- '#Constant FS_CHMOD_FILE not found#'
+		- '#Constant EP_PAGES not found#'
+		- '#Constant EP_ROOT not found#'
+		- '#Constant DB_NAME not found#'
+		# PHPDoc @var without variable name (plugin header constants)
+		- '#PHPDoc tag @var does not specify variable name#'
+		# Custom RFW_Product_Raffle methods not in WC_Product stubs
+		- '#Call to an undefined method WC_Product::.+#'
+		# WooCommerce order item methods
+		- '#Call to an undefined method WC_Order_Item::.+#'
+		# HPOS Controller class
+		- '#Class Automattic\\WooCommerce\\Internal\\DataStores\\Orders\\CustomOrdersTableController not found#'
+		# PHPDoc extends parsing issues
+		- '#PHPDoc tag @extends has invalid value#'
+		# Empty() always exists check (valid code pattern)
+		- '#Variable .+ in empty\(\) always exists#'
+		# Database result objects have dynamic properties
+		- '#Access to an undefined property object::.+#'
