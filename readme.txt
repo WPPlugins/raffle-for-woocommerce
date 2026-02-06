@@ -5,7 +5,7 @@ Tags: raffle, lottery, woocommerce, giveaway, tickets
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.0.1
+Stable tag: 1.0.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -174,6 +174,12 @@ You can redraw a new winner from the admin panel. The original winner can be mar
 15. Analytics dashboard with sales data.
 
 == Changelog ==
+
+= 1.0.2 =
+Released February 2026.
+
+* Fix: Draw Winners success and error messages were not visible (message box stayed hidden). Messages now display correctly.
+* Improvement: Draw Winners "Number of winners" reflects the value from product settings; helper text now says "X ticket(s) in the draw" for clarity.
 
 = 1.0.1 =
 Released February 2026.

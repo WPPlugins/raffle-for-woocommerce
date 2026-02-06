@@ -62,7 +62,7 @@
 					send_notifications: sendNotifications
 				},
 				success: function(response) {
-					if (response.success) {
+					if (response && response.success && response.data) {
 						this.showMessage(response.data.message, 'success');
 						if (response.data.reload) {
 							setTimeout(function() {
@@ -70,7 +70,8 @@
 							}, 1500);
 						}
 					} else {
-						this.showMessage(rfwcWinner.error + ' ' + response.data.message, 'error');
+						var msg = (response && response.data && response.data.message) ? response.data.message : 'Invalid response.';
+						this.showMessage(rfwcWinner.error + ' ' + msg, 'error');
 						$button.prop('disabled', false);
 					}
 				}.bind(this),
@@ -269,14 +270,16 @@
 		 */
 		showMessage: function(message, type) {
 			var $messageBox = $('.rfwc-ajax-message');
-			$messageBox.removeClass('rfwc-message-success rfwc-message-error rfwc-message-info')
+			$messageBox.removeClass('rfwc-message-success rfwc-message-error rfwc-message-info rfwc-hidden')
 				.addClass('rfwc-message-' + type)
 				.html(message)
 				.slideDown();
 
 			if (type === 'success') {
 				setTimeout(function() {
-					$messageBox.slideUp();
+					$messageBox.slideUp(function() {
+						$messageBox.addClass('rfwc-hidden');
+					});
 				}, 5000);
 			}
 		}

@@ -192,8 +192,8 @@ class RFWC_Admin_Winner {
 							<span class="description">
 								<?php
 								printf(
-									/* translators: %d: eligible ticket count */
-									esc_html__( 'Max: %d', 'raffle-for-woocommerce' ),
+									/* translators: %d: number of eligible tickets in the draw */
+									esc_html( _n( '%d ticket in the draw', '%d tickets in the draw', (int) $eligible_count, 'raffle-for-woocommerce' ) ),
 									(int) $eligible_count
 								);
 								?>
