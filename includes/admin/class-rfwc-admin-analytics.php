@@ -142,35 +142,35 @@ class RFWC_Admin_Analytics {
 			</div>
 
 			<div class="rfwc-analytics-overview">
-				<div class="rfw-stat-card">
-					<span class="rfw-stat-icon dashicons dashicons-tickets-alt"></span>
-					<div class="rfw-stat-content">
-						<span class="rfw-stat-value" id="stat-total-tickets">-</span>
-						<span class="rfw-stat-label"><?php esc_html_e( 'Total Tickets', 'raffle-for-woocommerce' ); ?></span>
+				<div class="rfwc-stat-card">
+					<span class="rfwc-stat-icon dashicons dashicons-tickets-alt"></span>
+					<div class="rfwc-stat-content">
+						<span class="rfwc-stat-value" id="stat-total-tickets">-</span>
+						<span class="rfwc-stat-label"><?php esc_html_e( 'Total Tickets', 'raffle-for-woocommerce' ); ?></span>
 					</div>
 				</div>
 
-				<div class="rfw-stat-card">
-					<span class="rfw-stat-icon dashicons dashicons-money-alt"></span>
-					<div class="rfw-stat-content">
-						<span class="rfw-stat-value" id="stat-total-revenue">-</span>
-						<span class="rfw-stat-label"><?php esc_html_e( 'Total Revenue', 'raffle-for-woocommerce' ); ?></span>
+				<div class="rfwc-stat-card">
+					<span class="rfwc-stat-icon dashicons dashicons-money-alt"></span>
+					<div class="rfwc-stat-content">
+						<span class="rfwc-stat-value" id="stat-total-revenue">-</span>
+						<span class="rfwc-stat-label"><?php esc_html_e( 'Total Revenue', 'raffle-for-woocommerce' ); ?></span>
 					</div>
 				</div>
 
-				<div class="rfw-stat-card">
-					<span class="rfw-stat-icon dashicons dashicons-heart"></span>
-					<div class="rfw-stat-content">
-						<span class="rfw-stat-value" id="stat-gift-tickets">-</span>
-						<span class="rfw-stat-label"><?php esc_html_e( 'Gift Purchases', 'raffle-for-woocommerce' ); ?></span>
+				<div class="rfwc-stat-card">
+					<span class="rfwc-stat-icon dashicons dashicons-heart"></span>
+					<div class="rfwc-stat-content">
+						<span class="rfwc-stat-value" id="stat-gift-tickets">-</span>
+						<span class="rfwc-stat-label"><?php esc_html_e( 'Gift Purchases', 'raffle-for-woocommerce' ); ?></span>
 					</div>
 				</div>
 
-				<div class="rfw-stat-card">
-					<span class="rfw-stat-icon dashicons dashicons-groups"></span>
-					<div class="rfw-stat-content">
-						<span class="rfw-stat-value" id="stat-unique-customers">-</span>
-						<span class="rfw-stat-label"><?php esc_html_e( 'Unique Customers', 'raffle-for-woocommerce' ); ?></span>
+				<div class="rfwc-stat-card">
+					<span class="rfwc-stat-icon dashicons dashicons-groups"></span>
+					<div class="rfwc-stat-content">
+						<span class="rfwc-stat-value" id="stat-unique-customers">-</span>
+						<span class="rfwc-stat-label"><?php esc_html_e( 'Unique Customers', 'raffle-for-woocommerce' ); ?></span>
 					</div>
 				</div>
 			</div>

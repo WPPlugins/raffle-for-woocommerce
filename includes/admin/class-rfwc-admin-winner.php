@@ -96,24 +96,24 @@ class RFWC_Admin_Winner {
 
 		wp_nonce_field( 'rfwc_winner_nonce', 'rfwc_winner_nonce' );
 		?>
-		<div class="rfw-winner-selection-wrap">
-			<div class="rfw-winner-stats">
-				<div class="rfw-stat-box">
-					<span class="rfw-stat-number"><?php echo esc_html( $total_tickets ); ?></span>
-					<span class="rfw-stat-label"><?php esc_html_e( 'Total Tickets', 'raffle-for-woocommerce' ); ?></span>
+		<div class="rfwc-winner-selection-wrap">
+			<div class="rfwc-winner-stats">
+				<div class="rfwc-stat-box">
+					<span class="rfwc-stat-number"><?php echo esc_html( $total_tickets ); ?></span>
+					<span class="rfwc-stat-label"><?php esc_html_e( 'Total Tickets', 'raffle-for-woocommerce' ); ?></span>
 				</div>
-				<div class="rfw-stat-box">
-					<span class="rfw-stat-number"><?php echo esc_html( $eligible_count ); ?></span>
-					<span class="rfw-stat-label"><?php esc_html_e( 'Eligible', 'raffle-for-woocommerce' ); ?></span>
+				<div class="rfwc-stat-box">
+					<span class="rfwc-stat-number"><?php echo esc_html( $eligible_count ); ?></span>
+					<span class="rfwc-stat-label"><?php esc_html_e( 'Eligible', 'raffle-for-woocommerce' ); ?></span>
 				</div>
-				<div class="rfw-stat-box">
-					<span class="rfw-stat-number"><?php echo esc_html( count( $winners ) ); ?></span>
-					<span class="rfw-stat-label"><?php esc_html_e( 'Winners', 'raffle-for-woocommerce' ); ?></span>
+				<div class="rfwc-stat-box">
+					<span class="rfwc-stat-number"><?php echo esc_html( count( $winners ) ); ?></span>
+					<span class="rfwc-stat-label"><?php esc_html_e( 'Winners', 'raffle-for-woocommerce' ); ?></span>
 				</div>
 			</div>
 
 			<?php if ( $has_winners ) : ?>
-				<div class="rfw-winners-list">
+				<div class="rfwc-winners-list">
 					<h4><?php esc_html_e( 'Selected Winners', 'raffle-for-woocommerce' ); ?></h4>
 					<table class="wp-list-table widefat fixed striped">
 						<thead>
@@ -135,7 +135,7 @@ class RFWC_Admin_Winner {
 								?>
 								<tr>
 									<td class="column-tier">
-										<span class="rfw-prize-tier"><?php echo esc_html( $winner->get_prize_tier() ); ?></span>
+										<span class="rfwc-prize-tier"><?php echo esc_html( $winner->get_prize_tier() ); ?></span>
 									</td>
 									<td class="column-ticket">
 										<strong><?php echo esc_html( $ticket->get_formatted_ticket_number() ); ?></strong>
@@ -155,16 +155,16 @@ class RFWC_Admin_Winner {
 									</td>
 									<td class="column-actions">
 										<?php if ( ! $winner->is_notified() ) : ?>
-											<button type="button" class="button button-small rfw-resend-notification" data-winner-id="<?php echo esc_attr( $winner->get_id() ); ?>">
+											<button type="button" class="button button-small rfwc-resend-notification" data-winner-id="<?php echo esc_attr( $winner->get_id() ); ?>">
 												<?php esc_html_e( 'Notify', 'raffle-for-woocommerce' ); ?>
 											</button>
 										<?php else : ?>
-											<button type="button" class="button button-small rfw-resend-notification" data-winner-id="<?php echo esc_attr( $winner->get_id() ); ?>">
+											<button type="button" class="button button-small rfwc-resend-notification" data-winner-id="<?php echo esc_attr( $winner->get_id() ); ?>">
 												<?php esc_html_e( 'Resend', 'raffle-for-woocommerce' ); ?>
 											</button>
 										<?php endif; ?>
 										<?php if ( ! $winner->is_claimed() ) : ?>
-											<button type="button" class="button button-small rfw-mark-claimed" data-winner-id="<?php echo esc_attr( $winner->get_id() ); ?>">
+											<button type="button" class="button button-small rfwc-mark-claimed" data-winner-id="<?php echo esc_attr( $winner->get_id() ); ?>">
 												<?php esc_html_e( 'Claimed', 'raffle-for-woocommerce' ); ?>
 											</button>
 										<?php endif; ?>
@@ -174,8 +174,8 @@ class RFWC_Admin_Winner {
 						</tbody>
 					</table>
 
-					<p class="rfw-clear-winners-wrap">
-						<button type="button" class="button rfw-clear-winners" data-raffle-id="<?php echo esc_attr( $raffle_id ); ?>">
+					<p class="rfwc-clear-winners-wrap">
+						<button type="button" class="button rfwc-clear-winners" data-raffle-id="<?php echo esc_attr( $raffle_id ); ?>">
 							<?php esc_html_e( 'Clear All Winners', 'raffle-for-woocommerce' ); ?>
 						</button>
 						<span class="description"><?php esc_html_e( 'Removes all winners and restores tickets.', 'raffle-for-woocommerce' ); ?></span>
@@ -183,12 +183,12 @@ class RFWC_Admin_Winner {
 				</div>
 			<?php else : ?>
 				<?php if ( $eligible_count > 0 ) : ?>
-					<div class="rfw-draw-section">
+					<div class="rfwc-draw-section">
 						<h4><?php esc_html_e( 'Draw Winners', 'raffle-for-woocommerce' ); ?></h4>
 
 						<p class="form-field">
 							<label for="rfwc_num_winners"><?php esc_html_e( 'Number of Winners', 'raffle-for-woocommerce' ); ?></label>
-							<input type="number" id="rfwc_num_winners" name="rfwc_num_winners" value="<?php echo esc_attr( $num_winners ); ?>" min="1" max="<?php echo esc_attr( $eligible_count ); ?>" class="rfw-field">
+							<input type="number" id="rfwc_num_winners" name="rfwc_num_winners" value="<?php echo esc_attr( $num_winners ); ?>" min="1" max="<?php echo esc_attr( $eligible_count ); ?>" class="rfwc-field">
 							<span class="description">
 								<?php
 								printf(
@@ -202,7 +202,7 @@ class RFWC_Admin_Winner {
 
 						<p class="form-field">
 							<label for="rfwc_selection_method"><?php esc_html_e( 'Selection Method', 'raffle-for-woocommerce' ); ?></label>
-							<select id="rfwc_selection_method" name="rfwc_selection_method" class="rfw-field">
+							<select id="rfwc_selection_method" name="rfwc_selection_method" class="rfwc-field">
 								<?php foreach ( RFWC_Winner_Selector::get_selection_methods() as $method => $label ) : ?>
 									<option value="<?php echo esc_attr( $method ); ?>" <?php selected( $method, 'secure_random' ); ?>>
 										<?php echo esc_html( $label ); ?>
@@ -219,7 +219,7 @@ class RFWC_Admin_Winner {
 						</p>
 
 						<p class="form-field">
-							<button type="button" class="button button-primary rfw-draw-winners" data-raffle-id="<?php echo esc_attr( $raffle_id ); ?>">
+							<button type="button" class="button button-primary rfwc-draw-winners" data-raffle-id="<?php echo esc_attr( $raffle_id ); ?>">
 								<?php esc_html_e( 'Draw Winners', 'raffle-for-woocommerce' ); ?>
 							</button>
 						</p>
@@ -227,13 +227,13 @@ class RFWC_Admin_Winner {
 
 					<hr>
 
-					<div class="rfw-manual-section">
+					<div class="rfwc-manual-section">
 						<h4><?php esc_html_e( 'Manual Selection', 'raffle-for-woocommerce' ); ?></h4>
 						<p class="description"><?php esc_html_e( 'Or select a specific ticket as winner.', 'raffle-for-woocommerce' ); ?></p>
 
 						<p class="form-field">
 							<label for="rfwc_manual_ticket"><?php esc_html_e( 'Select Ticket', 'raffle-for-woocommerce' ); ?></label>
-							<select id="rfwc_manual_ticket" name="rfwc_manual_ticket" class="rfw-field wc-enhanced-select">
+							<select id="rfwc_manual_ticket" name="rfwc_manual_ticket" class="rfwc-field wc-enhanced-select">
 								<option value=""><?php esc_html_e( 'Select a ticket...', 'raffle-for-woocommerce' ); ?></option>
 								<?php
 								$tickets = RFWC_Winner_Selector::get_eligible_tickets( $raffle_id );
@@ -254,23 +254,23 @@ class RFWC_Admin_Winner {
 
 						<p class="form-field">
 							<label for="rfwc_manual_tier"><?php esc_html_e( 'Prize Tier', 'raffle-for-woocommerce' ); ?></label>
-							<input type="number" id="rfwc_manual_tier" name="rfwc_manual_tier" value="1" min="1" class="rfw-field">
+							<input type="number" id="rfwc_manual_tier" name="rfwc_manual_tier" value="1" min="1" class="rfwc-field">
 						</p>
 
 						<p class="form-field">
-							<button type="button" class="button rfw-select-manual-winner" data-raffle-id="<?php echo esc_attr( $raffle_id ); ?>">
+							<button type="button" class="button rfwc-select-manual-winner" data-raffle-id="<?php echo esc_attr( $raffle_id ); ?>">
 								<?php esc_html_e( 'Select as Winner', 'raffle-for-woocommerce' ); ?>
 							</button>
 						</p>
 					</div>
 				<?php else : ?>
-					<div class="rfw-no-tickets">
+					<div class="rfwc-no-tickets">
 						<p><?php esc_html_e( 'No eligible tickets available. Tickets are generated when orders are completed.', 'raffle-for-woocommerce' ); ?></p>
 					</div>
 				<?php endif; ?>
 			<?php endif; ?>
 
-			<div class="rfw-ajax-message rfw-hidden"></div>
+			<div class="rfwc-ajax-message rfwc-hidden"></div>
 		</div>
 		<?php
 	}

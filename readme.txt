@@ -5,7 +5,7 @@ Tags: raffle, lottery, woocommerce, giveaway, tickets
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.0.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -174,6 +174,13 @@ You can redraw a new winner from the admin panel. The original winner can be mar
 15. Analytics dashboard with sales data.
 
 == Changelog ==
+
+= 1.0.1 =
+Released February 2026.
+
+* Fix: "Draw Winners" button and related winner UI not working due to class name mismatch (rfw- vs rfwc-).
+* Fix: Align all admin and frontend class prefixes to rfwc- for gift checkout, ticket list, order metabox, analytics, ticket generator, and QR validator.
+* Fix: QR ticket scanner "Start Camera" and manual validation form not responding (JS selectors now match HTML IDs).
 
 = 1.0.0 =
 Released January 2026.

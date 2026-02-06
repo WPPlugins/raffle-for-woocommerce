@@ -224,7 +224,7 @@ class RFWC_QR_Validator {
 			var isScanning = false;
 
 			// Start camera scanner.
-			$("#rfw-start-scanner").on("click", function() {
+			$("#rfwc-start-scanner").on("click", function() {
 				startScanner();
 			});
 
@@ -234,7 +234,7 @@ class RFWC_QR_Validator {
 			});
 
 			// Manual validation form.
-			$("#rfw-manual-validation-form").on("submit", function(e) {
+			$("#rfwc-manual-validation-form").on("submit", function(e) {
 				e.preventDefault();
 				var ticketNumber = $("#rfwc-ticket-number").val().trim();
 				if (ticketNumber) {
@@ -254,7 +254,7 @@ class RFWC_QR_Validator {
 						video.srcObject = stream;
 						video.play();
 					isScanning = true;
-					$("#rfw-start-scanner").addClass("rfwc-stop-scanner-hidden");
+					$("#rfwc-start-scanner").addClass("rfwc-stop-scanner-hidden");
 					$("#rfwc-stop-scanner").removeClass("rfwc-stop-scanner-hidden");
 						scanFrame(video);
 					})
@@ -272,7 +272,7 @@ class RFWC_QR_Validator {
 					});
 				}
 				isScanning = false;
-				$("#rfw-start-scanner").removeClass("rfwc-stop-scanner-hidden");
+				$("#rfwc-start-scanner").removeClass("rfwc-stop-scanner-hidden");
 				$("#rfwc-stop-scanner").addClass("rfwc-stop-scanner-hidden");
 			}
 
@@ -622,7 +622,7 @@ class RFWC_QR_Validator {
 						</div>
 					</div>
 
-					<div class="rfw-manual-section">
+					<div class="rfwc-manual-section">
 						<h2><?php esc_html_e( 'Manual Entry', 'raffle-for-woocommerce' ); ?></h2>
 
 						<form id="rfwc-manual-validation-form">
@@ -643,7 +643,7 @@ class RFWC_QR_Validator {
 						<div id="rfwc-validation-result"></div>
 					</div>
 
-					<div class="rfw-recent-validations">
+					<div class="rfwc-recent-validations">
 						<h2><?php esc_html_e( 'Recent Validations', 'raffle-for-woocommerce' ); ?></h2>
 						<?php $this->display_recent_validations(); ?>
 					</div>

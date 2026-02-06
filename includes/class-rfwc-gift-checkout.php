@@ -113,9 +113,9 @@ class RFWC_Gift_Checkout {
 			return;
 		}
 		?>
-		<div id="rfwc-gift-checkout" class="rfw-gift-checkout">
+		<div id="rfwc-gift-checkout" class="rfwc-gift-checkout">
 			<h3><?php esc_html_e( 'Gift Purchase', 'raffle-for-woocommerce' ); ?></h3>
-			<p class="rfw-gift-description">
+			<p class="rfwc-gift-description">
 				<?php esc_html_e( 'Purchasing raffle tickets for someone else? Enter their details below and they will be registered as the ticket holder.', 'raffle-for-woocommerce' ); ?>
 			</p>
 
@@ -131,7 +131,7 @@ class RFWC_Gift_Checkout {
 			);
 			?>
 
-			<div id="rfwc-gift-recipient-fields" class="rfw-gift-recipient-fields rfw-hidden">
+			<div id="rfwc-gift-recipient-fields" class="rfwc-gift-recipient-fields rfwc-hidden">
 				<?php
 				woocommerce_form_field(
 					'rfwc_recipient_first_name',

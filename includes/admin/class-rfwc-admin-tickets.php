@@ -285,11 +285,11 @@ class RFWC_Admin_Tickets {
 								<td class="column-ticket">
 									<strong class="rfwc-ticket-number"><?php echo esc_html( $ticket->get_formatted_ticket_number() ); ?></strong>
 									<?php if ( 'active' === $status ) : ?>
-										<span class="rfw-status-badge rfw-status-active"><?php esc_html_e( 'Active', 'raffle-for-woocommerce' ); ?></span>
+										<span class="rfwc-status-badge rfwc-status-active"><?php esc_html_e( 'Active', 'raffle-for-woocommerce' ); ?></span>
 									<?php elseif ( 'winner' === $status ) : ?>
-										<span class="rfw-status-badge rfw-status-winner"><?php esc_html_e( 'Winner', 'raffle-for-woocommerce' ); ?></span>
+										<span class="rfwc-status-badge rfwc-status-winner"><?php esc_html_e( 'Winner', 'raffle-for-woocommerce' ); ?></span>
 									<?php elseif ( 'cancelled' === $status ) : ?>
-										<span class="rfw-status-badge rfw-status-cancelled"><?php esc_html_e( 'Cancelled', 'raffle-for-woocommerce' ); ?></span>
+										<span class="rfwc-status-badge rfwc-status-cancelled"><?php esc_html_e( 'Cancelled', 'raffle-for-woocommerce' ); ?></span>
 									<?php endif; ?>
 								</td>
 								<td class="column-raffle">
@@ -302,20 +302,20 @@ class RFWC_Admin_Tickets {
 								<td class="column-holder">
 									<strong><?php echo esc_html( $ticket->get_holder_name() ); ?></strong>
 									<?php if ( $is_gift ) : ?>
-										<span class="rfw-gift-badge"><?php esc_html_e( 'Gift', 'raffle-for-woocommerce' ); ?></span>
+										<span class="rfwc-gift-badge"><?php esc_html_e( 'Gift', 'raffle-for-woocommerce' ); ?></span>
 									<?php endif; ?>
-									<br><span class="rfw-text-secondary"><?php echo esc_html( $ticket->get_holder_email() ); ?></span>
+									<br><span class="rfwc-text-secondary"><?php echo esc_html( $ticket->get_holder_email() ); ?></span>
 								</td>
 								<td class="column-purchaser">
 									<?php echo esc_html( $ticket->get_purchaser_name() ); ?>
-									<br><span class="rfw-text-secondary"><?php echo esc_html( $ticket->get_purchaser_email() ); ?></span>
+									<br><span class="rfwc-text-secondary"><?php echo esc_html( $ticket->get_purchaser_email() ); ?></span>
 								</td>
 								<td class="column-order">
 									<a href="<?php echo esc_url( $order_url ); ?>">#<?php echo esc_html( $order_id ); ?></a>
 								</td>
 								<td class="column-date">
 									<?php echo esc_html( wp_date( 'M j, Y', strtotime( $ticket->get_created_at() ) ) ); ?>
-									<br><span class="rfw-text-secondary"><?php echo esc_html( wp_date( 'g:i a', strtotime( $ticket->get_created_at() ) ) ); ?></span>
+									<br><span class="rfwc-text-secondary"><?php echo esc_html( wp_date( 'g:i a', strtotime( $ticket->get_created_at() ) ) ); ?></span>
 								</td>
 							</tr>
 						<?php endforeach; ?>

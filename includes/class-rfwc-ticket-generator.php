@@ -396,7 +396,7 @@ class RFWC_Ticket_Generator {
 			return;
 		}
 
-		echo '<div class="rfw-order-tickets">';
+		echo '<div class="rfwc-order-tickets">';
 		echo '<strong>' . esc_html__( 'Ticket Numbers:', 'raffle-for-woocommerce' ) . '</strong> ';
 
 		$ticket_numbers = array();
@@ -589,7 +589,7 @@ class RFWC_Ticket_Generator {
 	/**
 	 * Hide internal order item meta from display.
 	 *
-	 * This prevents raw meta keys like _rfw_ticket_count from showing
+	 * This prevents raw meta keys like _rfwc_ticket_count from showing
 	 * in admin and frontend order details.
 	 *
 	 * @since 1.0.0
@@ -629,7 +629,7 @@ class RFWC_Ticket_Generator {
 		$recipient_email = $order->get_meta( '_rfwc_recipient_email' );
 		$gift_message    = $order->get_meta( '_rfwc_gift_message' );
 		?>
-		<section class="rfw-gift-details">
+		<section class="rfwc-gift-details">
 			<h2><?php esc_html_e( 'Gift Details', 'raffle-for-woocommerce' ); ?></h2>
 			<table class="woocommerce-table woocommerce-table--gift-details shop_table gift_details">
 				<tbody>
@@ -649,7 +649,7 @@ class RFWC_Ticket_Generator {
 					<?php endif; ?>
 				</tbody>
 			</table>
-			<p class="rfw-gift-note">
+			<p class="rfwc-gift-note">
 				<em><?php esc_html_e( 'The raffle tickets have been assigned to the recipient. They can view them by logging in with their email address.', 'raffle-for-woocommerce' ); ?></em>
 			</p>
 		</section>

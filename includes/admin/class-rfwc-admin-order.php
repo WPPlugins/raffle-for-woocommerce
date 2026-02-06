@@ -58,7 +58,7 @@ class RFWC_Admin_Order {
 
 		add_meta_box(
 			'rfwc-raffle-info',
-			'<span class="rfw-metabox-title"><span class="dashicons dashicons-tickets-alt"></span>' . __( 'Raffle Information', 'raffle-for-woocommerce' ) . '</span>',
+			'<span class="rfwc-metabox-title"><span class="dashicons dashicons-tickets-alt"></span>' . __( 'Raffle Information', 'raffle-for-woocommerce' ) . '</span>',
 			array( $this, 'render_raffle_metabox' ),
 			$screen,
 			'normal',
@@ -105,7 +105,7 @@ class RFWC_Admin_Order {
 		}
 
 		if ( ! $has_raffle ) {
-			echo '<p class="rfw-no-raffle">' . esc_html__( 'This order does not contain raffle products.', 'raffle-for-woocommerce' ) . '</p>';
+			echo '<p class="rfwc-no-raffle">' . esc_html__( 'This order does not contain raffle products.', 'raffle-for-woocommerce' ) . '</p>';
 			return;
 		}
 
@@ -123,15 +123,15 @@ class RFWC_Admin_Order {
 			$ticket_numbers[] = $ticket->get_formatted_ticket_number();
 		}
 		?>
-		<div class="rfw-metabox-content">
+		<div class="rfwc-metabox-content">
 			<?php if ( $is_gift ) : ?>
-				<div class="rfw-gift-badge">
+				<div class="rfwc-gift-badge">
 					<span class="dashicons dashicons-heart"></span>
 					<?php esc_html_e( 'Gift Purchase', 'raffle-for-woocommerce' ); ?>
 				</div>
 			<?php endif; ?>
 
-			<table class="rfw-info-table">
+			<table class="rfwc-info-table">
 				<?php if ( ! empty( $ticket_numbers ) ) : ?>
 					<tr>
 						<th><?php esc_html_e( 'Ticket Numbers', 'raffle-for-woocommerce' ); ?></th>
@@ -242,7 +242,7 @@ class RFWC_Admin_Order {
 
 		$recipient_name = $order->get_meta( '_rfwc_recipient_name' );
 		printf(
-			'<span class="dashicons dashicons-heart rfw-gift-icon" title="%s"></span> %s',
+			'<span class="dashicons dashicons-heart rfwc-gift-icon" title="%s"></span> %s',
 			esc_attr__( 'Gift Purchase', 'raffle-for-woocommerce' ),
 			esc_html( $recipient_name )
 		);
