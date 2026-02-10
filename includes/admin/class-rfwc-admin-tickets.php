@@ -76,8 +76,9 @@ class RFWC_Admin_Tickets {
 
 		$raffle_id = isset( $_GET['raffle_id'] ) ? sanitize_text_field( wp_unslash( $_GET['raffle_id'] ) ) : 'all';
 		$status    = isset( $_GET['status'] ) ? sanitize_text_field( wp_unslash( $_GET['status'] ) ) : '';
+		$search    = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '';
 
-		$this->export_tickets( $raffle_id, $status );
+		$this->export_tickets( $raffle_id, $status, $search );
 	}
 
 	/**
@@ -87,11 +88,13 @@ class RFWC_Admin_Tickets {
 	 *
 	 * @param string $raffle_id Raffle ID or 'all'.
 	 * @param string $status    Status filter.
+	 * @param string $search    Search term.
 	 */
-	private function export_tickets( $raffle_id, $status ) {
+	private function export_tickets( $raffle_id, $status, $search = '' ) {
 		$tickets = $this->get_filtered_tickets(
 			'all' === $raffle_id ? 0 : absint( $raffle_id ),
-			$status
+			$status,
+			$search
 		);
 
 		$filename = sprintf( 'raffle-tickets-%s.csv', wp_date( 'Y-m-d-His' ) );
@@ -158,14 +161,23 @@ class RFWC_Admin_Tickets {
 		$current_raffle = isset( $_GET['raffle_id'] ) ? absint( $_GET['raffle_id'] ) : 0;
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Admin page filter values.
 		$current_status = isset( $_GET['status'] ) ? sanitize_text_field( wp_unslash( $_GET['status'] ) ) : '';
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Admin page search value.
+		$search_query = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '';
 
-		$tickets  = $this->get_filtered_tickets( $current_raffle, $current_status );
+		// Search respects the current status tab -- users can search within
+		// Winners, Cancelled, etc. On the "All" tab, search covers every status.
+		$query_status = $current_status;
+
+		$tickets  = $this->get_filtered_tickets( $current_raffle, $query_status, $search_query );
 		$counts   = $this->get_status_counts( $current_raffle );
 		$base_url = admin_url( 'admin.php?page=rfwc-tickets' );
 
 		if ( $current_raffle ) {
 			$base_url = add_query_arg( 'raffle_id', $current_raffle, $base_url );
 		}
+
+		// Clicking a tab gives a clean view -- strip any active search.
+		$tab_url = remove_query_arg( 's', $base_url );
 		?>
 		<div class="wrap woocommerce">
 			<h1 class="wp-heading-inline"><?php esc_html_e( 'Raffle Tickets', 'raffle-for-woocommerce' ); ?></h1>
@@ -179,7 +191,8 @@ class RFWC_Admin_Tickets {
 							array(
 								'rfwc_export' => 1,
 								'raffle_id'  => $current_raffle ? $current_raffle : 'all',
-								'status'     => $current_status,
+								'status'     => $query_status,
+								's'          => $search_query,
 							),
 							$base_url
 						),
@@ -192,30 +205,57 @@ class RFWC_Admin_Tickets {
 				</a>
 			<?php endif; ?>
 
+			<?php if ( $search_query && ! empty( $tickets ) ) : ?>
+				<span class="subtitle">
+					<?php
+					$status_labels = array(
+						'active'    => __( 'Active', 'raffle-for-woocommerce' ),
+						'cancelled' => __( 'Cancelled', 'raffle-for-woocommerce' ),
+						'winner'    => __( 'Winners', 'raffle-for-woocommerce' ),
+					);
+
+					if ( $current_status && isset( $status_labels[ $current_status ] ) ) {
+						printf(
+							/* translators: 1: search term, 2: status label */
+							esc_html__( 'Search results for %1$s in %2$s', 'raffle-for-woocommerce' ),
+							'<strong>' . esc_html( $search_query ) . '</strong>',
+							'<strong>' . esc_html( $status_labels[ $current_status ] ) . '</strong>'
+						);
+					} else {
+						printf(
+							/* translators: %s: search term */
+							esc_html__( 'Search results for: %s', 'raffle-for-woocommerce' ),
+							'<strong>' . esc_html( $search_query ) . '</strong>'
+						);
+					}
+					?>
+				</span>
+			<?php endif; ?>
+
 			<hr class="wp-header-end">
 
 			<?php if ( ! empty( $raffles ) ) : ?>
 				<ul class="subsubsub">
 					<li class="all">
-						<a href="<?php echo esc_url( remove_query_arg( 'status', $base_url ) ); ?>" <?php echo empty( $current_status ) ? 'class="current"' : ''; ?>>
+						<a href="<?php echo esc_url( remove_query_arg( 'status', $tab_url ) ); ?>" <?php echo empty( $current_status ) ? 'class="current"' : ''; ?>>
 							<?php esc_html_e( 'All', 'raffle-for-woocommerce' ); ?>
 							<span class="count">(<?php echo esc_html( $counts['all'] ); ?>)</span>
 						</a> |
 					</li>
 					<li class="active">
-						<a href="<?php echo esc_url( add_query_arg( 'status', 'active', $base_url ) ); ?>" <?php echo 'active' === $current_status ? 'class="current"' : ''; ?>>
+						<a href="<?php echo esc_url( add_query_arg( 'status', 'active', $tab_url ) ); ?>" <?php echo 'active' === $current_status ? 'class="current"' : ''; ?>>
 							<?php esc_html_e( 'Active', 'raffle-for-woocommerce' ); ?>
 							<span class="count">(<?php echo esc_html( $counts['active'] ); ?>)</span>
 						</a> |
 					</li>
 					<li class="cancelled">
-						<a href="<?php echo esc_url( add_query_arg( 'status', 'cancelled', $base_url ) ); ?>" <?php echo 'cancelled' === $current_status ? 'class="current"' : ''; ?>>
+						<a href="<?php echo esc_url( add_query_arg( 'status', 'cancelled', $tab_url ) ); ?>" <?php echo 'cancelled' === $current_status ? 'class="current"' : ''; ?>>
 							<?php esc_html_e( 'Cancelled', 'raffle-for-woocommerce' ); ?>
 							<span class="count">(<?php echo esc_html( $counts['cancelled'] ); ?>)</span>
 						</a> |
 					</li>
 					<li class="winner">
-						<a href="<?php echo esc_url( add_query_arg( 'status', 'winner', $base_url ) ); ?>" <?php echo 'winner' === $current_status ? 'class="current"' : ''; ?>>
+						<a href="<?php echo esc_url( add_query_arg( 'status', 'winner', $tab_url ) ); ?>" <?php echo 'winner' === $current_status ? 'class="current"' : ''; ?>>
 							<?php esc_html_e( 'Winners', 'raffle-for-woocommerce' ); ?>
 							<span class="count">(<?php echo esc_html( $counts['winner'] ); ?>)</span>
 						</a>
@@ -229,6 +269,9 @@ class RFWC_Admin_Tickets {
 							<?php if ( $current_status ) : ?>
 								<input type="hidden" name="status" value="<?php echo esc_attr( $current_status ); ?>">
 							<?php endif; ?>
+							<?php if ( $search_query ) : ?>
+								<input type="hidden" name="s" value="<?php echo esc_attr( $search_query ); ?>">
+							<?php endif; ?>
 							<select name="raffle_id">
 								<option value=""><?php esc_html_e( 'All raffles', 'raffle-for-woocommerce' ); ?></option>
 								<?php foreach ( $raffles as $raffle ) : ?>
@@ -238,6 +281,20 @@ class RFWC_Admin_Tickets {
 								<?php endforeach; ?>
 							</select>
 							<input type="submit" class="button" value="<?php esc_attr_e( 'Filter', 'raffle-for-woocommerce' ); ?>">
+						</form>
+					</div>
+					<div class="alignright">
+						<form method="get" action="">
+							<input type="hidden" name="page" value="rfwc-tickets">
+							<?php if ( $current_raffle ) : ?>
+								<input type="hidden" name="raffle_id" value="<?php echo esc_attr( $current_raffle ); ?>">
+							<?php endif; ?>
+							<?php if ( $current_status ) : ?>
+								<input type="hidden" name="status" value="<?php echo esc_attr( $current_status ); ?>">
+							<?php endif; ?>
+							<label class="screen-reader-text" for="rfwc-ticket-search-input"><?php esc_html_e( 'Search tickets', 'raffle-for-woocommerce' ); ?></label>
+							<input type="search" id="rfwc-ticket-search-input" name="s" value="<?php echo esc_attr( $search_query ); ?>" placeholder="<?php esc_attr_e( 'Search by ticket, name, or email...', 'raffle-for-woocommerce' ); ?>">
+							<input type="submit" id="search-submit" class="button" value="<?php esc_attr_e( 'Search', 'raffle-for-woocommerce' ); ?>">
 						</form>
 					</div>
 					<div class="tablenav-pages">
@@ -257,7 +314,60 @@ class RFWC_Admin_Tickets {
 
 			<?php if ( empty( $tickets ) ) : ?>
 				<div class="woocommerce-BlankState">
-					<h2 class="woocommerce-BlankState-message"><?php esc_html_e( 'No tickets found.', 'raffle-for-woocommerce' ); ?></h2>
+					<?php
+					// Build a "clear search" URL that keeps the current tab.
+					$clear_search_url = remove_query_arg( 's', $base_url );
+					if ( $current_status ) {
+						$clear_search_url = add_query_arg( 'status', $current_status, $clear_search_url );
+					}
+					?>
+					<?php if ( $search_query && $current_status ) : ?>
+						<h2 class="woocommerce-BlankState-message">
+							<?php
+							$status_labels_empty = array(
+								'active'    => __( 'active tickets', 'raffle-for-woocommerce' ),
+								'cancelled' => __( 'cancelled tickets', 'raffle-for-woocommerce' ),
+								'winner'    => __( 'winning tickets', 'raffle-for-woocommerce' ),
+							);
+							$status_label_text = isset( $status_labels_empty[ $current_status ] ) ? $status_labels_empty[ $current_status ] : __( 'tickets', 'raffle-for-woocommerce' );
+							printf(
+								/* translators: 1: search term, 2: status context (e.g. "winning tickets") */
+								esc_html__( 'No %2$s found matching "%1$s".', 'raffle-for-woocommerce' ),
+								esc_html( $search_query ),
+								esc_html( $status_label_text )
+							);
+							?>
+						</h2>
+						<p>
+							<?php esc_html_e( 'Try a different search term, or switch to the "All" tab to search across all ticket statuses.', 'raffle-for-woocommerce' ); ?>
+							<br><a href="<?php echo esc_url( $clear_search_url ); ?>"><?php esc_html_e( 'Clear search', 'raffle-for-woocommerce' ); ?></a>
+						</p>
+					<?php elseif ( $search_query ) : ?>
+						<h2 class="woocommerce-BlankState-message">
+							<?php
+							printf(
+								/* translators: %s: search term */
+								esc_html__( 'No tickets found matching "%s".', 'raffle-for-woocommerce' ),
+								esc_html( $search_query )
+							);
+							?>
+						</h2>
+						<p>
+							<?php esc_html_e( 'Try a different search term, or search by ticket number, holder name, or email address.', 'raffle-for-woocommerce' ); ?>
+							<br><a href="<?php echo esc_url( $clear_search_url ); ?>"><?php esc_html_e( 'Clear search and show all tickets', 'raffle-for-woocommerce' ); ?></a>
+						</p>
+					<?php elseif ( 'winner' === $current_status ) : ?>
+						<h2 class="woocommerce-BlankState-message"><?php esc_html_e( 'No winners have been drawn yet.', 'raffle-for-woocommerce' ); ?></h2>
+						<p><?php esc_html_e( 'Winners will appear here after a raffle draw is completed. You can draw winners from the raffle product edit screen.', 'raffle-for-woocommerce' ); ?></p>
+					<?php elseif ( 'cancelled' === $current_status ) : ?>
+						<h2 class="woocommerce-BlankState-message"><?php esc_html_e( 'No cancelled tickets.', 'raffle-for-woocommerce' ); ?></h2>
+						<p><?php esc_html_e( 'Tickets are cancelled automatically when their order is cancelled or refunded.', 'raffle-for-woocommerce' ); ?></p>
+					<?php elseif ( empty( $raffles ) ) : ?>
+						<h2 class="woocommerce-BlankState-message"><?php esc_html_e( 'No raffle tickets yet.', 'raffle-for-woocommerce' ); ?></h2>
+						<p><?php esc_html_e( 'Tickets will appear here once customers purchase them from your raffle products.', 'raffle-for-woocommerce' ); ?></p>
+					<?php else : ?>
+						<h2 class="woocommerce-BlankState-message"><?php esc_html_e( 'No tickets found.', 'raffle-for-woocommerce' ); ?></h2>
+					<?php endif; ?>
 				</div>
 			<?php else : ?>
 				<table class="wp-list-table widefat fixed striped posts rfwc-tickets-table">
@@ -284,13 +394,15 @@ class RFWC_Admin_Tickets {
 							<tr>
 								<td class="column-ticket">
 									<strong class="rfwc-ticket-number"><?php echo esc_html( $ticket->get_formatted_ticket_number() ); ?></strong>
-									<?php if ( 'active' === $status ) : ?>
-										<span class="rfwc-status-badge rfwc-status-active"><?php esc_html_e( 'Active', 'raffle-for-woocommerce' ); ?></span>
-									<?php elseif ( 'winner' === $status ) : ?>
-										<span class="rfwc-status-badge rfwc-status-winner"><?php esc_html_e( 'Winner', 'raffle-for-woocommerce' ); ?></span>
-									<?php elseif ( 'cancelled' === $status ) : ?>
-										<span class="rfwc-status-badge rfwc-status-cancelled"><?php esc_html_e( 'Cancelled', 'raffle-for-woocommerce' ); ?></span>
-									<?php endif; ?>
+								<?php if ( 'active' === $status ) : ?>
+									<span class="rfwc-status-badge rfwc-status-active"><?php esc_html_e( 'Active', 'raffle-for-woocommerce' ); ?></span>
+								<?php elseif ( 'winner' === $status ) : ?>
+									<span class="rfwc-status-badge rfwc-status-winner"><?php esc_html_e( 'Winner', 'raffle-for-woocommerce' ); ?></span>
+								<?php elseif ( 'cancelled' === $status ) : ?>
+									<span class="rfwc-status-badge rfwc-status-cancelled"><?php esc_html_e( 'Cancelled', 'raffle-for-woocommerce' ); ?></span>
+								<?php elseif ( 'expired' === $status ) : ?>
+									<span class="rfwc-status-badge rfwc-status-cancelled"><?php esc_html_e( 'Expired', 'raffle-for-woocommerce' ); ?></span>
+								<?php endif; ?>
 								</td>
 								<td class="column-raffle">
 									<?php if ( $raffle ) : ?>
@@ -351,7 +463,7 @@ class RFWC_Admin_Tickets {
 	private function get_raffles_with_tickets() {
 		global $wpdb;
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared
 		$results = $wpdb->get_results(
 			'SELECT raffle_id, COUNT(*) as count FROM ' . esc_sql( $wpdb->prefix . 'rfwc_tickets' ) . ' GROUP BY raffle_id ORDER BY count DESC'
 		);
@@ -405,11 +517,14 @@ class RFWC_Admin_Tickets {
 			'active'    => 0,
 			'cancelled' => 0,
 			'winner'    => 0,
+			'expired'   => 0,
 		);
 
 		foreach ( $results as $row ) {
-			$counts[ $row->status ] = (int) $row->count;
-			$counts['all']         += (int) $row->count;
+			if ( isset( $counts[ $row->status ] ) ) {
+				$counts[ $row->status ] = (int) $row->count;
+			}
+			$counts['all'] += (int) $row->count;
 		}
 
 		return $counts;
@@ -422,45 +537,79 @@ class RFWC_Admin_Tickets {
 	 *
 	 * @param int    $raffle_id Raffle ID to filter by (0 for all).
 	 * @param string $status    Status to filter by (empty for all).
+	 * @param string $search    Search term to filter by (empty for all).
 	 *
 	 * @return RFWC_Ticket[] Array of ticket objects.
 	 */
-	private function get_filtered_tickets( $raffle_id, $status ) {
+	private function get_filtered_tickets( $raffle_id, $status, $search = '' ) {
 		global $wpdb;
 
 		$table_name      = esc_sql( $wpdb->prefix . 'rfwc_tickets' );
 		$raffle_id_clean = absint( $raffle_id );
 		$status_clean    = sanitize_text_field( $status );
+		$search_clean    = sanitize_text_field( $search );
 
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared
-		if ( $raffle_id_clean && $status_clean ) {
-			$rows = $wpdb->get_results(
-				$wpdb->prepare(
-					'SELECT * FROM ' . $table_name . ' WHERE raffle_id = %d AND status = %s ORDER BY created_at DESC LIMIT 200',
-					$raffle_id_clean,
-					$status_clean
-				)
-			);
-		} elseif ( $raffle_id_clean ) {
-			$rows = $wpdb->get_results(
-				$wpdb->prepare(
-					'SELECT * FROM ' . $table_name . ' WHERE raffle_id = %d ORDER BY created_at DESC LIMIT 200',
-					$raffle_id_clean
-				)
-			);
-		} elseif ( $status_clean ) {
-			$rows = $wpdb->get_results(
-				$wpdb->prepare(
-					'SELECT * FROM ' . $table_name . ' WHERE status = %s ORDER BY created_at DESC LIMIT 200',
-					$status_clean
-				)
-			);
-		} else {
-			$rows = $wpdb->get_results(
-				'SELECT * FROM ' . $table_name . ' ORDER BY created_at DESC LIMIT 200'
-			);
+		$where  = array();
+		$values = array();
+
+		if ( $raffle_id_clean ) {
+			$where[]  = 'raffle_id = %d';
+			$values[] = $raffle_id_clean;
 		}
-		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared
+
+		if ( $status_clean ) {
+			$where[]  = 'status = %s';
+			$values[] = $status_clean;
+		}
+
+		if ( $search_clean ) {
+			$search_like = '%' . $wpdb->esc_like( $search_clean ) . '%';
+
+			// The ticket_number column stores the raw number (e.g. "0001") without
+			// the prefix. Users search using the formatted number (e.g. "TLD0001").
+			// Build additional search terms by stripping known prefixes.
+			$stripped_terms = $this->get_stripped_search_terms( $search_clean );
+
+			$search_conditions = array(
+				'ticket_number LIKE %s',
+				'recipient_name LIKE %s',
+				'recipient_email LIKE %s',
+				'purchaser_name LIKE %s',
+				'purchaser_email LIKE %s',
+			);
+			$search_values = array(
+				$search_like,
+				$search_like,
+				$search_like,
+				$search_like,
+				$search_like,
+			);
+
+			// Add stripped prefix variants for ticket_number matching.
+			foreach ( $stripped_terms as $stripped ) {
+				$search_conditions[] = 'ticket_number LIKE %s';
+				$search_values[]     = '%' . $wpdb->esc_like( $stripped ) . '%';
+			}
+
+			$where[] = '(' . implode( ' OR ', $search_conditions ) . ')';
+			$values  = array_merge( $values, $search_values );
+		}
+
+		$sql = 'SELECT * FROM ' . $table_name;
+
+		if ( ! empty( $where ) ) {
+			$sql .= ' WHERE ' . implode( ' AND ', $where );
+		}
+
+		$sql .= ' ORDER BY created_at DESC LIMIT 200';
+
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Dynamic SQL is built from sanitized/escaped parts above; table name via esc_sql(), values via $wpdb->prepare().
+		if ( ! empty( $values ) ) {
+			$rows = $wpdb->get_results( $wpdb->prepare( $sql, $values ) );
+		} else {
+			$rows = $wpdb->get_results( $sql );
+		}
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter
 
 		$tickets = array();
 		foreach ( $rows as $row ) {
@@ -468,5 +617,59 @@ class RFWC_Admin_Tickets {
 		}
 
 		return $tickets;
+	}
+
+	/**
+	 * Strip known raffle ticket prefixes from a search term.
+	 *
+	 * The ticket_number column stores raw numbers without the prefix (e.g. "0001"),
+	 * but users search with the formatted number (e.g. "TLD0001"). This method
+	 * collects all known prefixes and returns additional search terms with
+	 * those prefixes removed, so the SQL LIKE can match the raw number.
+	 *
+	 * @since 1.5.6
+	 *
+	 * @param string $search The original search term.
+	 *
+	 * @return string[] Additional search terms with prefixes stripped.
+	 */
+	private function get_stripped_search_terms( $search ) {
+		$stripped = array();
+
+		// Collect prefixes: global default + per-raffle overrides.
+		$prefixes   = array();
+		$global_pfx = get_option( 'rfwc_ticket_prefix', '' );
+
+		if ( '' !== $global_pfx ) {
+			$prefixes[] = $global_pfx;
+		}
+
+		// Get per-product prefixes from raffle products.
+		$raffle_products = wc_get_products(
+			array(
+				'type'   => 'raffle',
+				'limit'  => -1,
+				'return' => 'ids',
+			)
+		);
+
+		foreach ( $raffle_products as $product_id ) {
+			$meta = get_post_meta( $product_id, '_rfwc_ticket_prefix', true );
+			if ( '' !== $meta && ! in_array( $meta, $prefixes, true ) ) {
+				$prefixes[] = $meta;
+			}
+		}
+
+		// Try stripping each known prefix from the beginning of the search term.
+		foreach ( $prefixes as $prefix ) {
+			if ( '' !== $prefix && stripos( $search, $prefix ) === 0 ) {
+				$remainder = substr( $search, strlen( $prefix ) );
+				if ( '' !== $remainder && ! in_array( $remainder, $stripped, true ) ) {
+					$stripped[] = $remainder;
+				}
+			}
+		}
+
+		return $stripped;
 	}
 }

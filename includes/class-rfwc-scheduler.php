@@ -152,6 +152,25 @@ class RFWC_Scheduler {
 
 		if ( is_wp_error( $result ) ) {
 			$this->log_error( $raffle_id, $result->get_error_message() );
+
+			// Mark raffle as failed so the cron doesn't retry it endlessly.
+			$product->update_meta_data( '_rfwc_status', 'failed' );
+			$product->save();
+
+			// Notify admin about the failed draw.
+			if ( function_exists( 'WC' ) && WC()->mailer() ) {
+				/**
+				 * Triggers admin notification when a raffle draw fails.
+				 *
+				 * @since 1.1.0
+				 *
+				 * @param int    $raffle_id     Raffle product ID.
+				 * @param string $error_message Error message.
+				 * @param string $error_code    Error code.
+				 */
+				do_action( 'rfwc_draw_failed', $raffle_id, $result->get_error_message(), $result->get_error_code() );
+			}
+
 			return;
 		}
 
@@ -180,7 +199,14 @@ class RFWC_Scheduler {
 	 * @param string $datetime  Datetime string for when to draw.
 	 */
 	public static function schedule_draw( $raffle_id, $datetime ) {
-		$timestamp = strtotime( $datetime );
+		// Parse datetime in WordPress timezone and convert to UTC timestamp
+		// for wp_schedule_single_event().
+		try {
+			$dt        = new DateTime( $datetime, wp_timezone() );
+			$timestamp = $dt->getTimestamp();
+		} catch ( Exception $e ) {
+			$timestamp = strtotime( $datetime );
+		}
 
 		if ( ! $timestamp || $timestamp < time() ) {
 			return false;
@@ -225,7 +251,7 @@ class RFWC_Scheduler {
 			array(
 				'raffle_id' => $raffle_id,
 				'action'    => 'auto_draw_error',
-				'message'   => $message,
+				'details'   => $message,
 				'user_id'   => 0,
 			),
 			array( '%d', '%s', '%s', '%d' )
@@ -249,7 +275,7 @@ class RFWC_Scheduler {
 			array(
 				'raffle_id' => $raffle_id,
 				'action'    => 'auto_draw_success',
-				'message'   => $message,
+				'details'   => $message,
 				'user_id'   => 0,
 			),
 			array( '%d', '%s', '%s', '%d' )

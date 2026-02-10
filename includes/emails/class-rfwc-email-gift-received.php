@@ -115,6 +115,12 @@ if ( ! class_exists( 'RFWC_Email_Gift_Received' ) ) :
 		public function trigger( $order_id, $tickets, $raffle_id, $recipient_email ) {
 			$this->setup_locale();
 
+			// Check the Raffle settings toggle.
+			if ( 'yes' !== get_option( 'rfwc_email_gift_notification', 'yes' ) ) {
+				$this->restore_locale();
+				return;
+			}
+
 			$order = wc_get_order( $order_id );
 
 			if ( ! $order || empty( $tickets ) || empty( $recipient_email ) ) {
@@ -126,15 +132,25 @@ if ( ! class_exists( 'RFWC_Email_Gift_Received' ) ) :
 			$this->tickets        = $tickets;
 			$this->raffle         = wc_get_product( $raffle_id );
 			$this->recipient      = $recipient_email;
-			$this->gift_message   = $order->get_meta( '_rfwc_gift_message' );
 			$this->purchaser_name = $order->get_billing_first_name() . ' ' . $order->get_billing_last_name();
 
-			// Get recipient name from first ticket.
+			// Get recipient name and gift message from the first ticket in this group.
+			// Each recipient may have a different message (per-ticket gift messages in v1.6.0+).
 			$recipient_name = '';
+			$gift_message   = '';
+
 			if ( ! empty( $tickets ) ) {
 				$first_ticket   = reset( $tickets );
 				$recipient_name = $first_ticket->get_recipient_name();
+				$gift_message   = $first_ticket->get_gift_message();
 			}
+
+			// Fallback to order-level gift message if ticket has none.
+			if ( empty( $gift_message ) ) {
+				$gift_message = $order->get_meta( '_rfwc_gift_message' );
+			}
+
+			$this->gift_message = $gift_message;
 
 			$this->placeholders['{recipient_name}'] = $recipient_name;
 			$this->placeholders['{purchaser_name}'] = trim( $this->purchaser_name );

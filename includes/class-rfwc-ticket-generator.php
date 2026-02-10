@@ -43,6 +43,11 @@ class RFWC_Ticket_Generator {
 		add_action( 'woocommerce_order_status_cancelled', array( $this, 'cancel_tickets_for_order' ), 10, 1 );
 		add_action( 'woocommerce_order_status_refunded', array( $this, 'cancel_tickets_for_order' ), 10, 1 );
 
+		// Reactivate tickets when order is restored from cancelled.
+		add_action( 'woocommerce_order_status_cancelled_to_processing', array( $this, 'reactivate_tickets_for_order' ), 10, 1 );
+		add_action( 'woocommerce_order_status_cancelled_to_completed', array( $this, 'reactivate_tickets_for_order' ), 10, 1 );
+		add_action( 'woocommerce_order_status_cancelled_to_on-hold', array( $this, 'reactivate_tickets_for_order' ), 10, 1 );
+
 		// Display tickets in order details (admin and frontend).
 		add_action( 'woocommerce_order_item_meta_end', array( $this, 'display_tickets_in_order' ), 10, 3 );
 
@@ -51,6 +56,11 @@ class RFWC_Ticket_Generator {
 
 		// Display gift info on frontend order details.
 		add_action( 'woocommerce_order_details_after_order_table', array( $this, 'display_gift_info_frontend' ), 10, 1 );
+
+		// Cancel tickets when an order is permanently deleted.
+		add_action( 'before_delete_post', array( $this, 'cancel_tickets_on_order_delete' ), 10, 1 );
+		// HPOS: woocommerce_before_delete_order fires for HPOS-managed orders.
+		add_action( 'woocommerce_before_delete_order', array( $this, 'cancel_tickets_on_order_delete' ), 10, 1 );
 	}
 
 	/**
@@ -90,15 +100,30 @@ class RFWC_Ticket_Generator {
 			return array();
 		}
 
+		// Prevent duplicate generation from concurrent status transitions.
+		$lock_key = 'rfwc_generating_tickets_' . $order_id;
+		if ( get_transient( $lock_key ) ) {
+			return array();
+		}
+		set_transient( $lock_key, true, 60 );
+
+		// Re-check after acquiring the lock (another request may have completed).
+		$order = wc_get_order( $order_id ); // Refresh order data.
+		$tickets_generated = $order->get_meta( '_rfwc_tickets_generated', true );
+		if ( 'yes' === $tickets_generated ) {
+			delete_transient( $lock_key );
+			return array();
+		}
+
 		$generated_tickets = array();
 
-		// Get gift information from order.
-		$is_gift              = 'yes' === $order->get_meta( '_rfwc_is_gift', true );
-		$recipient_first_name = $order->get_meta( '_rfwc_recipient_first_name', true );
-		$recipient_last_name  = $order->get_meta( '_rfwc_recipient_last_name', true );
-		$recipient_email      = $order->get_meta( '_rfwc_recipient_email', true );
-		$gift_message         = $order->get_meta( '_rfwc_gift_message', true );
-		$recipient_name       = trim( $recipient_first_name . ' ' . $recipient_last_name );
+		// Get order-level gift information (backward compat for orders created before v1.6.0).
+		$order_is_gift              = 'yes' === $order->get_meta( '_rfwc_is_gift', true );
+		$order_recipient_first_name = $order->get_meta( '_rfwc_recipient_first_name', true );
+		$order_recipient_last_name  = $order->get_meta( '_rfwc_recipient_last_name', true );
+		$order_recipient_email      = $order->get_meta( '_rfwc_recipient_email', true );
+		$order_gift_message         = $order->get_meta( '_rfwc_gift_message', true );
+		$order_recipient_name       = trim( $order_recipient_first_name . ' ' . $order_recipient_last_name );
 
 		// Get purchaser information.
 		$purchaser_id    = $order->get_customer_id();
@@ -116,6 +141,24 @@ class RFWC_Ticket_Generator {
 			$raffle_id = $product->get_id();
 			$quantity  = $item->get_quantity();
 
+			// Ensure we don't exceed available tickets.
+			$total_tickets = $product->get_total_tickets();
+			if ( 'unlimited' !== $total_tickets ) {
+				$sold      = $product->get_tickets_sold();
+				$available = max( 0, (int) $total_tickets - (int) $sold );
+				if ( $quantity > $available ) {
+					$quantity = $available;
+				}
+			}
+
+			// Check for per-ticket recipients (v1.6.0+) on the order item.
+			$item_is_gift       = 'yes' === $item->get_meta( '_rfwc_is_gift', true );
+			$item_recipients    = $item->get_meta( '_rfwc_gift_recipients', true );
+			$has_per_ticket     = $item_is_gift && is_array( $item_recipients ) && ! empty( $item_recipients );
+
+			// Fall back to order-level gift data if no per-ticket data exists.
+			$is_gift = $has_per_ticket || $order_is_gift;
+
 			// Generate tickets for each quantity.
 			for ( $i = 0; $i < $quantity; $i++ ) {
 				$ticket_number = $this->generate_ticket_number( $raffle_id, $product );
@@ -130,11 +173,23 @@ class RFWC_Ticket_Generator {
 				$ticket->set_purchaser_email( $purchaser_email );
 
 				// Set recipient based on gift status.
-				if ( $is_gift && ! empty( $recipient_name ) ) {
-					$ticket->set_recipient_name( $recipient_name );
-					$ticket->set_recipient_email( $recipient_email );
+				if ( $has_per_ticket && isset( $item_recipients[ $i ] ) ) {
+					// Per-ticket recipient from v1.6.0+ order item meta.
+					$r_first = isset( $item_recipients[ $i ]['first_name'] ) ? $item_recipients[ $i ]['first_name'] : '';
+					$r_last  = isset( $item_recipients[ $i ]['last_name'] ) ? $item_recipients[ $i ]['last_name'] : '';
+					$r_email = isset( $item_recipients[ $i ]['email'] ) ? $item_recipients[ $i ]['email'] : '';
+					$r_msg   = isset( $item_recipients[ $i ]['message'] ) ? $item_recipients[ $i ]['message'] : '';
+
+					$ticket->set_recipient_name( trim( $r_first . ' ' . $r_last ) );
+					$ticket->set_recipient_email( $r_email );
 					$ticket->set_is_gift( true );
-					$ticket->set_gift_message( $gift_message );
+					$ticket->set_gift_message( $r_msg );
+				} elseif ( $order_is_gift && ! empty( $order_recipient_name ) ) {
+					// Backward compat: order-level gift data (pre-v1.6.0 orders).
+					$ticket->set_recipient_name( $order_recipient_name );
+					$ticket->set_recipient_email( $order_recipient_email );
+					$ticket->set_is_gift( true );
+					$ticket->set_gift_message( $order_gift_message );
 				} else {
 					// Non-gift: purchaser is the recipient.
 					$ticket->set_recipient_name( $purchaser_name );
@@ -155,8 +210,8 @@ class RFWC_Ticket_Generator {
 					 * @since 1.0.0
 					 *
 					 * @param RFWC_Ticket $ticket   The generated ticket.
-					 * @param WC_Order   $order    The order object.
-					 * @param bool       $is_gift  Whether this is a gift ticket.
+					 * @param WC_Order    $order    The order object.
+					 * @param bool        $is_gift  Whether this is a gift ticket.
 					 */
 					do_action( 'rfwc_ticket_generated', $ticket, $order, $is_gift );
 				}
@@ -188,6 +243,9 @@ class RFWC_Ticket_Generator {
 			// Trigger email notifications.
 			$this->trigger_ticket_emails( $order, $generated_tickets );
 		}
+
+		// Release the generation lock.
+		delete_transient( $lock_key );
 
 		return $generated_tickets;
 	}
@@ -244,23 +302,30 @@ class RFWC_Ticket_Generator {
 				do_action( 'rfwc_tickets_generated', $order->get_id(), $ticket_groups['non_gift'], $raffle_id );
 			}
 
-			// Gift tickets: send notification to recipient.
+			// Gift tickets: group by recipient email and send each their own email.
 			if ( ! empty( $ticket_groups['gift'] ) ) {
-				$first_ticket    = reset( $ticket_groups['gift'] );
-				$recipient_email = $first_ticket->get_recipient_email();
+				$tickets_by_recipient = array();
 
-				if ( ! empty( $recipient_email ) ) {
+				foreach ( $ticket_groups['gift'] as $gift_ticket ) {
+					$email_key = strtolower( trim( $gift_ticket->get_recipient_email() ) );
+					if ( ! empty( $email_key ) ) {
+						$tickets_by_recipient[ $email_key ][] = $gift_ticket;
+					}
+				}
+
+				foreach ( $tickets_by_recipient as $recipient_email => $recipient_tickets ) {
 					/**
 					 * Triggers gift received email to recipient.
 					 *
 					 * @since 1.0.0
+					 * @since 1.6.0 Now fires once per unique recipient email.
 					 *
 					 * @param int    $order_id        Order ID.
-					 * @param array  $tickets         Array of RFWC_Ticket objects.
+					 * @param array  $tickets         Array of RFWC_Ticket objects for this recipient.
 					 * @param int    $raffle_id       Raffle product ID.
 					 * @param string $recipient_email Recipient email address.
 					 */
-					do_action( 'rfwc_gift_tickets_generated', $order->get_id(), $ticket_groups['gift'], $raffle_id, $recipient_email );
+					do_action( 'rfwc_gift_tickets_generated', $order->get_id(), $recipient_tickets, $raffle_id, $recipient_email );
 				}
 			}
 		}
@@ -349,6 +414,11 @@ class RFWC_Ticket_Generator {
 		$tickets = RFWC_Ticket::get_by_order( $order_id );
 
 		foreach ( $tickets as $ticket ) {
+			// Preserve winner status -- cancelling an order shouldn't destroy the audit trail.
+			if ( 'winner' === $ticket->get_status() ) {
+				continue;
+			}
+
 			$ticket->set_status( 'cancelled' );
 			$ticket->save();
 
@@ -372,6 +442,71 @@ class RFWC_Ticket_Generator {
 
 		// Log the cancellation.
 		$this->log_ticket_cancellation( $order_id, count( $tickets ) );
+	}
+
+	/**
+	 * Reactivate cancelled tickets when an order is restored.
+	 *
+	 * Only reactivates tickets that are in 'cancelled' status and belong to a raffle
+	 * that has not yet been drawn (no winners selected). Tickets for completed raffles
+	 * are left as-is to avoid interfering with draw results.
+	 *
+	 * @since 1.5.6
+	 *
+	 * @param int $order_id Order ID.
+	 */
+	public function reactivate_tickets_for_order( $order_id ) {
+		$tickets       = RFWC_Ticket::get_by_order( $order_id );
+		$reactivated   = 0;
+
+		foreach ( $tickets as $ticket ) {
+			if ( 'cancelled' !== $ticket->get_status() ) {
+				continue;
+			}
+
+			// Don't reactivate if the raffle already has winners drawn.
+			if ( RFWC_Winner::raffle_has_winners( $ticket->get_raffle_id() ) ) {
+				continue;
+			}
+
+			$ticket->set_status( 'active' );
+			$ticket->save();
+			++$reactivated;
+		}
+
+		if ( $reactivated > 0 ) {
+			$order = wc_get_order( $order_id );
+			if ( $order ) {
+				$order->delete_meta_data( '_rfwc_tickets_cancelled' );
+				$order->save();
+			}
+		}
+	}
+
+	/**
+	 * Cancel tickets when an order is permanently deleted.
+	 *
+	 * Prevents orphaned 'active' tickets that reference a non-existent order
+	 * from remaining eligible for the winner draw.
+	 *
+	 * @since 1.5.6
+	 *
+	 * @param int $order_id Post/order ID being deleted.
+	 */
+	public function cancel_tickets_on_order_delete( $order_id ) {
+		// Only act on shop orders.
+		if ( 'shop_order' !== get_post_type( $order_id ) && ! ( function_exists( 'wc_get_order' ) && wc_get_order( $order_id ) ) ) {
+			return;
+		}
+
+		$tickets = RFWC_Ticket::get_by_order( $order_id );
+
+		foreach ( $tickets as $ticket ) {
+			if ( 'cancelled' !== $ticket->get_status() ) {
+				$ticket->set_status( 'cancelled' );
+				$ticket->save();
+			}
+		}
 	}
 
 	/**
@@ -538,7 +673,7 @@ class RFWC_Ticket_Generator {
 			array(
 				'raffle_id' => $raffle_id,
 				'action'    => $action,
-				'message'   => $message,
+				'details'   => $message,
 				'user_id'   => get_current_user_id(),
 			),
 			array( '%d', '%s', '%s', '%d' )
@@ -601,15 +736,19 @@ class RFWC_Ticket_Generator {
 	public function hide_order_item_meta( $hidden_meta ) {
 		$hidden_meta[] = '_rfwc_ticket_count';
 		$hidden_meta[] = '_rfwc_tickets_generated';
+		$hidden_meta[] = '_rfwc_is_gift';
+		$hidden_meta[] = '_rfwc_gift_recipients';
 		return $hidden_meta;
 	}
 
 	/**
 	 * Display gift information on frontend order details.
 	 *
-	 * Shows the customer who they bought the gift for.
+	 * Shows per-ticket recipient details so the customer knows
+	 * which ticket was assigned to which recipient.
 	 *
 	 * @since 1.0.0
+	 * @since 1.6.0 Now shows all per-ticket recipients with ticket numbers.
 	 *
 	 * @param WC_Order $order Order object.
 	 */
@@ -625,35 +764,188 @@ class RFWC_Ticket_Generator {
 			return;
 		}
 
-		$recipient_name  = $order->get_meta( '_rfwc_recipient_name' );
-		$recipient_email = $order->get_meta( '_rfwc_recipient_email' );
-		$gift_message    = $order->get_meta( '_rfwc_gift_message' );
+		// Build per-ticket recipient data from actual tickets.
+		$tickets = class_exists( 'RFWC_Ticket' ) ? RFWC_Ticket::get_by_order( $order->get_id() ) : array();
+
+		// Collect gift tickets with their recipient info.
+		$gift_entries = array();
+		foreach ( $tickets as $ticket ) {
+			if ( $ticket->is_gift() ) {
+				$gift_entries[] = array(
+					'ticket_number' => $ticket->get_formatted_ticket_number(),
+					'name'          => $ticket->get_holder_name(),
+					'email'         => $ticket->get_recipient_email(),
+					'message'       => $ticket->get_gift_message(),
+				);
+			}
+		}
+
+		// Fallback to order-level data if no tickets generated yet.
+		if ( empty( $gift_entries ) ) {
+			$gift_entries = $this->get_gift_entries_from_order_meta( $order );
+		}
+
+		if ( empty( $gift_entries ) ) {
+			return;
+		}
+
+		// Check if all recipients are the same person.
+		$unique_recipients = array();
+		foreach ( $gift_entries as $entry ) {
+			$key = strtolower( trim( $entry['email'] ) );
+			$unique_recipients[ $key ] = $entry;
+		}
+
+		$has_multiple_recipients = count( $unique_recipients ) > 1;
 		?>
 		<section class="rfwc-gift-details">
 			<h2><?php esc_html_e( 'Gift Details', 'raffle-for-woocommerce' ); ?></h2>
-			<table class="woocommerce-table woocommerce-table--gift-details shop_table gift_details">
-				<tbody>
-					<tr>
-						<th><?php esc_html_e( 'Recipient:', 'raffle-for-woocommerce' ); ?></th>
-						<td><?php echo esc_html( $recipient_name ); ?></td>
-					</tr>
-					<tr>
-						<th><?php esc_html_e( 'Recipient Email:', 'raffle-for-woocommerce' ); ?></th>
-						<td><?php echo esc_html( $recipient_email ); ?></td>
-					</tr>
-					<?php if ( ! empty( $gift_message ) ) : ?>
+
+			<?php if ( $has_multiple_recipients ) : ?>
+				<table class="woocommerce-table woocommerce-table--gift-details shop_table gift_details">
+					<thead>
 						<tr>
-							<th><?php esc_html_e( 'Gift Message:', 'raffle-for-woocommerce' ); ?></th>
-							<td><?php echo esc_html( $gift_message ); ?></td>
+							<th><?php esc_html_e( 'Ticket', 'raffle-for-woocommerce' ); ?></th>
+							<th><?php esc_html_e( 'Recipient', 'raffle-for-woocommerce' ); ?></th>
+							<th><?php esc_html_e( 'Email', 'raffle-for-woocommerce' ); ?></th>
 						</tr>
-					<?php endif; ?>
-				</tbody>
-			</table>
+					</thead>
+					<tbody>
+						<?php foreach ( $gift_entries as $entry ) : ?>
+							<tr>
+								<td>
+									<?php if ( ! empty( $entry['ticket_number'] ) ) : ?>
+										<code><?php echo esc_html( $entry['ticket_number'] ); ?></code>
+									<?php else : ?>
+										&mdash;
+									<?php endif; ?>
+								</td>
+								<td><?php echo esc_html( $entry['name'] ); ?></td>
+								<td><?php echo esc_html( $entry['email'] ); ?></td>
+							</tr>
+						<?php endforeach; ?>
+					</tbody>
+				</table>
+
+				<?php
+				// Show gift messages if any (group by unique message).
+				$messages = array();
+				foreach ( $gift_entries as $entry ) {
+					if ( ! empty( $entry['message'] ) ) {
+						$messages[ $entry['message'] ] = $entry['name'];
+					}
+				}
+
+				if ( ! empty( $messages ) ) :
+					foreach ( $messages as $msg => $sender_name ) :
+						?>
+						<p class="rfwc-gift-message-entry">
+							<strong><?php echo esc_html( $sender_name ); ?>:</strong>
+							<em>&ldquo;<?php echo esc_html( $msg ); ?>&rdquo;</em>
+						</p>
+						<?php
+					endforeach;
+				endif;
+				?>
+
+			<?php else : ?>
+				<?php
+				// Single recipient — simpler table.
+				$single = reset( $unique_recipients );
+				?>
+				<table class="woocommerce-table woocommerce-table--gift-details shop_table gift_details">
+					<tbody>
+						<tr>
+							<th><?php esc_html_e( 'Recipient:', 'raffle-for-woocommerce' ); ?></th>
+							<td><?php echo esc_html( $single['name'] ); ?></td>
+						</tr>
+						<tr>
+							<th><?php esc_html_e( 'Recipient Email:', 'raffle-for-woocommerce' ); ?></th>
+							<td><?php echo esc_html( $single['email'] ); ?></td>
+						</tr>
+						<?php if ( count( $gift_entries ) > 1 ) : ?>
+							<tr>
+								<th><?php esc_html_e( 'Tickets:', 'raffle-for-woocommerce' ); ?></th>
+								<td>
+									<?php
+									$nums = wp_list_pluck( $gift_entries, 'ticket_number' );
+									echo esc_html( implode( ', ', array_filter( $nums ) ) );
+									?>
+								</td>
+							</tr>
+						<?php endif; ?>
+						<?php if ( ! empty( $single['message'] ) ) : ?>
+							<tr>
+								<th><?php esc_html_e( 'Gift Message:', 'raffle-for-woocommerce' ); ?></th>
+								<td><em><?php echo esc_html( $single['message'] ); ?></em></td>
+							</tr>
+						<?php endif; ?>
+					</tbody>
+				</table>
+			<?php endif; ?>
+
 			<p class="rfwc-gift-note">
-				<em><?php esc_html_e( 'The raffle tickets have been assigned to the recipient. They can view them by logging in with their email address.', 'raffle-for-woocommerce' ); ?></em>
+				<em><?php esc_html_e( 'The raffle tickets have been assigned to the recipients. They can view them by logging in with their email address.', 'raffle-for-woocommerce' ); ?></em>
 			</p>
 		</section>
 		<?php
+	}
+
+	/**
+	 * Build gift entries from order-level meta (fallback when tickets are not generated yet).
+	 *
+	 * Also reads per-ticket recipient data from order line items when available.
+	 *
+	 * @since 1.6.0
+	 *
+	 * @param WC_Order $order Order object.
+	 * @return array Array of gift entry arrays with name, email, message, ticket_number keys.
+	 */
+	private function get_gift_entries_from_order_meta( $order ) {
+		$entries = array();
+
+		// Try per-ticket recipients from order line items first.
+		foreach ( $order->get_items() as $item ) {
+			$product = $item->get_product();
+			if ( ! $product || 'raffle' !== $product->get_type() ) {
+				continue;
+			}
+
+			$item_recipients = $item->get_meta( '_rfwc_gift_recipients', true );
+
+			if ( is_array( $item_recipients ) && ! empty( $item_recipients ) ) {
+				foreach ( $item_recipients as $recipient ) {
+					$first = isset( $recipient['first_name'] ) ? $recipient['first_name'] : '';
+					$last  = isset( $recipient['last_name'] ) ? $recipient['last_name'] : '';
+					$entries[] = array(
+						'ticket_number' => '',
+						'name'          => trim( $first . ' ' . $last ),
+						'email'         => isset( $recipient['email'] ) ? $recipient['email'] : '',
+						'message'       => isset( $recipient['message'] ) ? $recipient['message'] : '',
+					);
+				}
+			}
+		}
+
+		if ( ! empty( $entries ) ) {
+			return $entries;
+		}
+
+		// Fallback: order-level single recipient (pre-v1.6.0 orders).
+		$name  = $order->get_meta( '_rfwc_recipient_name' );
+		$email = $order->get_meta( '_rfwc_recipient_email' );
+		$msg   = $order->get_meta( '_rfwc_gift_message' );
+
+		if ( ! empty( $name ) || ! empty( $email ) ) {
+			$entries[] = array(
+				'ticket_number' => '',
+				'name'          => $name,
+				'email'         => $email,
+				'message'       => $msg,
+			);
+		}
+
+		return $entries;
 	}
 }
 

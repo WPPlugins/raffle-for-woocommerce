@@ -83,11 +83,13 @@ $has_tickets = ! empty( $all_tickets );
 
 					<td class="woocommerce-orders-table__cell woocommerce-orders-table__cell-order-status" data-title="<?php esc_attr_e( 'Status', 'raffle-for-woocommerce' ); ?>">
 						<?php
-						if ( 'winner' === $ticket_status ) {
-							echo esc_html__( 'Winner!', 'raffle-for-woocommerce' );
-						} else {
-							echo esc_html( ucfirst( $ticket_status ) );
-						}
+						$frontend_status_labels = array(
+							'active'    => __( 'Active', 'raffle-for-woocommerce' ),
+							'winner'    => __( 'Winner!', 'raffle-for-woocommerce' ),
+							'cancelled' => __( 'Cancelled', 'raffle-for-woocommerce' ),
+							'expired'   => __( 'Expired', 'raffle-for-woocommerce' ),
+						);
+						echo esc_html( isset( $frontend_status_labels[ $ticket_status ] ) ? $frontend_status_labels[ $ticket_status ] : ucfirst( $ticket_status ) );
 						?>
 					</td>
 

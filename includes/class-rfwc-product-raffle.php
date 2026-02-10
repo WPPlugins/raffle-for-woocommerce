@@ -70,6 +70,13 @@ class RFWC_Product_Raffle extends WC_Product {
 	 * @return bool True if raffle is active and accepting entries.
 	 */
 	public function is_active() {
+		// A raffle that has been drawn (completed) or failed is no longer active,
+		// even if the scheduled end date hasn't passed yet.
+		$status = $this->get_meta( '_rfwc_status', true );
+		if ( in_array( $status, array( 'completed', 'failed' ), true ) ) {
+			return false;
+		}
+
 		return $this->has_started() && ! $this->has_ended();
 	}
 
@@ -87,7 +94,7 @@ class RFWC_Product_Raffle extends WC_Product {
 			return true;
 		}
 
-		return $start_timestamp <= current_time( 'timestamp' );
+		return $start_timestamp <= time();
 	}
 
 	/**
@@ -104,7 +111,7 @@ class RFWC_Product_Raffle extends WC_Product {
 			return false;
 		}
 
-		return $end_timestamp < current_time( 'timestamp' );
+		return $end_timestamp < time();
 	}
 
 	/**
@@ -169,7 +176,13 @@ class RFWC_Product_Raffle extends WC_Product {
 		$time_str = $time ? $time : '00:00';
 		$datetime = $date . ' ' . $time_str;
 
-		return strtotime( $datetime );
+		// Parse in WordPress timezone to get a real UTC timestamp.
+		try {
+			$dt = new DateTime( $datetime, wp_timezone() );
+			return $dt->getTimestamp();
+		} catch ( Exception $e ) {
+			return strtotime( $datetime );
+		}
 	}
 
 	/**
@@ -235,7 +248,13 @@ class RFWC_Product_Raffle extends WC_Product {
 		$time_str = $time ? $time : '23:59';
 		$datetime = $date . ' ' . $time_str;
 
-		return strtotime( $datetime );
+		// Parse in WordPress timezone to get a real UTC timestamp.
+		try {
+			$dt = new DateTime( $datetime, wp_timezone() );
+			return $dt->getTimestamp();
+		} catch ( Exception $e ) {
+			return strtotime( $datetime );
+		}
 	}
 
 	/**
@@ -292,6 +311,11 @@ class RFWC_Product_Raffle extends WC_Product {
 	 * @return int Tickets sold.
 	 */
 	public function get_tickets_sold() {
+		// Use request-level cache to avoid repeated COUNT queries on the same page load.
+		if ( isset( $this->tickets_sold_cache ) ) {
+			return $this->tickets_sold_cache;
+		}
+
 		global $wpdb;
 
 		$table = esc_sql( $wpdb->prefix . 'rfwc_tickets' );
@@ -304,7 +328,9 @@ class RFWC_Product_Raffle extends WC_Product {
 			)
 		);
 
-		return absint( $count );
+		$this->tickets_sold_cache = absint( $count );
+
+		return $this->tickets_sold_cache;
 	}
 
 	/**

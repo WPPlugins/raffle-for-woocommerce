@@ -38,6 +38,12 @@ class RFWC_Blocks_Integration {
 		// Save gift data when order is created via Store API.
 		add_action( 'woocommerce_store_api_checkout_update_order_meta', array( $this, 'save_gift_data_store_api' ) );
 
+		// Save per-ticket gift recipients to order line items (Store API orders).
+		add_action( 'woocommerce_checkout_create_order_line_item', array( $this, 'save_gift_line_item_data_store_api' ), 20, 4 );
+
+		// Clear session data after order is fully created.
+		add_action( 'woocommerce_store_api_checkout_order_processed', array( $this, 'clear_gift_session_data' ) );
+
 		// Enqueue block checkout assets.
 		add_action( 'woocommerce_blocks_enqueue_checkout_block_scripts_after', array( $this, 'enqueue_block_checkout_scripts' ) );
 	}
@@ -62,6 +68,64 @@ class RFWC_Blocks_Integration {
 		}
 
 		return false;
+	}
+
+	/**
+	 * Check if any cart item was pre-flagged as a gift from the product page.
+	 *
+	 * @since 1.6.0
+	 *
+	 * @return bool True if any item is pre-flagged.
+	 */
+	private function has_preflagged_gifts() {
+		if ( ! WC()->cart ) {
+			return false;
+		}
+
+		foreach ( WC()->cart->get_cart() as $cart_item ) {
+			$product = $cart_item['data'];
+			if ( $product && 'raffle' === $product->get_type() && $product->is_gift_enabled() && ! empty( $cart_item['rfwc_is_gift'] ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Get structured cart item data for gift-enabled raffle products.
+	 *
+	 * Returns an array of items with their cart keys, product names,
+	 * quantities, and pre-flagged status for the JS to render per-ticket
+	 * recipient fields.
+	 *
+	 * @since 1.6.0
+	 *
+	 * @return array Cart items data for JS.
+	 */
+	private function get_cart_items_data() {
+		$items = array();
+
+		if ( ! WC()->cart ) {
+			return $items;
+		}
+
+		foreach ( WC()->cart->get_cart() as $cart_item_key => $cart_item ) {
+			$product = $cart_item['data'];
+			if ( ! $product || 'raffle' !== $product->get_type() || ! $product->is_gift_enabled() ) {
+				continue;
+			}
+
+			$items[] = array(
+				'cartKey'      => $cart_item_key,
+				'productName'  => $product->get_name(),
+				'productId'    => $product->get_id(),
+				'quantity'     => $cart_item['quantity'],
+				'isPreflagged' => ! empty( $cart_item['rfwc_is_gift'] ),
+			);
+		}
+
+		return $items;
 	}
 
 	/**
@@ -103,7 +167,12 @@ class RFWC_Blocks_Integration {
 	/**
 	 * Save gift data when order is created via Store API.
 	 *
+	 * Handles per-ticket recipient arrays from the block checkout JS.
+	 * Stores order-level flag and first recipient for backward compatibility.
+	 * Per-ticket recipients are saved to line items via save_gift_line_item_data_store_api().
+	 *
 	 * @since 1.0.0
+	 * @since 1.6.0 Updated for per-ticket recipient support.
 	 *
 	 * @param WC_Order $order Order object.
 	 */
@@ -127,18 +196,98 @@ class RFWC_Blocks_Integration {
 			return;
 		}
 
-		$first_name = isset( $gift_data['recipientFirstName'] ) ? sanitize_text_field( $gift_data['recipientFirstName'] ) : '';
-		$last_name  = isset( $gift_data['recipientLastName'] ) ? sanitize_text_field( $gift_data['recipientLastName'] ) : '';
-		$email      = isset( $gift_data['recipientEmail'] ) ? sanitize_email( $gift_data['recipientEmail'] ) : '';
-		$message    = isset( $gift_data['giftMessage'] ) ? sanitize_textarea_field( $gift_data['giftMessage'] ) : '';
+		// Save first recipient at order level for backward compatibility.
+		$recipients = isset( $gift_data['recipients'] ) ? $gift_data['recipients'] : array();
 
-		$order->update_meta_data( '_rfwc_recipient_first_name', $first_name );
-		$order->update_meta_data( '_rfwc_recipient_last_name', $last_name );
-		$order->update_meta_data( '_rfwc_recipient_email', $email );
-		$order->update_meta_data( '_rfwc_gift_message', $message );
-		$order->update_meta_data( '_rfwc_recipient_name', trim( $first_name . ' ' . $last_name ) );
+		if ( ! empty( $recipients ) && is_array( $recipients ) ) {
+			// Get the first recipient from the first item group.
+			$first_item_recipients = reset( $recipients );
+			if ( is_array( $first_item_recipients ) ) {
+				$first_recipient = reset( $first_item_recipients );
+				if ( is_array( $first_recipient ) ) {
+					$first_name = isset( $first_recipient['firstName'] ) ? sanitize_text_field( $first_recipient['firstName'] ) : '';
+					$last_name  = isset( $first_recipient['lastName'] ) ? sanitize_text_field( $first_recipient['lastName'] ) : '';
+					$email      = isset( $first_recipient['email'] ) ? sanitize_email( $first_recipient['email'] ) : '';
+					$message    = isset( $first_recipient['message'] ) ? sanitize_textarea_field( $first_recipient['message'] ) : '';
 
-		// Clear session data after saving.
+					$order->update_meta_data( '_rfwc_recipient_first_name', $first_name );
+					$order->update_meta_data( '_rfwc_recipient_last_name', $last_name );
+					$order->update_meta_data( '_rfwc_recipient_email', $email );
+					$order->update_meta_data( '_rfwc_gift_message', $message );
+					$order->update_meta_data( '_rfwc_recipient_name', trim( $first_name . ' ' . $last_name ) );
+				}
+			}
+		}
+
+		// Note: per-ticket recipients are saved on line items via save_gift_line_item_data_store_api().
+		// Do NOT clear session data here; it's needed by the line item hook.
+	}
+
+	/**
+	 * Save per-ticket gift recipients to order line items for Store API orders.
+	 *
+	 * Runs at priority 20 so the classic checkout handler (priority 10) runs first
+	 * and this only handles Store API orders where POST data is absent.
+	 *
+	 * @since 1.6.0
+	 *
+	 * @param WC_Order_Item_Product $item          Order item.
+	 * @param string                $cart_item_key Cart item key.
+	 * @param array                 $values        Cart item values.
+	 * @param WC_Order              $order         Order object.
+	 */
+	public function save_gift_line_item_data_store_api( $item, $cart_item_key, $values, $order ) {
+		// Only handle Store API orders (skip if classic checkout already handled it via POST).
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing
+		if ( ! empty( $_POST['rfwc_is_gift'] ) ) {
+			return;
+		}
+
+		$product = $values['data'];
+		if ( ! $product || 'raffle' !== $product->get_type() ) {
+			return;
+		}
+
+		// Get gift data from session.
+		$gift_data = WC()->session ? WC()->session->get( 'rfwc_gift_data' ) : null;
+
+		if ( empty( $gift_data ) || empty( $gift_data['isGift'] ) ) {
+			return;
+		}
+
+		$all_recipients = isset( $gift_data['recipients'] ) ? $gift_data['recipients'] : array();
+
+		if ( empty( $all_recipients[ $cart_item_key ] ) || ! is_array( $all_recipients[ $cart_item_key ] ) ) {
+			return;
+		}
+
+		$item_recipients = array();
+
+		foreach ( $all_recipients[ $cart_item_key ] as $recipient ) {
+			if ( ! is_array( $recipient ) ) {
+				continue;
+			}
+
+			$item_recipients[] = array(
+				'first_name' => isset( $recipient['firstName'] ) ? sanitize_text_field( $recipient['firstName'] ) : '',
+				'last_name'  => isset( $recipient['lastName'] ) ? sanitize_text_field( $recipient['lastName'] ) : '',
+				'email'      => isset( $recipient['email'] ) ? sanitize_email( $recipient['email'] ) : '',
+				'message'    => isset( $recipient['message'] ) ? sanitize_textarea_field( $recipient['message'] ) : '',
+			);
+		}
+
+		if ( ! empty( $item_recipients ) ) {
+			$item->add_meta_data( '_rfwc_is_gift', 'yes' );
+			$item->add_meta_data( '_rfwc_gift_recipients', $item_recipients );
+		}
+	}
+
+	/**
+	 * Clear gift session data after order is fully processed.
+	 *
+	 * @since 1.6.0
+	 */
+	public function clear_gift_session_data() {
 		if ( WC()->session ) {
 			WC()->session->set( 'rfwc_gift_data', null );
 		}
@@ -173,12 +322,15 @@ class RFWC_Blocks_Integration {
 			'rfwc-blocks-checkout',
 			'rfwcBlocksCheckout',
 			array(
-				'i18n' => array(
+				'cartItems'          => $this->get_cart_items_data(),
+				'hasPreflaggedGifts' => $this->has_preflagged_gifts(),
+				'i18n'               => array(
 					'title'                => __( 'Gift Purchase', 'raffle-for-woocommerce' ),
 					'description'          => __( 'Purchasing raffle tickets for someone else? Enter their details below.', 'raffle-for-woocommerce' ),
+					'descriptionPreflag'   => __( 'Enter recipient details for each gift ticket below.', 'raffle-for-woocommerce' ),
 					'isGiftLabel'          => __( 'This is a gift for someone else', 'raffle-for-woocommerce' ),
-					'firstNameLabel'       => __( 'Recipient first name', 'raffle-for-woocommerce' ),
-					'lastNameLabel'        => __( 'Recipient last name', 'raffle-for-woocommerce' ),
+					'firstNameLabel'       => __( 'First name', 'raffle-for-woocommerce' ),
+					'lastNameLabel'        => __( 'Last name', 'raffle-for-woocommerce' ),
 					'emailLabel'           => __( 'Recipient email', 'raffle-for-woocommerce' ),
 					'emailDescription'     => __( 'Ticket confirmation will be sent to this email.', 'raffle-for-woocommerce' ),
 					'messageLabel'         => __( 'Gift message (optional)', 'raffle-for-woocommerce' ),
@@ -190,6 +342,12 @@ class RFWC_Blocks_Integration {
 					'lastNameRequired'     => __( 'Please enter the recipient\'s last name.', 'raffle-for-woocommerce' ),
 					'emailRequired'        => __( 'Please enter the recipient\'s email address.', 'raffle-for-woocommerce' ),
 					'emailInvalid'         => __( 'Please enter a valid email address.', 'raffle-for-woocommerce' ),
+				/* translators: %d: recipient number */
+				'recipientLabel'       => __( 'Recipient %d', 'raffle-for-woocommerce' ),
+				/* translators: 1: product name, 2: ticket count */
+				'ticketCount'          => __( '%1$s (%2$d ticket(s))', 'raffle-for-woocommerce' ),
+					'addRecipient'         => __( '+ Add another recipient', 'raffle-for-woocommerce' ),
+					'remove'               => __( 'Remove', 'raffle-for-woocommerce' ),
 				),
 			)
 		);

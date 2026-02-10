@@ -40,7 +40,7 @@ $sample_message = $is_preview ? __( 'Good luck! Hope you win!', 'raffle-for-wooc
 /*
  * @hooked WC_Emails::email_header() Output the email header.
  */
-do_action( 'woocommerce_email_header', $email_heading, $email );
+do_action( 'woocommerce_email_header', $email_heading, $email ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WooCommerce core hook.
 ?>
 
 <p>
@@ -194,4 +194,4 @@ if ( $additional_content ) {
 /*
  * @hooked WC_Emails::email_footer() Output the email footer.
  */
-do_action( 'woocommerce_email_footer', $email );
+do_action( 'woocommerce_email_footer', $email ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WooCommerce core hook.

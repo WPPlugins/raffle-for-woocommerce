@@ -99,6 +99,12 @@ if ( ! class_exists( 'RFWC_Email_Ticket_Confirmation' ) ) :
 		public function trigger( $order_id, $tickets, $raffle_id ) {
 			$this->setup_locale();
 
+			// Check the Raffle settings toggle.
+			if ( 'yes' !== get_option( 'rfwc_email_ticket_confirmation', 'yes' ) ) {
+				$this->restore_locale();
+				return;
+			}
+
 			$order = wc_get_order( $order_id );
 
 			if ( ! $order || empty( $tickets ) ) {

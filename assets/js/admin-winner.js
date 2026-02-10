@@ -193,7 +193,7 @@
 			var $button = $(e.currentTarget);
 			var winnerId = $button.data('winner-id');
 
-			$button.prop('disabled', true).text('Sending...');
+			$button.prop('disabled', true).text(rfwcWinner.sending || 'Sending...');
 
 			$.ajax({
 				url: rfwcWinner.ajaxUrl,
@@ -205,18 +205,18 @@
 				},
 				success: function(response) {
 					if (response.success) {
-						$button.text('Sent!');
+						$button.text(rfwcWinner.sent || 'Sent!');
 						setTimeout(function() {
 							location.reload();
 						}, 1000);
 					} else {
 						this.showMessage(rfwcWinner.error + ' ' + response.data.message, 'error');
-						$button.prop('disabled', false).text('Resend');
+						$button.prop('disabled', false).text(rfwcWinner.resend || 'Resend');
 					}
 				}.bind(this),
 				error: function() {
 					this.showMessage(rfwcWinner.error + ' Request failed.', 'error');
-					$button.prop('disabled', false).text('Resend');
+					$button.prop('disabled', false).text(rfwcWinner.resend || 'Resend');
 				}.bind(this)
 			});
 		},

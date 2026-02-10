@@ -182,6 +182,21 @@
 	}
 }
 
+/* Activity Log */
+.rfwc-activity-log-table .column-details {
+	color: #50575e;
+}
+
+.rfwc-activity-log-table tr.rfwc-log-error {
+	background-color: #fcf0f1;
+}
+
+.rfwc-activity-log-empty {
+	color: #646970;
+	font-style: italic;
+	margin: 10px 0;
+}
+
 /* Responsive */
 @media screen and (max-width: 1200px) {
 	.rfwc-analytics-overview {

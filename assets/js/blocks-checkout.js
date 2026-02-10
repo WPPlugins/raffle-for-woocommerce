@@ -1,66 +1,45 @@
 /**
  * Raffle for WooCommerce - Block Checkout Integration
  *
- * Adds gift purchase fields to the WooCommerce Block checkout
- * in the main form area (left side), not the order summary.
+ * Adds per-ticket gift recipient fields to the WooCommerce Block checkout.
+ * Supports pre-flagged items (gift checked on product page) and manual
+ * opt-in via checkbox. Syncs data and cart quantity to the Store API.
  *
  * @package RaffleForWooCommerce
  * @since   1.0.0
+ * @since   1.6.0 Rewritten for per-ticket recipient fields.
  */
 
 ( function() {
 	'use strict';
 
-	const i18n = window.rfwcBlocksCheckout?.i18n || {};
-	let isInitialized = false;
-	let giftData = {
-		isGift: false,
-		recipientFirstName: '',
-		recipientLastName: '',
-		recipientEmail: '',
-		giftMessage: '',
-	};
+	var config    = window.rfwcBlocksCheckout || {};
+	var i18n      = config.i18n || {};
+	var cartItems = config.cartItems || [];
+	var hasPreflaggedGifts = !! config.hasPreflaggedGifts;
+
+	var isInitialized = false;
+	var isGift        = hasPreflaggedGifts;
+	var isUpdatingCart = false;
+
+	// Per-item recipient data: { cartKey: [ { firstName, lastName, email, message }, ... ] }
+	var recipientsData = {};
 
 	/**
-	 * Create the gift purchase HTML.
+	 * Initialize recipient data structure from cart items.
 	 */
-	function createGiftPurchaseHTML() {
-		return `
-			<div id="rfwc-gift-checkout-block" class="rfwc-gift-checkout-block">
-				<h3 class="rfwc-gift-title">${ escapeHTML( i18n.title ) }</h3>
-				<p class="rfwc-gift-description">${ escapeHTML( i18n.description ) }</p>
-				<div class="rfwc-is-gift-field">
-					<label class="rfwc-checkbox-label">
-						<input type="checkbox" id="rfwc-is-gift" class="rfwc-is-gift-checkbox">
-						<span>${ escapeHTML( i18n.isGiftLabel ) }</span>
-					</label>
-				</div>
-				<div id="rfwc-gift-recipient-fields" class="rfwc-gift-recipient-fields rfwc-hidden">
-					<div class="rfwc-gift-name-row">
-						<div class="rfwc-field rfwc-field-first-name">
-							<label for="rfwc-recipient-first-name">${ escapeHTML( i18n.firstNameLabel ) }</label>
-							<input type="text" id="rfwc-recipient-first-name" placeholder="${ escapeHTML( i18n.firstNamePlaceholder ) }">
-							<span class="rfwc-field-error" id="rfwc-error-first-name"></span>
-						</div>
-						<div class="rfwc-field rfwc-field-last-name">
-							<label for="rfwc-recipient-last-name">${ escapeHTML( i18n.lastNameLabel ) }</label>
-							<input type="text" id="rfwc-recipient-last-name" placeholder="${ escapeHTML( i18n.lastNamePlaceholder ) }">
-							<span class="rfwc-field-error" id="rfwc-error-last-name"></span>
-						</div>
-					</div>
-					<div class="rfwc-field rfwc-field-email">
-						<label for="rfwc-recipient-email">${ escapeHTML( i18n.emailLabel ) }</label>
-						<input type="email" id="rfwc-recipient-email" placeholder="${ escapeHTML( i18n.emailPlaceholder ) }">
-						<span class="rfwc-field-help">${ escapeHTML( i18n.emailDescription ) }</span>
-						<span class="rfwc-field-error" id="rfwc-error-email"></span>
-					</div>
-					<div class="rfwc-field rfwc-field-message">
-						<label for="rfwc-gift-message">${ escapeHTML( i18n.messageLabel ) }</label>
-						<textarea id="rfwc-gift-message" rows="3" placeholder="${ escapeHTML( i18n.messagePlaceholder ) }"></textarea>
-					</div>
-				</div>
-			</div>
-		`;
+	function initRecipientsData() {
+		cartItems.forEach( function( item ) {
+			recipientsData[ item.cartKey ] = [];
+			for ( var i = 0; i < item.quantity; i++ ) {
+				recipientsData[ item.cartKey ].push( {
+					firstName: '',
+					lastName: '',
+					email: '',
+					message: '',
+				} );
+			}
+		} );
 	}
 
 	/**
@@ -68,41 +47,171 @@
 	 */
 	function escapeHTML( str ) {
 		if ( ! str ) return '';
-		const div = document.createElement( 'div' );
+		var div = document.createElement( 'div' );
 		div.textContent = str;
 		return div.innerHTML;
 	}
 
 	/**
-	 * Initialize gift checkout fields.
+	 * Build the recipient number label.
+	 */
+	function recipientLabel( index ) {
+		return ( i18n.recipientLabel || 'Recipient %d' ).replace( '%d', index + 1 );
+	}
+
+	/**
+	 * Build HTML for a single recipient field set.
+	 */
+	function buildRecipientSetHTML( cartKey, index, totalInGroup ) {
+		var idPrefix = 'rfwc-block-' + cartKey + '-' + index;
+		var showRemove = totalInGroup > 1;
+
+		var html = '<div class="rfwc-gift-recipient-set" data-cart-key="' + escapeHTML( cartKey ) + '" data-index="' + index + '">';
+
+		// Header with recipient number and remove button.
+		html += '<div class="rfwc-gift-recipient-header">';
+		html += '<span class="rfwc-recipient-number">' + escapeHTML( recipientLabel( index ) ) + '</span>';
+		html += '<button type="button" class="rfwc-remove-recipient" data-cart-key="' + escapeHTML( cartKey ) + '" data-index="' + index + '"';
+		if ( ! showRemove ) html += ' style="display:none"';
+		html += '>' + escapeHTML( i18n.remove || 'Remove' ) + '</button>';
+		html += '</div>';
+
+		// Name row (first + last name).
+		html += '<div class="rfwc-gift-name-row">';
+		html += '<div class="rfwc-field rfwc-field-first-name">';
+		html += '<label for="' + idPrefix + '-first-name">' + escapeHTML( i18n.firstNameLabel || 'First name' ) + ' <abbr class="required" title="required">*</abbr></label>';
+		html += '<input type="text" id="' + idPrefix + '-first-name" class="rfwc-input" data-field="firstName" placeholder="' + escapeHTML( i18n.firstNamePlaceholder || 'First name' ) + '">';
+		html += '<span class="rfwc-field-error"></span>';
+		html += '</div>';
+		html += '<div class="rfwc-field rfwc-field-last-name">';
+		html += '<label for="' + idPrefix + '-last-name">' + escapeHTML( i18n.lastNameLabel || 'Last name' ) + ' <abbr class="required" title="required">*</abbr></label>';
+		html += '<input type="text" id="' + idPrefix + '-last-name" class="rfwc-input" data-field="lastName" placeholder="' + escapeHTML( i18n.lastNamePlaceholder || 'Last name' ) + '">';
+		html += '<span class="rfwc-field-error"></span>';
+		html += '</div>';
+		html += '</div>';
+
+		// Email.
+		html += '<div class="rfwc-field rfwc-field-email">';
+		html += '<label for="' + idPrefix + '-email">' + escapeHTML( i18n.emailLabel || 'Recipient email' ) + ' <abbr class="required" title="required">*</abbr></label>';
+		html += '<input type="email" id="' + idPrefix + '-email" class="rfwc-input" data-field="email" placeholder="' + escapeHTML( i18n.emailPlaceholder || 'email@example.com' ) + '">';
+		html += '<span class="rfwc-field-help">' + escapeHTML( i18n.emailDescription || '' ) + '</span>';
+		html += '<span class="rfwc-field-error"></span>';
+		html += '</div>';
+
+		// Gift message.
+		html += '<div class="rfwc-field rfwc-field-message">';
+		html += '<label for="' + idPrefix + '-message">' + escapeHTML( i18n.messageLabel || 'Gift message (optional)' ) + '</label>';
+		html += '<textarea id="' + idPrefix + '-message" class="rfwc-input" data-field="message" rows="2" placeholder="' + escapeHTML( i18n.messagePlaceholder || 'Add a personal message...' ) + '"></textarea>';
+		html += '</div>';
+
+		html += '</div>';
+		return html;
+	}
+
+	/**
+	 * Build HTML for an item group (recipient sets + add button).
+	 * Only shows a product name label when there are multiple raffle items.
+	 */
+	function buildItemGroupHTML( item ) {
+		var count = recipientsData[ item.cartKey ] ? recipientsData[ item.cartKey ].length : item.quantity;
+		var showLabel = cartItems.length > 1;
+
+		var html = '<div class="rfwc-gift-item-group" data-cart-key="' + escapeHTML( item.cartKey ) + '">';
+
+		// Only show product label when multiple raffle items in cart.
+		if ( showLabel ) {
+			html += '<div class="rfwc-gift-item-label">' + escapeHTML( item.productName ) + '</div>';
+		}
+
+		html += '<div class="rfwc-gift-recipients-list">';
+		for ( var i = 0; i < count; i++ ) {
+			html += buildRecipientSetHTML( item.cartKey, i, count );
+		}
+		html += '</div>';
+
+		html += '<button type="button" class="rfwc-add-recipient" data-cart-key="' + escapeHTML( item.cartKey ) + '">';
+		html += escapeHTML( i18n.addRecipient || '+ Add another recipient' );
+		html += '</button>';
+
+		html += '</div>';
+		return html;
+	}
+
+	/**
+	 * Create the full gift purchase block HTML.
+	 */
+	function createGiftBlockHTML() {
+		var html = '<div id="rfwc-gift-checkout-block" class="rfwc-gift-checkout-block">';
+		html += '<h3 class="rfwc-gift-title">' + escapeHTML( i18n.title || 'Gift Purchase' ) + '</h3>';
+
+		if ( hasPreflaggedGifts ) {
+			// Pre-flagged: show description and fields directly, no checkbox.
+			html += '<p class="rfwc-gift-description">' + escapeHTML( i18n.descriptionPreflag || i18n.description || '' ) + '</p>';
+			html += '<div id="rfwc-block-recipient-fields" class="rfwc-block-recipient-fields">';
+			cartItems.forEach( function( item ) {
+				html += buildItemGroupHTML( item );
+			} );
+			html += '</div>';
+		} else {
+			// Not pre-flagged: show checkbox with toggle.
+			html += '<p class="rfwc-gift-description">' + escapeHTML( i18n.description || '' ) + '</p>';
+			html += '<div class="rfwc-is-gift-field">';
+			html += '<label class="rfwc-checkbox-label">';
+			html += '<input type="checkbox" id="rfwc-is-gift-block" class="rfwc-is-gift-checkbox">';
+			html += '<span>' + escapeHTML( i18n.isGiftLabel || 'This is a gift for someone else' ) + '</span>';
+			html += '</label>';
+			html += '</div>';
+			html += '<div id="rfwc-block-recipient-fields" class="rfwc-block-recipient-fields rfwc-hidden">';
+			cartItems.forEach( function( item ) {
+				html += buildItemGroupHTML( item );
+			} );
+			html += '</div>';
+		}
+
+		html += '</div>';
+		return html;
+	}
+
+	/**
+	 * Initialize the gift checkout block.
 	 */
 	function initGiftCheckout() {
-		if ( isInitialized ) return;
+		if ( isInitialized ) {
+			// Check if our element was removed by a re-render.
+			if ( ! document.getElementById( 'rfwc-gift-checkout-block' ) ) {
+				isInitialized = false;
+			} else {
+				return;
+			}
+		}
+		if ( ! cartItems.length ) return;
 
-		// Find the main checkout form area.
-		const checkoutForm = document.querySelector( '.wc-block-checkout__form' );
+		var checkoutForm = document.querySelector( '.wc-block-checkout__form' );
 		if ( ! checkoutForm ) {
-			// Retry initialization after DOM is ready.
 			setTimeout( initGiftCheckout, 500 );
 			return;
 		}
 
-		// Check if already added.
+		// Don't re-add if already present.
 		if ( document.getElementById( 'rfwc-gift-checkout-block' ) ) {
 			isInitialized = true;
 			return;
 		}
 
-		// Find a good place to insert - after the "Add a note to your order" section or at the end of the form.
-		const orderNotesSection = checkoutForm.querySelector( '.wc-block-checkout__add-note' );
-		const billingSection = checkoutForm.querySelector( '.wp-block-woocommerce-checkout-billing-address-block' );
-		
-		// Create container.
-		const container = document.createElement( 'div' );
-		container.innerHTML = createGiftPurchaseHTML();
-		const giftBlock = container.firstElementChild;
+		// Initialize data (only if not already initialized from a previous render).
+		if ( ! Object.keys( recipientsData ).length ) {
+			initRecipientsData();
+		}
 
-		// Insert after order notes if exists, otherwise after billing.
+		// Build and insert the block.
+		var container = document.createElement( 'div' );
+		container.innerHTML = createGiftBlockHTML();
+		var giftBlock = container.firstElementChild;
+
+		// Insert after order notes or at end of form.
+		var orderNotesSection = checkoutForm.querySelector( '.wc-block-checkout__add-note' );
+		var billingSection = checkoutForm.querySelector( '.wp-block-woocommerce-checkout-billing-address-block' );
+
 		if ( orderNotesSection ) {
 			orderNotesSection.parentNode.insertBefore( giftBlock, orderNotesSection.nextSibling );
 		} else if ( billingSection ) {
@@ -111,105 +220,346 @@
 			checkoutForm.appendChild( giftBlock );
 		}
 
+		// Restore field values if re-rendering.
+		restoreFieldValues();
+
 		// Bind events.
 		bindEvents();
 		isInitialized = true;
+
+		// If pre-flagged, sync initial state immediately.
+		if ( hasPreflaggedGifts ) {
+			updateServerData();
+		}
 	}
 
 	/**
-	 * Bind event handlers.
+	 * Restore field values after a re-render (e.g. after cart quantity update).
+	 */
+	function restoreFieldValues() {
+		Object.keys( recipientsData ).forEach( function( cartKey ) {
+			recipientsData[ cartKey ].forEach( function( recipient, index ) {
+				var prefix = 'rfwc-block-' + cartKey + '-' + index;
+				var fields = {
+					'first-name': 'firstName',
+					'last-name': 'lastName',
+					'email': 'email',
+					'message': 'message',
+				};
+				Object.keys( fields ).forEach( function( suffix ) {
+					var el = document.getElementById( prefix + '-' + suffix );
+					if ( el && recipient[ fields[ suffix ] ] ) {
+						el.value = recipient[ fields[ suffix ] ];
+					}
+				} );
+			} );
+		} );
+	}
+
+	/**
+	 * Bind all event handlers using delegation.
 	 */
 	function bindEvents() {
-		const isGiftCheckbox = document.getElementById( 'rfwc-is-gift' );
-		const recipientFields = document.getElementById( 'rfwc-gift-recipient-fields' );
-		const firstNameInput = document.getElementById( 'rfwc-recipient-first-name' );
-		const lastNameInput = document.getElementById( 'rfwc-recipient-last-name' );
-		const emailInput = document.getElementById( 'rfwc-recipient-email' );
-		const messageInput = document.getElementById( 'rfwc-gift-message' );
+		var block = document.getElementById( 'rfwc-gift-checkout-block' );
+		if ( ! block ) return;
 
-		if ( ! isGiftCheckbox ) return;
+		// Checkbox toggle (only present when not pre-flagged).
+		var checkbox = document.getElementById( 'rfwc-is-gift-block' );
+		if ( checkbox ) {
+			checkbox.addEventListener( 'change', function() {
+				isGift = this.checked;
+				var fields = document.getElementById( 'rfwc-block-recipient-fields' );
+				if ( fields ) {
+					fields.classList.toggle( 'rfwc-hidden', ! this.checked );
+				}
+				if ( ! this.checked ) {
+					clearAllErrors();
+				}
+				updateServerData();
+			} );
+		}
 
-		// Toggle recipient fields.
-		isGiftCheckbox.addEventListener( 'change', function() {
-			giftData.isGift = this.checked;
-			recipientFields.classList.toggle( 'rfwc-hidden', ! this.checked );
-			
-			if ( ! this.checked ) {
-				clearErrors();
+		// Delegated events on the block container.
+		block.addEventListener( 'click', function( e ) {
+			var target = e.target;
+
+			// Add recipient button.
+			if ( target.classList.contains( 'rfwc-add-recipient' ) || target.closest( '.rfwc-add-recipient' ) ) {
+				e.preventDefault();
+				if ( isUpdatingCart ) return;
+				var btn = target.classList.contains( 'rfwc-add-recipient' ) ? target : target.closest( '.rfwc-add-recipient' );
+				handleAddRecipient( btn );
 			}
-			
-			updateServerData();
+
+			// Remove recipient button.
+			if ( target.classList.contains( 'rfwc-remove-recipient' ) || target.closest( '.rfwc-remove-recipient' ) ) {
+				e.preventDefault();
+				if ( isUpdatingCart ) return;
+				var removeBtn = target.classList.contains( 'rfwc-remove-recipient' ) ? target : target.closest( '.rfwc-remove-recipient' );
+				handleRemoveRecipient( removeBtn );
+			}
 		} );
 
-		// Update data on input change.
-		firstNameInput?.addEventListener( 'input', function() {
-			giftData.recipientFirstName = this.value;
+		// Input changes (delegated).
+		block.addEventListener( 'input', function( e ) {
+			var input = e.target;
+			if ( ! input.classList.contains( 'rfwc-input' ) ) return;
+
+			var set = input.closest( '.rfwc-gift-recipient-set' );
+			if ( ! set ) return;
+
+			var cartKey = set.getAttribute( 'data-cart-key' );
+			var index = parseInt( set.getAttribute( 'data-index' ), 10 );
+			var field = input.getAttribute( 'data-field' );
+
+			if ( recipientsData[ cartKey ] && recipientsData[ cartKey ][ index ] && field ) {
+				recipientsData[ cartKey ][ index ][ field ] = input.value;
+			}
+
 			debouncedUpdate();
 		} );
 
-		lastNameInput?.addEventListener( 'input', function() {
-			giftData.recipientLastName = this.value;
-			debouncedUpdate();
-		} );
+		// Blur validation (delegated).
+		block.addEventListener( 'focusout', function( e ) {
+			var input = e.target;
+			if ( ! input.classList.contains( 'rfwc-input' ) ) return;
+			if ( ! isGift ) return;
 
-		emailInput?.addEventListener( 'input', function() {
-			giftData.recipientEmail = this.value;
-			debouncedUpdate();
-		} );
-
-		messageInput?.addEventListener( 'input', function() {
-			giftData.giftMessage = this.value;
-			debouncedUpdate();
-		} );
-
-		// Validate on blur.
-		firstNameInput?.addEventListener( 'blur', function() {
-			validateField( 'firstName', this.value );
-		} );
-
-		lastNameInput?.addEventListener( 'blur', function() {
-			validateField( 'lastName', this.value );
-		} );
-
-		emailInput?.addEventListener( 'blur', function() {
-			validateField( 'email', this.value );
+			var field = input.getAttribute( 'data-field' );
+			if ( field ) {
+				validateField( input, field, input.value );
+			}
 		} );
 	}
 
 	/**
-	 * Validate a field.
+	 * Handle adding a new recipient to an item group.
+	 * Also increases the cart quantity to match.
 	 */
-	function validateField( field, value ) {
-		const errorEl = document.getElementById( `rfwc-error-${ field.replace( /([A-Z])/g, '-$1' ).toLowerCase() }` );
-		
-		if ( ! giftData.isGift ) {
-			if ( errorEl ) errorEl.textContent = '';
-			return true;
+	function handleAddRecipient( button ) {
+		var cartKey = button.getAttribute( 'data-cart-key' );
+		var group = button.closest( '.rfwc-gift-item-group' );
+		var list = group.querySelector( '.rfwc-gift-recipients-list' );
+		if ( ! list || ! recipientsData[ cartKey ] ) return;
+
+		// Add new entry to data.
+		var newIndex = recipientsData[ cartKey ].length;
+		recipientsData[ cartKey ].push( {
+			firstName: '',
+			lastName: '',
+			email: '',
+			message: '',
+		} );
+
+		// Build and append new set.
+		var temp = document.createElement( 'div' );
+		temp.innerHTML = buildRecipientSetHTML( cartKey, newIndex, newIndex + 1 );
+		var newSet = temp.firstElementChild;
+		list.appendChild( newSet );
+
+		// Show all remove buttons now.
+		updateRemoveButtons( group );
+
+		// Focus first input of new set.
+		var firstInput = newSet.querySelector( 'input' );
+		if ( firstInput ) firstInput.focus();
+
+		// Update cart quantity to match new recipient count.
+		updateCartQuantity( cartKey, newIndex + 1 );
+
+		// Sync immediately on structural changes (don't debounce).
+		updateServerData();
+	}
+
+	/**
+	 * Handle removing a recipient from an item group.
+	 * Also decreases the cart quantity to match.
+	 */
+	function handleRemoveRecipient( button ) {
+		var cartKey = button.getAttribute( 'data-cart-key' );
+		var set = button.closest( '.rfwc-gift-recipient-set' );
+		var group = button.closest( '.rfwc-gift-item-group' );
+		var list = group.querySelector( '.rfwc-gift-recipients-list' );
+		if ( ! list || ! set || ! recipientsData[ cartKey ] ) return;
+
+		var sets = list.querySelectorAll( '.rfwc-gift-recipient-set' );
+		if ( sets.length <= 1 ) return;
+
+		var index = parseInt( set.getAttribute( 'data-index' ), 10 );
+
+		// Remove from data.
+		recipientsData[ cartKey ].splice( index, 1 );
+
+		// Remove from DOM.
+		set.remove();
+
+		// Re-index remaining sets.
+		reindexRecipients( group, cartKey );
+
+		// Update remove buttons.
+		updateRemoveButtons( group );
+
+		// Update cart quantity to match new recipient count.
+		var newCount = recipientsData[ cartKey ].length;
+		updateCartQuantity( cartKey, newCount );
+
+		// Sync immediately on structural changes (don't debounce).
+		updateServerData();
+	}
+
+	/**
+	 * Update the cart item quantity via the WooCommerce Store API.
+	 * This syncs the order summary price and quantity automatically.
+	 */
+	function updateCartQuantity( cartKey, newQuantity ) {
+		if ( newQuantity < 1 ) return;
+
+		isUpdatingCart = true;
+		setButtonsLoading( true );
+
+		// Use wp.data store (preferred, triggers React re-render of order summary).
+		if ( window.wp && window.wp.data ) {
+			var dispatch = window.wp.data.dispatch( 'wc/store/cart' );
+			if ( dispatch && typeof dispatch.changeCartItemQuantity === 'function' ) {
+				var result = dispatch.changeCartItemQuantity( cartKey, newQuantity );
+				// changeCartItemQuantity returns a promise (thunk).
+				if ( result && typeof result.then === 'function' ) {
+					result.then( function() {
+						isUpdatingCart = false;
+						setButtonsLoading( false );
+					} ).catch( function() {
+						isUpdatingCart = false;
+						setButtonsLoading( false );
+					} );
+				} else {
+					// If no promise, just reset after a short delay.
+					setTimeout( function() {
+						isUpdatingCart = false;
+						setButtonsLoading( false );
+					}, 1000 );
+				}
+				return;
+			}
 		}
 
-		let error = '';
-		
+		// Fallback: direct Store API call.
+		var nonce = '';
+		if ( window.wcBlocksMiddlewareConfig && window.wcBlocksMiddlewareConfig.storeApiNonce ) {
+			nonce = window.wcBlocksMiddlewareConfig.storeApiNonce;
+		}
+
+		fetch( '/wp-json/wc/store/v1/cart/update-item', {
+			method: 'POST',
+			headers: {
+				'Content-Type': 'application/json',
+				'Nonce': nonce,
+			},
+			credentials: 'same-origin',
+			body: JSON.stringify( { key: cartKey, quantity: newQuantity } ),
+		} ).then( function() {
+			isUpdatingCart = false;
+			setButtonsLoading( false );
+		} ).catch( function() {
+			isUpdatingCart = false;
+			setButtonsLoading( false );
+		} );
+	}
+
+	/**
+	 * Toggle loading state on add/remove buttons.
+	 */
+	function setButtonsLoading( loading ) {
+		var block = document.getElementById( 'rfwc-gift-checkout-block' );
+		if ( ! block ) return;
+
+		var buttons = block.querySelectorAll( '.rfwc-add-recipient, .rfwc-remove-recipient' );
+		buttons.forEach( function( btn ) {
+			btn.disabled = loading;
+			btn.style.opacity = loading ? '0.5' : '';
+			btn.style.pointerEvents = loading ? 'none' : '';
+		} );
+	}
+
+	/**
+	 * Re-index recipient sets after removal.
+	 */
+	function reindexRecipients( group, cartKey ) {
+		var sets = group.querySelectorAll( '.rfwc-gift-recipient-set' );
+		sets.forEach( function( set, index ) {
+			set.setAttribute( 'data-index', index );
+
+			// Update recipient number label.
+			var numberEl = set.querySelector( '.rfwc-recipient-number' );
+			if ( numberEl ) {
+				numberEl.textContent = recipientLabel( index );
+			}
+
+			// Update remove button data-index.
+			var removeBtn = set.querySelector( '.rfwc-remove-recipient' );
+			if ( removeBtn ) {
+				removeBtn.setAttribute( 'data-index', index );
+			}
+
+			// Update input/textarea IDs.
+			var idPrefix = 'rfwc-block-' + cartKey + '-' + index;
+			set.querySelectorAll( 'input, textarea' ).forEach( function( input ) {
+				var field = input.getAttribute( 'data-field' );
+				if ( field ) {
+					var suffix = field.replace( /([A-Z])/g, '-$1' ).toLowerCase();
+					input.id = idPrefix + '-' + suffix;
+				}
+			} );
+
+			// Update labels.
+			set.querySelectorAll( 'label' ).forEach( function( label ) {
+				var forAttr = label.getAttribute( 'for' );
+				if ( forAttr && forAttr.indexOf( 'rfwc-block-' ) === 0 ) {
+					var fieldSuffix = forAttr.substring( forAttr.indexOf( cartKey ) + cartKey.length + 1 );
+					var dashPos = fieldSuffix.indexOf( '-' );
+					if ( dashPos > -1 ) {
+						fieldSuffix = fieldSuffix.substring( dashPos );
+					}
+					label.setAttribute( 'for', 'rfwc-block-' + cartKey + '-' + index + fieldSuffix );
+				}
+			} );
+		} );
+	}
+
+	/**
+	 * Show/hide remove buttons based on count.
+	 */
+	function updateRemoveButtons( group ) {
+		var sets = group.querySelectorAll( '.rfwc-gift-recipient-set' );
+		var buttons = group.querySelectorAll( '.rfwc-remove-recipient' );
+
+		buttons.forEach( function( btn ) {
+			btn.style.display = sets.length > 1 ? '' : 'none';
+		} );
+	}
+
+	/**
+	 * Validate a single field.
+	 */
+	function validateField( input, field, value ) {
+		var errorEl = input.parentNode.querySelector( '.rfwc-field-error' );
+		var error = '';
+
 		if ( field === 'firstName' && ! value.trim() ) {
-			error = i18n.firstNameRequired;
+			error = i18n.firstNameRequired || 'Required';
 		} else if ( field === 'lastName' && ! value.trim() ) {
-			error = i18n.lastNameRequired;
+			error = i18n.lastNameRequired || 'Required';
 		} else if ( field === 'email' ) {
 			if ( ! value.trim() ) {
-				error = i18n.emailRequired;
+				error = i18n.emailRequired || 'Required';
 			} else if ( ! /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test( value ) ) {
-				error = i18n.emailInvalid;
+				error = i18n.emailInvalid || 'Invalid email';
 			}
 		}
 
 		if ( errorEl ) {
 			errorEl.textContent = error;
 		}
-
-		// Add/remove error class.
-		const inputEl = document.getElementById( `rfwc-recipient-${ field.replace( /([A-Z])/g, '-$1' ).toLowerCase() }` );
-		if ( inputEl ) {
-			inputEl.classList.toggle( 'has-error', !! error );
-		}
+		input.classList.toggle( 'has-error', !! error );
 
 		return ! error;
 	}
@@ -217,54 +567,121 @@
 	/**
 	 * Clear all error messages.
 	 */
-	function clearErrors() {
-		document.querySelectorAll( '.rfwc-field-error' ).forEach( el => el.textContent = '' );
-		document.querySelectorAll( '.rfwc-gift-checkout-block input.has-error' ).forEach( el => el.classList.remove( 'has-error' ) );
+	function clearAllErrors() {
+		var block = document.getElementById( 'rfwc-gift-checkout-block' );
+		if ( ! block ) return;
+		block.querySelectorAll( '.rfwc-field-error' ).forEach( function( el ) { el.textContent = ''; } );
+		block.querySelectorAll( '.rfwc-input.has-error' ).forEach( function( el ) { el.classList.remove( 'has-error' ); } );
 	}
 
 	/**
-	 * Debounced update to server.
+	 * Debounced server update.
 	 */
-	let updateTimeout;
+	var updateTimeout;
 	function debouncedUpdate() {
 		clearTimeout( updateTimeout );
-		updateTimeout = setTimeout( updateServerData, 500 );
+		updateTimeout = setTimeout( updateServerData, 200 );
 	}
 
 	/**
-	 * Update server with gift data via extensionCartUpdate.
+	 * Collect current field values from the DOM into recipientsData.
+	 * Ensures data model is always in sync with what the user has typed,
+	 * even if an input event was missed.
+	 */
+	function collectRecipientsFromDOM() {
+		var block = document.getElementById( 'rfwc-gift-checkout-block' );
+		if ( ! block ) return;
+
+		var groups = block.querySelectorAll( '.rfwc-gift-item-group' );
+		groups.forEach( function( group ) {
+			var cartKey = group.getAttribute( 'data-cart-key' );
+			if ( ! cartKey ) return;
+
+			var sets = group.querySelectorAll( '.rfwc-gift-recipient-set' );
+
+			// Ensure recipientsData has enough entries.
+			if ( ! recipientsData[ cartKey ] ) {
+				recipientsData[ cartKey ] = [];
+			}
+			while ( recipientsData[ cartKey ].length < sets.length ) {
+				recipientsData[ cartKey ].push( { firstName: '', lastName: '', email: '', message: '' } );
+			}
+
+			sets.forEach( function( set, i ) {
+				var inputs = set.querySelectorAll( '.rfwc-input' );
+				inputs.forEach( function( input ) {
+					var field = input.getAttribute( 'data-field' );
+					if ( field && recipientsData[ cartKey ][ i ] ) {
+						recipientsData[ cartKey ][ i ][ field ] = input.value;
+					}
+				} );
+			} );
+		} );
+	}
+
+	/**
+	 * Send gift data to the Store API.
 	 */
 	function updateServerData() {
-		if ( ! window.wc?.blocksCheckout?.extensionCartUpdate ) {
-			// Store in session storage as fallback.
-			sessionStorage.setItem( 'rfwc_gift_data', JSON.stringify( giftData ) );
+		// Always collect fresh data from the DOM first.
+		collectRecipientsFromDOM();
+
+		var payload = {
+			isGift: isGift,
+			recipients: isGift ? recipientsData : {},
+		};
+
+		if ( ! window.wc || ! window.wc.blocksCheckout || ! window.wc.blocksCheckout.extensionCartUpdate ) {
+			// Fallback to session storage.
+			sessionStorage.setItem( 'rfwc_gift_data', JSON.stringify( payload ) );
 			return;
 		}
 
 		window.wc.blocksCheckout.extensionCartUpdate( {
 			namespace: 'raffle-for-woocommerce',
-			data: giftData,
-		} ).catch( function( error ) {
-			// Fallback to session storage if Store API fails.
-			console.log( 'RFW: Using session storage fallback for gift data.' );
-			sessionStorage.setItem( 'rfwc_gift_data', JSON.stringify( giftData ) );
+			data: payload,
+		} ).catch( function() {
+			sessionStorage.setItem( 'rfwc_gift_data', JSON.stringify( payload ) );
 		} );
 	}
 
 	/**
-	 * Initialize when DOM is ready and checkout is loaded.
+	 * Intercept the Place Order button to ensure data is synced
+	 * before the checkout processes the order.
+	 */
+	function bindPlaceOrderSync() {
+		document.addEventListener( 'click', function( e ) {
+			var button = e.target.closest( '.wc-block-components-checkout-place-order-button' );
+			if ( ! button ) return;
+			if ( ! isGift ) return;
+
+			// Collect and sync data immediately before order placement.
+			collectRecipientsFromDOM();
+			updateServerData();
+		}, true ); // Use capture phase to run BEFORE the button's handler.
+	}
+
+	/**
+	 * Boot the integration.
 	 */
 	function init() {
-		// Initialize after DOM is ready.
 		if ( document.readyState === 'loading' ) {
 			document.addEventListener( 'DOMContentLoaded', initGiftCheckout );
 		} else {
 			initGiftCheckout();
 		}
 
-		// Watch for dynamic content changes in block-based checkout.
-		const observer = new MutationObserver( function( mutations ) {
+		// Sync data before Place Order, regardless of debounce state.
+		bindPlaceOrderSync();
+
+		// Watch for dynamic content in block checkout.
+		var observer = new MutationObserver( function() {
 			if ( ! isInitialized && document.querySelector( '.wc-block-checkout__form' ) ) {
+				initGiftCheckout();
+			}
+			// Re-check if our element was removed by a re-render.
+			if ( isInitialized && ! document.getElementById( 'rfwc-gift-checkout-block' ) ) {
+				isInitialized = false;
 				initGiftCheckout();
 			}
 		} );
@@ -275,7 +692,6 @@
 		} );
 	}
 
-	// Initialize the gift checkout functionality.
 	init();
 
 } )();

@@ -138,6 +138,29 @@
 	border-bottom: none;
 }
 
+/* Per-ticket recipients table in admin metabox. */
+.rfwc-recipients-table th {
+	width: auto;
+}
+
+.rfwc-recipients-table thead th {
+	background: #f0f0f1;
+	font-weight: 600;
+	font-size: 12px;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+	color: #50575e;
+	border-bottom: 2px solid #dcdcde;
+}
+
+.rfwc-recipients-table tbody td {
+	background: #fff;
+}
+
+.rfwc-recipients-table tbody tr:nth-child(even) td {
+	background: #f9f9f9;
+}
+
 .rfwc-ticket-code {
 	display: inline-block;
 	background: #f0f6fc;
@@ -154,4 +177,9 @@
 /* Gift column icon */
 .rfwc-gift-icon {
 	color: #7f54b3;
+}
+
+/* QR validation table - failed row */
+.rfwc-validation-failed {
+	background: #fcf0f0;
 }

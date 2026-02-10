@@ -319,6 +319,9 @@ class RFWC_Admin_Winner {
 				'success'       => __( 'Success!', 'raffle-for-woocommerce' ),
 				'error'         => __( 'Error:', 'raffle-for-woocommerce' ),
 				'selectTicket'  => __( 'Please select a ticket.', 'raffle-for-woocommerce' ),
+				'sending'       => __( 'Sending...', 'raffle-for-woocommerce' ),
+				'sent'          => __( 'Sent!', 'raffle-for-woocommerce' ),
+				'resend'        => __( 'Resend', 'raffle-for-woocommerce' ),
 			)
 		);
 
@@ -461,9 +464,10 @@ class RFWC_Admin_Winner {
 			wp_send_json_error( array( 'message' => __( 'Ticket not found.', 'raffle-for-woocommerce' ) ) );
 		}
 
-		// Ensure WooCommerce emails are loaded for AJAX requests.
+		// Send ONLY the winner notification email (not the admin alert).
+		// Using a specific action avoids re-triggering admin emails on resend.
 		if ( function_exists( 'WC' ) && WC()->mailer() ) {
-			do_action( 'rfwc_winner_selected', $ticket, $winner->get_raffle_id() );
+			do_action( 'rfwc_resend_winner_notification', $ticket, $winner->get_raffle_id() );
 		}
 
 		$winner->set_notified( true );

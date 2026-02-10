@@ -15,6 +15,8 @@
  */
 
 defined( 'ABSPATH' ) || exit;
+
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variables from wc_get_template().
 ?>
 <div class="rfwc-progress-wrapper">
 	<?php if ( 'unlimited' === $total ) : ?>

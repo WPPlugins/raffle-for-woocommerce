@@ -115,6 +115,7 @@ class RFWC_Admin_Analytics {
 			<h1><?php esc_html_e( 'Raffle Analytics', 'raffle-for-woocommerce' ); ?></h1>
 
 			<div class="rfwc-analytics-filters">
+				<label for="rfwc-raffle-filter" class="screen-reader-text"><?php esc_html_e( 'Filter by raffle', 'raffle-for-woocommerce' ); ?></label>
 				<select id="rfwc-raffle-filter">
 					<option value=""><?php esc_html_e( 'All Raffles', 'raffle-for-woocommerce' ); ?></option>
 					<?php foreach ( $raffles as $raffle ) : ?>
@@ -124,6 +125,7 @@ class RFWC_Admin_Analytics {
 					<?php endforeach; ?>
 				</select>
 
+				<label for="rfwc-date-range-filter" class="screen-reader-text"><?php esc_html_e( 'Filter by date range', 'raffle-for-woocommerce' ); ?></label>
 				<select id="rfwc-date-range-filter">
 					<option value="7"><?php esc_html_e( 'Last 7 Days', 'raffle-for-woocommerce' ); ?></option>
 					<option value="30" selected><?php esc_html_e( 'Last 30 Days', 'raffle-for-woocommerce' ); ?></option>
@@ -222,8 +224,218 @@ class RFWC_Admin_Analytics {
 					</table>
 				</div>
 			</div>
+
+			<div class="rfwc-analytics-activity-log">
+				<div class="rfwc-table-container" style="margin-top: 20px;">
+					<h3><?php esc_html_e( 'Activity Log', 'raffle-for-woocommerce' ); ?></h3>
+					<?php $this->render_activity_log(); ?>
+				</div>
+			</div>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Render the activity log table.
+	 *
+	 * Displays the most recent entries from the rfwc_log table, showing
+	 * draw results, ticket generation, and other audit events.
+	 *
+	 * @since 1.5.6
+	 */
+	private function render_activity_log() {
+		global $wpdb;
+
+		$table = esc_sql( $wpdb->prefix . 'rfwc_log' );
+
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter
+		$logs = $wpdb->get_results(
+			"SELECT l.*, p.post_title AS raffle_name FROM {$table} l LEFT JOIN {$wpdb->posts} p ON l.raffle_id = p.ID ORDER BY l.created_at DESC LIMIT 50"
+		);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter
+
+		if ( empty( $logs ) ) {
+			?>
+			<p class="rfwc-activity-log-empty"><?php esc_html_e( 'No activity recorded yet. Events like ticket generation, winner draws, and errors will appear here.', 'raffle-for-woocommerce' ); ?></p>
+			<?php
+			return;
+		}
+
+		$action_labels = array(
+			'tickets_generated'        => __( 'Tickets Generated', 'raffle-for-woocommerce' ),
+			'tickets_cancelled'        => __( 'Tickets Cancelled', 'raffle-for-woocommerce' ),
+			'winner_selected'          => __( 'Winner Selected', 'raffle-for-woocommerce' ),
+			'winners_cleared'          => __( 'Winners Cleared', 'raffle-for-woocommerce' ),
+			'auto_draw_success'        => __( 'Auto Draw Success', 'raffle-for-woocommerce' ),
+			'auto_draw_error'          => __( 'Auto Draw Failed', 'raffle-for-woocommerce' ),
+			'ticket_validated'         => __( 'Ticket Validated', 'raffle-for-woocommerce' ),
+			'ticket_checkin'           => __( 'Ticket Checked In', 'raffle-for-woocommerce' ),
+			'ticket_validation_failed' => __( 'Validation Failed', 'raffle-for-woocommerce' ),
+		);
+
+		$action_icons = array(
+			'tickets_generated'        => 'dashicons-tickets-alt',
+			'tickets_cancelled'        => 'dashicons-no',
+			'winner_selected'          => 'dashicons-awards',
+			'winners_cleared'          => 'dashicons-dismiss',
+			'auto_draw_success'        => 'dashicons-yes-alt',
+			'auto_draw_error'          => 'dashicons-warning',
+			'ticket_validated'         => 'dashicons-yes',
+			'ticket_checkin'           => 'dashicons-location',
+			'ticket_validation_failed' => 'dashicons-shield',
+		);
+		?>
+		<table class="wp-list-table widefat fixed striped rfwc-activity-log-table">
+			<thead>
+				<tr>
+					<th class="column-action" style="width: 180px;"><?php esc_html_e( 'Event', 'raffle-for-woocommerce' ); ?></th>
+					<th class="column-raffle" style="width: 160px;"><?php esc_html_e( 'Raffle', 'raffle-for-woocommerce' ); ?></th>
+					<th class="column-details"><?php esc_html_e( 'Details', 'raffle-for-woocommerce' ); ?></th>
+					<th class="column-user" style="width: 120px;"><?php esc_html_e( 'User', 'raffle-for-woocommerce' ); ?></th>
+					<th class="column-date" style="width: 160px;"><?php esc_html_e( 'Date', 'raffle-for-woocommerce' ); ?></th>
+				</tr>
+			</thead>
+			<tbody>
+				<?php foreach ( $logs as $log ) : ?>
+					<?php
+					$action_label  = isset( $action_labels[ $log->action ] ) ? $action_labels[ $log->action ] : ucwords( str_replace( '_', ' ', $log->action ) );
+					$action_icon   = isset( $action_icons[ $log->action ] ) ? $action_icons[ $log->action ] : 'dashicons-info';
+					$is_error      = in_array( $log->action, array( 'auto_draw_error', 'ticket_validation_failed' ), true );
+					$raffle_name   = $log->raffle_name ? $log->raffle_name : sprintf( '#%d', $log->raffle_id );
+					$details_text  = $this->format_log_details( $log->action, $log->details );
+					$user_display  = '';
+
+					// Resolve user: check table column first, fall back to JSON details for legacy records.
+					$resolved_user_id = (int) $log->user_id;
+					if ( 0 === $resolved_user_id && ! empty( $log->details ) ) {
+						$details_data = json_decode( $log->details, true );
+						if ( is_array( $details_data ) && ! empty( $details_data['user_id'] ) ) {
+							$resolved_user_id = (int) $details_data['user_id'];
+						}
+					}
+
+					if ( $resolved_user_id > 0 ) {
+						$user = get_userdata( $resolved_user_id );
+						$user_display = $user ? $user->display_name : sprintf( '#%d', $resolved_user_id );
+					} else {
+						$user_display = __( 'System', 'raffle-for-woocommerce' );
+					}
+					?>
+					<tr<?php echo $is_error ? ' class="rfwc-log-error"' : ''; ?>>
+						<td class="column-action">
+							<span class="dashicons <?php echo esc_attr( $action_icon ); ?>" style="font-size: 14px; width: 14px; height: 14px; margin-right: 4px; vertical-align: text-top;<?php echo $is_error ? ' color: #d63638;' : ''; ?>"></span>
+							<strong<?php echo $is_error ? ' style="color: #d63638;"' : ''; ?>><?php echo esc_html( $action_label ); ?></strong>
+						</td>
+						<td class="column-raffle">
+							<?php if ( $log->raffle_name ) : ?>
+								<a href="<?php echo esc_url( get_edit_post_link( $log->raffle_id ) ); ?>"><?php echo esc_html( $raffle_name ); ?></a>
+							<?php else : ?>
+								<?php echo esc_html( $raffle_name ); ?>
+							<?php endif; ?>
+						</td>
+						<td class="column-details">
+							<?php echo esc_html( $details_text ); ?>
+						</td>
+						<td class="column-user">
+							<?php echo esc_html( $user_display ); ?>
+						</td>
+						<td class="column-date">
+							<?php
+							echo esc_html(
+								wp_date(
+									get_option( 'date_format' ) . ' ' . get_option( 'time_format' ),
+									strtotime( $log->created_at )
+								)
+							);
+							?>
+						</td>
+					</tr>
+				<?php endforeach; ?>
+			</tbody>
+		</table>
+		<?php
+	}
+
+	/**
+	 * Format log details into human-readable text.
+	 *
+	 * Details may be plain text or JSON-encoded structured data.
+	 * This method detects JSON and formats it into a readable sentence.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param string $action  The log action type.
+	 * @param string $details The raw details string.
+	 * @return string Formatted, human-readable details.
+	 */
+	private function format_log_details( $action, $details ) {
+		if ( empty( $details ) ) {
+			return '—';
+		}
+
+		// Try to decode as JSON.
+		$data = json_decode( $details, true );
+
+		// If not valid JSON, return the plain text as-is (already human-readable).
+		if ( ! is_array( $data ) ) {
+			return $details;
+		}
+
+		// Format based on action type.
+		switch ( $action ) {
+			case 'ticket_validated':
+				$ticket = isset( $data['ticket_number'] ) ? $data['ticket_number'] : '';
+				$source = isset( $data['source'] ) ? $data['source'] : '';
+				$source_label = 'admin_scan' === $source
+					? __( 'admin scanner', 'raffle-for-woocommerce' )
+					: __( 'public QR scan', 'raffle-for-woocommerce' );
+
+				return $ticket
+					/* translators: 1: ticket number, 2: validation source */
+					? sprintf( __( 'Ticket %1$s validated via %2$s', 'raffle-for-woocommerce' ), $ticket, $source_label )
+					: $details;
+
+			case 'ticket_checkin':
+				$ticket = isset( $data['ticket_number'] ) ? $data['ticket_number'] : '';
+
+				return $ticket
+					/* translators: %s: ticket number */
+					? sprintf( __( 'Ticket %s checked in', 'raffle-for-woocommerce' ), $ticket )
+					: $details;
+
+			case 'ticket_validation_failed':
+				$ticket = isset( $data['ticket_number'] ) ? $data['ticket_number'] : '';
+				$source = isset( $data['source'] ) ? $data['source'] : '';
+				$ip     = isset( $data['ip_address'] ) ? $data['ip_address'] : '';
+				$source_label = 'admin_scan' === $source
+					? __( 'admin scanner', 'raffle-for-woocommerce' )
+					: __( 'public QR scan', 'raffle-for-woocommerce' );
+
+				$text = $ticket
+					/* translators: 1: ticket number, 2: validation source */
+					? sprintf( __( 'Ticket %1$s not found via %2$s', 'raffle-for-woocommerce' ), $ticket, $source_label )
+					: $details;
+
+				if ( $ip ) {
+					/* translators: 1: formatted message, 2: IP address */
+					$text = sprintf( __( '%1$s (IP: %2$s)', 'raffle-for-woocommerce' ), $text, $ip );
+				}
+
+				return $text;
+
+			default:
+				// For any other JSON data, produce a simple key: value summary.
+				$parts = array();
+				foreach ( $data as $key => $value ) {
+					if ( is_array( $value ) || is_object( $value ) ) {
+						continue;
+					}
+					$label = ucwords( str_replace( '_', ' ', $key ) );
+					$parts[] = sprintf( '%s: %s', $label, $value );
+				}
+
+				return ! empty( $parts ) ? implode( ', ', $parts ) : $details;
+		}
 	}
 
 	/**
@@ -562,7 +774,7 @@ class RFWC_Admin_Analytics {
 	 * @return array Status info.
 	 */
 	private function get_raffle_status( $raffle ) {
-		$now       = current_time( 'timestamp' );
+		$now       = time();
 		$start     = $raffle->get_start_timestamp();
 		$end       = $raffle->get_end_timestamp();
 		$has_ended = $end && $end < $now;
@@ -673,7 +885,7 @@ class RFWC_Admin_Analytics {
 				'spent'        => wc_price( $spent ),
 			);
 		}
-		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared
 
 		return $top_purchasers;
 	}
@@ -760,24 +972,14 @@ class RFWC_Admin_Analytics {
 			) . "\n";
 		}
 
-		// Use WP_Filesystem to write the file.
-		global $wp_filesystem;
-		if ( ! function_exists( 'WP_Filesystem' ) ) {
-			require_once ABSPATH . 'wp-admin/includes/file.php';
-		}
-		WP_Filesystem();
-
-		$upload_dir   = wp_upload_dir();
-		$filename     = sprintf( 'raffle-analytics-%s.csv', gmdate( 'Y-m-d-His' ) );
-		$filepath     = $upload_dir['basedir'] . '/' . $filename;
-		$download_url = $upload_dir['baseurl'] . '/' . $filename;
-
-		$wp_filesystem->put_contents( $filepath, $csv_content, FS_CHMOD_FILE );
+		// Return CSV content directly instead of writing to disk,
+		// avoiding PII exposure via publicly-accessible uploaded files.
+		$filename = sprintf( 'raffle-analytics-%s.csv', gmdate( 'Y-m-d-His' ) );
 
 		wp_send_json_success(
 			array(
-				'download_url' => $download_url,
-				'filename'     => $filename,
+				'csv_content' => $csv_content,
+				'filename'    => $filename,
 			)
 		);
 	}

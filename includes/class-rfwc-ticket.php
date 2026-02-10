@@ -945,7 +945,7 @@ class RFWC_Ticket {
 
 		$meta         = get_option( 'rfwc_ticket_meta_' . $this->id, array() );
 		$meta[ $key ] = $value;
-		return update_option( 'rfwc_ticket_meta_' . $this->id, $meta );
+		return update_option( 'rfwc_ticket_meta_' . $this->id, $meta, false );
 	}
 
 	/**
@@ -964,7 +964,7 @@ class RFWC_Ticket {
 		$meta = get_option( 'rfwc_ticket_meta_' . $this->id, array() );
 		if ( isset( $meta[ $key ] ) ) {
 			unset( $meta[ $key ] );
-			return update_option( 'rfwc_ticket_meta_' . $this->id, $meta );
+			return update_option( 'rfwc_ticket_meta_' . $this->id, $meta, false );
 		}
 		return true;
 	}

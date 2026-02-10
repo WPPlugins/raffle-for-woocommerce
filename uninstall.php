@@ -44,19 +44,39 @@ $rfwc_options = array(
 	'rfwc_email_gift_notification',
 	'rfwc_email_winner_notification',
 	'rfwc_email_admin_winner',
+	'rfwc_email_admin_draw_failed',
 	'rfwc_welcome_notice_dismissed',
 	'rfwc_remove_data_on_uninstall',
+	'rfwc_default_selection_method',
+	'rfwc_random_org_api_key',
+	'rfwc_ticket_primary_color',
+	'rfwc_ticket_footer_text',
+	'rfwc_ticket_badge_text',
+	'rfwc_qr_code_size',
+	'rfwc_flush_rewrite_rules',
+	// WooCommerce email settings.
+	'woocommerce_rfwc_ticket_confirmation_settings',
+	'woocommerce_rfwc_gift_received_settings',
+	'woocommerce_rfwc_winner_notification_settings',
+	'woocommerce_rfwc_admin_winner_alert_settings',
+	'woocommerce_rfwc_admin_draw_failed_settings',
 );
 
 foreach ( $rfwc_options as $rfwc_option ) {
 	delete_option( $rfwc_option );
 }
 
-// Delete post meta.
-$wpdb->query( "DELETE FROM {$wpdb->postmeta} WHERE meta_key LIKE '_rfwc_%'" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+// Delete post meta (product meta).
+$wpdb->query( "DELETE FROM {$wpdb->postmeta} WHERE meta_key LIKE '_rfwc_%'" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
-// Delete order meta.
-$wpdb->query( "DELETE FROM {$wpdb->postmeta} WHERE meta_key LIKE '_rfwc_%'" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+// Delete order meta (HPOS-compatible: try wc_orders_meta table if it exists).
+$rfwc_orders_meta_table = esc_sql( $wpdb->prefix . 'wc_orders_meta' );
+if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $rfwc_orders_meta_table ) ) === $rfwc_orders_meta_table ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+	$wpdb->query( "DELETE FROM {$rfwc_orders_meta_table} WHERE meta_key LIKE '_rfwc_%'" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table name escaped via esc_sql().
+}
+
+// Delete dynamic ticket meta options.
+$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE 'rfwc\_ticket\_meta\_%'" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 // Drop custom tables.
 $rfwc_tables = array(
@@ -70,8 +90,8 @@ foreach ( $rfwc_tables as $rfwc_table ) {
 }
 
 // Delete transients.
-$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_rfwc_%'" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_timeout_rfwc_%'" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_rfwc_%'" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_timeout_rfwc_%'" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 // Clear any cached data.
 wp_cache_flush();

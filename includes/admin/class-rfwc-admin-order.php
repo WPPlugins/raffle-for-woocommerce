@@ -87,9 +87,10 @@ class RFWC_Admin_Order {
 	/**
 	 * Display raffle information in order details.
 	 *
-	 * Shows gift info and ticket numbers.
+	 * Shows gift info and per-ticket recipient assignments.
 	 *
 	 * @since 1.0.0
+	 * @since 1.6.0 Now shows all per-ticket recipients with ticket numbers.
 	 *
 	 * @param WC_Order $order Order object.
 	 */
@@ -109,18 +110,27 @@ class RFWC_Admin_Order {
 			return;
 		}
 
-		$is_gift         = 'yes' === $order->get_meta( '_rfwc_is_gift' );
-		$recipient_name  = $order->get_meta( '_rfwc_recipient_name' );
-		$recipient_email = $order->get_meta( '_rfwc_recipient_email' );
-		$gift_message    = $order->get_meta( '_rfwc_gift_message' );
+		$is_gift = 'yes' === $order->get_meta( '_rfwc_is_gift' );
 
 		// Get tickets for this order.
 		$tickets = class_exists( 'RFWC_Ticket' ) ? RFWC_Ticket::get_by_order( $order->get_id() ) : array();
 
-		// Build ticket numbers list.
-		$ticket_numbers = array();
+		// Separate gift tickets from non-gift tickets.
+		$gift_tickets   = array();
+		$normal_tickets = array();
+
 		foreach ( $tickets as $ticket ) {
-			$ticket_numbers[] = $ticket->get_formatted_ticket_number();
+			if ( $ticket->is_gift() ) {
+				$gift_tickets[] = $ticket;
+			} else {
+				$normal_tickets[] = $ticket;
+			}
+		}
+
+		// Fallback for when tickets haven't been generated yet.
+		$gift_entries_from_meta = array();
+		if ( $is_gift && empty( $gift_tickets ) ) {
+			$gift_entries_from_meta = $this->get_gift_entries_from_order_items( $order );
 		}
 		?>
 		<div class="rfwc-metabox-content">
@@ -131,37 +141,116 @@ class RFWC_Admin_Order {
 				</div>
 			<?php endif; ?>
 
-			<table class="rfwc-info-table">
-				<?php if ( ! empty( $ticket_numbers ) ) : ?>
+			<?php if ( ! empty( $gift_tickets ) ) : ?>
+				<table class="rfwc-info-table rfwc-recipients-table">
+					<thead>
+						<tr>
+							<th><?php esc_html_e( 'Ticket', 'raffle-for-woocommerce' ); ?></th>
+							<th><?php esc_html_e( 'Recipient', 'raffle-for-woocommerce' ); ?></th>
+							<th><?php esc_html_e( 'Email', 'raffle-for-woocommerce' ); ?></th>
+							<th><?php esc_html_e( 'Message', 'raffle-for-woocommerce' ); ?></th>
+						</tr>
+					</thead>
+					<tbody>
+						<?php foreach ( $gift_tickets as $ticket ) : ?>
+							<tr>
+								<td><code class="rfwc-ticket-code"><?php echo esc_html( $ticket->get_formatted_ticket_number() ); ?></code></td>
+								<td><?php echo esc_html( $ticket->get_holder_name() ); ?></td>
+								<td><a href="mailto:<?php echo esc_attr( $ticket->get_recipient_email() ); ?>"><?php echo esc_html( $ticket->get_recipient_email() ); ?></a></td>
+								<td><?php echo ! empty( $ticket->get_gift_message() ) ? '<em>' . esc_html( $ticket->get_gift_message() ) . '</em>' : '&mdash;'; ?></td>
+							</tr>
+						<?php endforeach; ?>
+					</tbody>
+				</table>
+			<?php elseif ( ! empty( $gift_entries_from_meta ) ) : ?>
+				<p class="description"><?php esc_html_e( 'Tickets not yet generated. Recipient data from checkout:', 'raffle-for-woocommerce' ); ?></p>
+				<table class="rfwc-info-table rfwc-recipients-table">
+					<thead>
+						<tr>
+							<th>#</th>
+							<th><?php esc_html_e( 'Recipient', 'raffle-for-woocommerce' ); ?></th>
+							<th><?php esc_html_e( 'Email', 'raffle-for-woocommerce' ); ?></th>
+						</tr>
+					</thead>
+					<tbody>
+						<?php foreach ( $gift_entries_from_meta as $index => $entry ) : ?>
+							<tr>
+								<td><?php echo absint( $index + 1 ); ?></td>
+								<td><?php echo esc_html( $entry['name'] ); ?></td>
+								<td><a href="mailto:<?php echo esc_attr( $entry['email'] ); ?>"><?php echo esc_html( $entry['email'] ); ?></a></td>
+							</tr>
+						<?php endforeach; ?>
+					</tbody>
+				</table>
+			<?php endif; ?>
+
+			<?php
+			// Show non-gift tickets if any.
+			$non_gift_numbers = array();
+			foreach ( $normal_tickets as $ticket ) {
+				$non_gift_numbers[] = $ticket->get_formatted_ticket_number();
+			}
+			if ( ! empty( $non_gift_numbers ) ) :
+				?>
+				<table class="rfwc-info-table" style="margin-top: 10px;">
 					<tr>
-						<th><?php esc_html_e( 'Ticket Numbers', 'raffle-for-woocommerce' ); ?></th>
+						<th><?php esc_html_e( 'Other Tickets', 'raffle-for-woocommerce' ); ?></th>
 						<td>
-							<?php foreach ( $ticket_numbers as $num ) : ?>
+							<?php foreach ( $non_gift_numbers as $num ) : ?>
 								<code class="rfwc-ticket-code"><?php echo esc_html( $num ); ?></code>
 							<?php endforeach; ?>
 						</td>
 					</tr>
-				<?php endif; ?>
-
-				<?php if ( $is_gift ) : ?>
-					<tr>
-						<th><?php esc_html_e( 'Ticket Holder', 'raffle-for-woocommerce' ); ?></th>
-						<td><?php echo esc_html( $recipient_name ); ?></td>
-					</tr>
-					<tr>
-						<th><?php esc_html_e( 'Recipient Email', 'raffle-for-woocommerce' ); ?></th>
-						<td><a href="mailto:<?php echo esc_attr( $recipient_email ); ?>"><?php echo esc_html( $recipient_email ); ?></a></td>
-					</tr>
-					<?php if ( ! empty( $gift_message ) ) : ?>
-						<tr>
-							<th><?php esc_html_e( 'Gift Message', 'raffle-for-woocommerce' ); ?></th>
-							<td><em><?php echo esc_html( $gift_message ); ?></em></td>
-						</tr>
-					<?php endif; ?>
-				<?php endif; ?>
-			</table>
+				</table>
+			<?php endif; ?>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Get gift entries from order line item meta (before tickets are generated).
+	 *
+	 * @since 1.6.0
+	 *
+	 * @param WC_Order $order Order object.
+	 * @return array Array of gift entry arrays with name and email keys.
+	 */
+	private function get_gift_entries_from_order_items( $order ) {
+		$entries = array();
+
+		foreach ( $order->get_items() as $item ) {
+			$product = $item->get_product();
+			if ( ! $product || 'raffle' !== $product->get_type() ) {
+				continue;
+			}
+
+			$item_recipients = $item->get_meta( '_rfwc_gift_recipients', true );
+
+			if ( is_array( $item_recipients ) && ! empty( $item_recipients ) ) {
+				foreach ( $item_recipients as $recipient ) {
+					$first = isset( $recipient['first_name'] ) ? $recipient['first_name'] : '';
+					$last  = isset( $recipient['last_name'] ) ? $recipient['last_name'] : '';
+					$entries[] = array(
+						'name'  => trim( $first . ' ' . $last ),
+						'email' => isset( $recipient['email'] ) ? $recipient['email'] : '',
+					);
+				}
+			}
+		}
+
+		// Fallback: order-level single recipient.
+		if ( empty( $entries ) ) {
+			$name  = $order->get_meta( '_rfwc_recipient_name' );
+			$email = $order->get_meta( '_rfwc_recipient_email' );
+			if ( ! empty( $name ) || ! empty( $email ) ) {
+				$entries[] = array(
+					'name'  => $name,
+					'email' => $email,
+				);
+			}
+		}
+
+		return $entries;
 	}
 
 	/**
@@ -240,12 +329,46 @@ class RFWC_Admin_Order {
 			return;
 		}
 
-		$recipient_name = $order->get_meta( '_rfwc_recipient_name' );
-		printf(
-			'<span class="dashicons dashicons-heart rfwc-gift-icon" title="%s"></span> %s',
-			esc_attr__( 'Gift Purchase', 'raffle-for-woocommerce' ),
-			esc_html( $recipient_name )
-		);
+		// Try to get unique recipient count from tickets.
+		$tickets    = class_exists( 'RFWC_Ticket' ) ? RFWC_Ticket::get_by_order( $order->get_id() ) : array();
+		$recipients = array();
+
+		foreach ( $tickets as $ticket ) {
+			if ( $ticket->is_gift() ) {
+				$email = strtolower( trim( $ticket->get_recipient_email() ) );
+				if ( ! isset( $recipients[ $email ] ) ) {
+					$recipients[ $email ] = $ticket->get_holder_name();
+				}
+			}
+		}
+
+		$count = count( $recipients );
+
+		if ( $count > 1 ) {
+			printf(
+				'<span class="dashicons dashicons-heart rfwc-gift-icon" title="%s"></span> %s',
+				esc_attr__( 'Gift Purchase', 'raffle-for-woocommerce' ),
+				sprintf(
+					/* translators: %d: number of recipients */
+					esc_html__( '%d recipients', 'raffle-for-woocommerce' ),
+					absint( $count )
+				)
+			);
+		} elseif ( $count === 1 ) {
+			printf(
+				'<span class="dashicons dashicons-heart rfwc-gift-icon" title="%s"></span> %s',
+				esc_attr__( 'Gift Purchase', 'raffle-for-woocommerce' ),
+				esc_html( reset( $recipients ) )
+			);
+		} else {
+			// Fallback to order-level data.
+			$recipient_name = $order->get_meta( '_rfwc_recipient_name' );
+			printf(
+				'<span class="dashicons dashicons-heart rfwc-gift-icon" title="%s"></span> %s',
+				esc_attr__( 'Gift Purchase', 'raffle-for-woocommerce' ),
+				esc_html( $recipient_name ?: __( 'Gift', 'raffle-for-woocommerce' ) )
+			);
+		}
 	}
 }
 

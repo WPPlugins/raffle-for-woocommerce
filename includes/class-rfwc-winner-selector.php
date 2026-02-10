@@ -82,6 +82,27 @@ class RFWC_Winner_Selector {
 		$winning_indices = $result['indices'];
 		$proof           = $result['proof'];
 
+		// Use a transaction with a locking read to prevent duplicate winners
+		// from concurrent requests (e.g. admin clicks "Draw" while cron fires simultaneously).
+		global $wpdb;
+		$wpdb->query( 'START TRANSACTION' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+
+		// Acquire an exclusive row lock on the raffle post to serialize concurrent draws.
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT ID FROM {$wpdb->posts} WHERE ID = %d FOR UPDATE",
+				$raffle_id
+			)
+		);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+		// Re-check inside transaction -- another process may have inserted winners first.
+		if ( RFWC_Winner::raffle_has_winners( $raffle_id ) ) {
+			$wpdb->query( 'ROLLBACK' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			return new WP_Error( 'already_drawn', __( 'Winners have already been selected for this raffle. Clear existing winners first.', 'raffle-for-woocommerce' ) );
+		}
+
 		// Create winner records.
 		$winners = array();
 		$tier    = 1;
@@ -100,13 +121,78 @@ class RFWC_Winner_Selector {
 
 			if ( $winner_id ) {
 				// Update ticket status.
-				$ticket->set_status( 'won' );
+				$ticket->set_status( 'winner' );
 				$ticket->save();
 
-				// Send notification if enabled.
-				if ( $send_notification ) {
-					// Ensure WooCommerce emails are loaded for AJAX requests.
-					if ( function_exists( 'WC' ) && WC()->mailer() ) {
+				$winners[] = $winner;
+
+				// Log the selection.
+				self::log_winner_selection( $raffle_id, $ticket, $winner, $method );
+
+				++$tier;
+			}
+		}
+
+		// If no winners were saved successfully, rollback.
+		if ( empty( $winners ) ) {
+			$wpdb->query( 'ROLLBACK' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			return new WP_Error( 'save_failed', __( 'Failed to save winner records. Please try again.', 'raffle-for-woocommerce' ) );
+		}
+
+		// Update raffle status inside the transaction for atomicity.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$wpdb->update(
+			$wpdb->postmeta,
+			array( 'meta_value' => 'completed' ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+			array(
+				'post_id'  => $raffle_id,
+				'meta_key' => '_rfwc_status', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+			),
+			array( '%s' ),
+			array( '%d', '%s' )
+		);
+
+		// If no _rfwc_status meta exists yet, insert it.
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$status_exists = $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key = '_rfwc_status'",
+				$raffle_id
+			)
+		);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		if ( ! $status_exists ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$wpdb->insert(
+				$wpdb->postmeta,
+				array(
+					'post_id'    => $raffle_id,
+					'meta_key'   => '_rfwc_status', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+					'meta_value' => 'completed', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+				),
+				array( '%d', '%s', '%s' )
+			);
+		}
+
+		$commit_result = $wpdb->query( 'COMMIT' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+
+		if ( false === $commit_result ) {
+			return new WP_Error( 'commit_failed', __( 'Failed to commit winner records. Please try again.', 'raffle-for-woocommerce' ) );
+		}
+
+		// Post-transaction: set draw date via WC API (safe outside transaction).
+		$raffle = wc_get_product( $raffle_id );
+		if ( $raffle ) {
+			$raffle->update_meta_data( '_rfwc_draw_date', current_time( 'mysql' ) );
+			$raffle->save();
+		}
+
+		// Send notifications outside the transaction to avoid holding locks during email delivery.
+		if ( $send_notification ) {
+			foreach ( $winners as $winner ) {
+				if ( function_exists( 'WC' ) && WC()->mailer() ) {
+					$ticket = $winner->get_ticket();
+					if ( $ticket ) {
 						/**
 						 * Triggers winner notification email.
 						 *
@@ -117,26 +203,10 @@ class RFWC_Winner_Selector {
 						 */
 						do_action( 'rfwc_winner_selected', $ticket, $raffle_id );
 					}
-
-					$winner->set_notified( true );
-					$winner->save();
 				}
-
-				$winners[] = $winner;
-
-				// Log the selection.
-				self::log_winner_selection( $raffle_id, $ticket, $winner, $method );
+				$winner->set_notified( true );
+				$winner->save();
 			}
-
-			++$tier;
-		}
-
-		// Update raffle status to completed.
-		$raffle = wc_get_product( $raffle_id );
-		if ( $raffle ) {
-			$raffle->update_meta_data( '_rfwc_status', 'completed' );
-			$raffle->update_meta_data( '_rfwc_draw_date', current_time( 'mysql' ) );
-			$raffle->save();
 		}
 
 		return $winners;
@@ -196,7 +266,7 @@ class RFWC_Winner_Selector {
 		}
 
 		// Update ticket status.
-		$ticket->set_status( 'won' );
+		$ticket->set_status( 'winner' );
 		$ticket->save();
 
 		// Send notification if enabled.
@@ -211,6 +281,14 @@ class RFWC_Winner_Selector {
 
 		// Log the selection.
 		self::log_winner_selection( $raffle_id, $ticket, $winner, 'manual' );
+
+		// Update raffle status to completed (consistent with batch draw).
+		$raffle = wc_get_product( $raffle_id );
+		if ( $raffle ) {
+			$raffle->update_meta_data( '_rfwc_status', 'completed' );
+			$raffle->update_meta_data( '_rfwc_draw_date', current_time( 'mysql' ) );
+			$raffle->save();
+		}
 
 		return $winner;
 	}
@@ -227,13 +305,14 @@ class RFWC_Winner_Selector {
 	public static function get_eligible_tickets( $raffle_id ) {
 		global $wpdb;
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				'SELECT * FROM ' . esc_sql( $wpdb->prefix . 'rfwc_tickets' ) . " WHERE raffle_id = %d AND status = 'active' ORDER BY id ASC",
 				absint( $raffle_id )
 			)
 		);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared
 
 		$tickets = array();
 		if ( $rows ) {
@@ -273,10 +352,14 @@ class RFWC_Winner_Selector {
 					// Fallback to secure_random if Random.org fails.
 					$proof['fallback']        = true;
 					$proof['fallback_reason'] = $result->get_error_message();
-					return self::select_random_indices( $pool_size, $num_winners, 'secure_random' );
+					$proof['method']          = 'secure_random';
+
+					$indices          = self::select_via_secure_random( $pool_size, $num_winners );
+					$proof['details'] = array( 'function' => 'random_int' );
+				} else {
+					$indices          = $result['indices'];
+					$proof['details'] = $result['proof'];
 				}
-				$indices          = $result['indices'];
-				$proof['details'] = $result['proof'];
 				break;
 
 			case 'secure_random':
@@ -458,7 +541,7 @@ class RFWC_Winner_Selector {
 			array(
 				'raffle_id' => $raffle_id,
 				'action'    => 'winner_selected',
-				'message'   => $message,
+				'details'   => $message,
 				'user_id'   => get_current_user_id(),
 			),
 			array( '%d', '%s', '%s', '%d' )
@@ -496,7 +579,7 @@ class RFWC_Winner_Selector {
 			array(
 				'raffle_id' => $raffle_id,
 				'action'    => 'winners_cleared',
-				'message'   => __( 'All winners cleared for this raffle.', 'raffle-for-woocommerce' ),
+				'details'   => __( 'All winners cleared for this raffle.', 'raffle-for-woocommerce' ),
 				'user_id'   => get_current_user_id(),
 			),
 			array( '%d', '%s', '%s', '%d' )

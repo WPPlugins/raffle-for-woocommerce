@@ -100,6 +100,18 @@ echo wc_get_stock_html( $product ); // phpcs:ignore WordPress.Security.EscapeOut
 
 	<?php do_action( 'woocommerce_after_add_to_cart_quantity' ); ?>
 
+	<?php if ( $product->is_gift_enabled() ) : ?>
+		<div class="rfwc-gift-toggle">
+			<label for="rfwc_is_gift">
+				<input type="checkbox" id="rfwc_is_gift" name="rfwc_is_gift" value="1" />
+				<?php esc_html_e( 'This is a gift for someone else', 'raffle-for-woocommerce' ); ?>
+			</label>
+			<span class="rfwc-gift-toggle-hint">
+				<?php esc_html_e( 'You can add recipient details at checkout.', 'raffle-for-woocommerce' ); ?>
+			</span>
+		</div>
+	<?php endif; ?>
+
 	<button type="submit" name="add-to-cart" value="<?php echo esc_attr( $product->get_id() ); ?>" class="single_add_to_cart_button button alt<?php echo esc_attr( wc_wp_theme_get_element_class_name( 'button' ) ? ' ' . wc_wp_theme_get_element_class_name( 'button' ) : '' ); ?>">
 		<?php echo esc_html( $product->single_add_to_cart_text() ); ?>
 	</button>
@@ -111,7 +123,7 @@ echo wc_get_stock_html( $product ); // phpcs:ignore WordPress.Security.EscapeOut
 			<?php
 			printf(
 				/* translators: %d: maximum tickets per customer */
-				esc_html__( 'Maximum %d tickets per customer.', 'raffle-for-woocommerce' ),
+				esc_html__( 'Maximum %d tickets per customer. Gift purchases do not count toward this limit.', 'raffle-for-woocommerce' ),
 				absint( $max_per_customer )
 			);
 			?>

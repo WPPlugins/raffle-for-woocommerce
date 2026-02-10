@@ -5,7 +5,7 @@ Tags: raffle, lottery, woocommerce, giveaway, tickets
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.0.2
+Stable tag: 1.0.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -174,6 +174,81 @@ You can redraw a new winner from the admin panel. The original winner can be mar
 15. Analytics dashboard with sales data.
 
 == Changelog ==
+
+= 1.0.3 =
+Released February 2026.
+
+**Security:**
+
+* Security: Fixed XSS vulnerability in QR scanner JavaScript where unescaped raffle and holder names could execute scripts in admin context.
+* Security: Fixed XSS vulnerability in analytics JavaScript where raffle and purchaser names were injected via raw HTML concatenation.
+* Security: QR code verification hashes are no longer sent to a third-party API. QR codes are now generated locally using the chillerlan/php-qrcode library.
+* Security: Public QR validation page now masks ticket holder names for GDPR compliance. Full names only shown in admin scanner.
+
+**New Features:**
+
+* New: Admin Winner Alert email notification. Sends email to admin when a winner is drawn. Uses the existing setting in Raffle > Emails, now fully wired.
+* New: Admin Draw Failed Alert email notification. Sends email to admin when an automatic draw fails. New setting added in Raffle > Emails.
+* New: Ticket search in admin. Search box on the Raffle Tickets page searches across ticket number, recipient name, recipient email, purchaser name, and purchaser email. Works with status tabs and CSV export.
+* New: Activity Log section on the Analytics page showing recent raffle events like ticket generation, winner draws, and errors.
+* New: Per-ticket gift recipient assignment. Each raffle ticket can now have its own unique recipient with separate name, email, and personal gift message.
+* New: Full gift checkout support for WooCommerce Classic (shortcode) Checkout, matching the Block Checkout experience with dynamic add/remove recipient fields.
+
+**Enhancements:**
+
+* Enhancement: Adding or removing gift recipients in Classic Checkout now automatically updates the order summary and totals via AJAX.
+* Enhancement: Theme-aware styling for gift checkout fields. Interactive elements inherit the theme primary color via CSS custom properties across both checkout types.
+* Enhancement: Admin orders list Gift column now shows recipient count or single recipient name instead of a basic flag.
+* Enhancement: Contextual empty state messages for ticket tabs (e.g., "No winners have been drawn yet" for Winners tab).
+* Enhancement: Search respects current status tab filter. Tab highlighting stays active during search. Clear search on tab click.
+
+**Bug Fixes:**
+
+* Fix: Winners tab always showed 0 results because winner selection set ticket status to 'won' instead of the valid 'winner' status.
+* Fix: Raffle email settings (ticket confirmation, gift notification, winner notification) were dead checkboxes with no implementation. All three are now wired to their email classes.
+* Fix: Duplicate ticket generation from concurrent order status transitions. Added transient-based mutex lock.
+* Fix: No availability check during ticket generation. Quantity is now clamped if raffle capacity is exceeded.
+* Fix: Winner save failure was silently ignored. Now rolls back the transaction and returns an error.
+* Fix: Winner transaction used a non-locking read allowing concurrent draws to both succeed. Added SELECT FOR UPDATE.
+* Fix: Completed and failed raffles still showed "Buy Ticket" button. Now checks raffle status in is_active().
+* Fix: Cancelling an order overwrote winner ticket status. Winner tickets are now skipped during cancellation.
+* Fix: Cart quantity update on cart page bypassed raffle validation. Added woocommerce_update_cart_validation hook.
+* Fix: No date validation on product save. Added format validation, range checks, and end-after-start cross-field validation.
+* Fix: Resend winner notification also triggered a duplicate admin alert. Now calls the email directly.
+* Fix: Failed auto-draws no longer cause infinite retry loops. Raffle is marked as failed after draw failure.
+* Fix: Timezone handling uses wp_timezone() consistently for raffle start/end times.
+* Fix: Audit logging now writes to the correct database column.
+* Fix: Manual winner selection now properly marks the raffle as completed.
+* Fix: Server-side cart validation enforces raffle status, ticket availability, and per-customer limits.
+* Fix: Tickets reactivate when an order is restored from cancelled status.
+* Fix: schedule_draw() uses correct timezone conversion for WP-Cron scheduling.
+* Fix: Random.org fallback proof metadata is preserved in the audit trail.
+* Fix: Deleted orders now cancel their associated tickets for both legacy and HPOS storage.
+* Fix: Analytics CSV exports via Blob download instead of server-side file, avoiding PII files left on disk.
+* Fix: Order received page, My Account order details, and admin order metabox now display all gift recipients with their assigned ticket numbers instead of only the first.
+* Fix: Gift recipient emails are now sent per unique recipient with only their specific tickets, instead of all tickets going to the first recipient.
+* Fix: Block Checkout race condition resolved. Recipient data is synced immediately on add/remove and verified before order submission.
+* Fix: Removed "(optional)" label from the gift checkbox in Classic Checkout.
+* Fix: Hidden raw order item meta from the admin order items display.
+* Fix: Fuzzy LIKE lookup in QR validation now uses LIMIT 1 to prevent matching wrong tickets.
+* Fix: Broken HTML in recent validations table from misuse of esc_attr() on inline styles.
+* Fix: Missing public_scan source label in validation log.
+
+**Developer / Code Quality:**
+
+* Dev: Duplicate QR hash generation logic consolidated into a single method.
+* Dev: Removed duplicate RFWC_Settings and RFWC_Admin_Notices instantiations.
+* Dev: Removed dead code: show_if_raffle() empty method and get_bulk_print_url() unused method.
+* Dev: Removed phantom rfwc_daily_cleanup dead code.
+* Dev: Added missing purchaser_email database index for ticket lookups.
+* Dev: Added request-level caching for get_tickets_sold() to avoid repeated COUNT queries.
+* Dev: Ticket meta no longer set to autoload in wp_options for better scalability.
+* Dev: Expired ticket status now has proper UI support with badge, counts, and translatable labels.
+* Dev: Accessibility improvement for analytics filter dropdowns with proper labels.
+* Dev: Hardcoded i18n strings in JavaScript moved to wp_localize_script objects.
+* Dev: uninstall.php cleans up all new options and meta including HPOS order meta.
+* Dev: Deactivation now clears individual raffle draw cron events.
+* Dev: WordPress coding standards compliance with translators comments, nonce verification handling, and output escaping.
 
 = 1.0.2 =
 Released February 2026.

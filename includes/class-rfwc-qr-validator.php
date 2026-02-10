@@ -336,20 +336,26 @@ class RFWC_QR_Validator {
 				});
 			}
 
+			function escHtml(str) {
+				var d = document.createElement("div");
+				d.appendChild(document.createTextNode(str || ""));
+				return d.innerHTML;
+			}
+
 			function displayResult(data) {
 				var cardClass = data.status === "active" ? "valid" : (data.status === "winner" ? "winner" : "invalid");
 				var html = "<div class=\"rfwc-validation-result-card " + cardClass + "\">";
-				html += "<p><strong>" + rfwI18n.ticketNumber + "</strong><br>";
-				html += "<span class=\"rfwc-ticket-number-large\">" + data.ticket_number + "</span></p>";
-				html += "<p><strong>" + rfwI18n.status + "</strong> " + data.status_label + "</p>";
-				html += "<p><strong>" + rfwI18n.raffle + "</strong> " + data.raffle_name + "</p>";
-				html += "<p><strong>" + rfwI18n.holder + "</strong> " + data.holder_name + "</p>";
+				html += "<p><strong>" + escHtml(rfwI18n.ticketNumber) + "</strong><br>";
+				html += "<span class=\"rfwc-ticket-number-large\">" + escHtml(data.ticket_number) + "</span></p>";
+				html += "<p><strong>" + escHtml(rfwI18n.status) + "</strong> " + escHtml(data.status_label) + "</p>";
+				html += "<p><strong>" + escHtml(rfwI18n.raffle) + "</strong> " + escHtml(data.raffle_name) + "</p>";
+				html += "<p><strong>" + escHtml(rfwI18n.holder) + "</strong> " + escHtml(data.holder_name) + "</p>";
 
 				if (data.status === "active" && !data.checked_in) {
-					html += "<button type=\"button\" class=\"button button-primary rfwc-checkin-btn\" data-ticket-id=\"" + data.ticket_id + "\">";
-					html += rfwI18n.checkInTicket + "</button>";
+					html += "<button type=\"button\" class=\"button button-primary rfwc-checkin-btn\" data-ticket-id=\"" + escHtml(data.ticket_id) + "\">";
+					html += escHtml(rfwI18n.checkInTicket) + "</button>";
 				} else if (data.checked_in) {
-					html += "<p><strong>" + rfwI18n.checkedIn + "</strong> " + data.checkin_time + "</p>";
+					html += "<p><strong>" + escHtml(rfwI18n.checkedIn) + "</strong> " + escHtml(data.checkin_time) + "</p>";
 				}
 
 				html += "</div>";
@@ -358,8 +364,8 @@ class RFWC_QR_Validator {
 
 			function displayError(message) {
 				var html = "<div class=\"rfwc-validation-result-card invalid\">";
-				html += "<p><strong>" + rfwI18n.invalidTicket + "</strong></p>";
-				html += "<p>" + message + "</p>";
+				html += "<p><strong>" + escHtml(rfwI18n.invalidTicket) + "</strong></p>";
+				html += "<p>" + escHtml(message) + "</p>";
 				html += "</div>";
 				$("#rfwc-validation-result").html(html);
 			}
@@ -475,18 +481,18 @@ class RFWC_QR_Validator {
 			);
 		}
 
-		// If still not found, try numeric part only (remove leading zeros for comparison).
+		// If still not found, try numeric part only (zero-padded exact match).
 		if ( ! $ticket_id ) {
 			$numeric_part = preg_replace( '/^0+/', '', preg_replace( '/[^0-9]/', '', $ticket_number ) );
 			if ( $numeric_part ) {
-				// Search for tickets ending with this number.
-				$ticket_id = $wpdb->get_var(
-					$wpdb->prepare(
-						"SELECT id FROM {$table} WHERE ticket_number LIKE %s OR ticket_number = %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-						'%' . $wpdb->esc_like( $ticket_number ) . '%',
-						str_pad( absint( $numeric_part ), 4, '0', STR_PAD_LEFT )
-					)
-				);
+			// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name is escaped above via esc_sql().
+			$ticket_id = $wpdb->get_var(
+				$wpdb->prepare(
+					"SELECT id FROM {$table} WHERE ticket_number = %s LIMIT 1",
+					str_pad( absint( $numeric_part ), 4, '0', STR_PAD_LEFT )
+				)
+			);
+			// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			}
 		}
 
@@ -508,8 +514,8 @@ class RFWC_QR_Validator {
 	 * @return string
 	 */
 	private function generate_ticket_hash( $ticket ) {
-		$data = $ticket->get_id() . '|' . $ticket->get_formatted_ticket_number() . '|' . $ticket->get_raffle_id();
-		return substr( wp_hash( $data ), 0, 16 );
+		// Delegate to the canonical implementation to avoid duplicate logic.
+		return RFWC_QR_Code::generate_ticket_hash( $ticket );
 	}
 
 	/**
@@ -545,7 +551,7 @@ class RFWC_QR_Validator {
 			echo esc_html( $raffle->get_name() ) . '</p>';
 
 			echo '<p style="margin: 10px 0;"><strong>' . esc_html__( 'Ticket Holder:', 'raffle-for-woocommerce' ) . '</strong><br>';
-			echo esc_html( $ticket->get_holder_name() ) . '</p>';
+			echo esc_html( $this->mask_name( $ticket->get_holder_name() ) ) . '</p>';
 
 			if ( 'winner' === $ticket->get_status() ) {
 				echo '<p style="margin: 10px 0; background: #ffd700; padding: 10px; border-radius: 4px; text-align: center;">';
@@ -801,13 +807,13 @@ class RFWC_QR_Validator {
 						'ticket_id'     => $ticket->get_id(),
 						'ticket_number' => $ticket->get_formatted_ticket_number(),
 						'source'        => $source,
-						'user_id'       => get_current_user_id(),
 						'ip_address'    => $this->get_client_ip(),
 					)
 				),
+				'user_id'    => get_current_user_id(),
 				'created_at' => current_time( 'mysql' ),
 			),
-			array( '%d', '%s', '%s', '%s' )
+			array( '%d', '%s', '%s', '%d', '%s' )
 		);
 	}
 
@@ -832,12 +838,12 @@ class RFWC_QR_Validator {
 					array(
 						'ticket_id'     => $ticket->get_id(),
 						'ticket_number' => $ticket->get_formatted_ticket_number(),
-						'user_id'       => get_current_user_id(),
 					)
 				),
+				'user_id'    => get_current_user_id(),
 				'created_at' => current_time( 'mysql' ),
 			),
-			array( '%d', '%s', '%s', '%s' )
+			array( '%d', '%s', '%s', '%d', '%s' )
 		);
 	}
 
@@ -863,14 +869,14 @@ class RFWC_QR_Validator {
 					array(
 						'ticket_number' => $ticket_number,
 						'source'        => $source,
-						'user_id'       => get_current_user_id(),
 						'ip_address'    => $this->get_client_ip(),
-						'reason'        => 'not_found',
-					)
-				),
+					'reason'        => 'not_found',
+				)
+			),
+				'user_id'    => get_current_user_id(),
 				'created_at' => current_time( 'mysql' ),
 			),
-			array( '%d', '%s', '%s', '%s' )
+			array( '%d', '%s', '%s', '%d', '%s' )
 		);
 	}
 
@@ -954,12 +960,13 @@ class RFWC_QR_Validator {
 				$action_label = '<span class="dashicons dashicons-yes-alt" style="color: #46b450;"></span> ' . __( 'Check-in', 'raffle-for-woocommerce' );
 			} elseif ( $is_failed ) {
 				$action_label = '<span class="dashicons dashicons-dismiss" style="color: #dc3232;"></span> ' . __( 'Failed', 'raffle-for-woocommerce' );
-				$row_class    = ' style="background: #fcf0f0;"';
+				$row_class    = ' class="rfwc-validation-failed"';
 			} else {
 				$action_label = '<span class="dashicons dashicons-yes" style="color: #46b450;"></span> ' . __( 'Valid', 'raffle-for-woocommerce' );
 			}
 
-			echo '<tr' . esc_attr( $row_class ) . '>';
+			// $row_class is a hardcoded attribute string, safe to output directly.
+			echo '<tr' . $row_class . '>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 			echo '<td>' . esc_html( wp_date( 'M j, g:i a', strtotime( $validation->created_at ) ) ) . '</td>';
 			echo '<td><code>' . esc_html( $details['ticket_number'] ?? '-' ) . '</code></td>';
 			echo '<td>' . wp_kses_post( $order_link ) . '</td>';
@@ -984,9 +991,39 @@ class RFWC_QR_Validator {
 			'admin_scan'  => __( 'Manual Entry', 'raffle-for-woocommerce' ),
 			'qr_scan'     => __( 'QR Scan', 'raffle-for-woocommerce' ),
 			'public_page' => __( 'Public Page', 'raffle-for-woocommerce' ),
+			'public_scan' => __( 'Public QR Scan', 'raffle-for-woocommerce' ),
 		);
 
 		return isset( $labels[ $source ] ) ? $labels[ $source ] : $source;
+	}
+
+	/**
+	 * Mask a full name for privacy on public pages.
+	 *
+	 * Converts "John Doe" to "J*** D**".
+	 *
+	 * @since 1.5.7
+	 *
+	 * @param string $name Full name.
+	 * @return string Masked name.
+	 */
+	private function mask_name( $name ) {
+		if ( empty( $name ) ) {
+			return '';
+		}
+
+		$parts  = explode( ' ', trim( $name ) );
+		$masked = array();
+
+		foreach ( $parts as $part ) {
+			if ( mb_strlen( $part ) <= 1 ) {
+				$masked[] = $part;
+			} else {
+				$masked[] = mb_substr( $part, 0, 1 ) . str_repeat( '*', mb_strlen( $part ) - 1 );
+			}
+		}
+
+		return implode( ' ', $masked );
 	}
 }
 

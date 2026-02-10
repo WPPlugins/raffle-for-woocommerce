@@ -491,6 +491,15 @@ class RFWC_Settings {
 			),
 
 			array(
+				'title'    => __( 'Admin Draw Failed Alert', 'raffle-for-woocommerce' ),
+				'desc'     => __( 'Send email to admin when an automatic raffle draw fails', 'raffle-for-woocommerce' ),
+				'id'       => 'rfwc_email_admin_draw_failed',
+				'default'  => 'yes',
+				'type'     => 'checkbox',
+				'desc_tip' => __( 'Alerts the admin when a scheduled draw cannot complete (e.g. no eligible tickets).', 'raffle-for-woocommerce' ),
+			),
+
+			array(
 				'type' => 'sectionend',
 				'id'   => 'rfwc_email_options',
 			),

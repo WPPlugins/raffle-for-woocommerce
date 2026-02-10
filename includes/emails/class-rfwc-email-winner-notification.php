@@ -58,6 +58,7 @@ if ( ! class_exists( 'RFWC_Email_Winner_Notification' ) ) :
 
 			// Triggers.
 			add_action( 'rfwc_winner_selected', array( $this, 'trigger' ), 10, 2 );
+			add_action( 'rfwc_resend_winner_notification', array( $this, 'trigger' ), 10, 2 );
 
 			// Parent constructor.
 			parent::__construct();
@@ -98,6 +99,12 @@ if ( ! class_exists( 'RFWC_Email_Winner_Notification' ) ) :
 		 */
 		public function trigger( $ticket, $raffle_id ) {
 			$this->setup_locale();
+
+			// Check the Raffle settings toggle.
+			if ( 'yes' !== get_option( 'rfwc_email_winner_notification', 'yes' ) ) {
+				$this->restore_locale();
+				return;
+			}
 
 			if ( ! $ticket ) {
 				$this->restore_locale();

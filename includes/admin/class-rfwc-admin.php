@@ -40,7 +40,7 @@ class RFWC_Admin {
 	 * @since 1.0.0
 	 */
 	public function __construct() {
-		$this->notices  = new RFWC_Admin_Notices();
+		// RFWC_Admin_Notices is already instantiated in the main plugin file for early WC checks.
 		$this->settings = new RFWC_Settings();
 
 		$this->init_hooks();
@@ -62,8 +62,7 @@ class RFWC_Admin {
 		// Save product meta.
 		add_action( 'woocommerce_process_product_meta_raffle', array( $this, 'save_product_meta' ) );
 
-		// Show raffle type options.
-		add_action( 'woocommerce_product_options_general_product_data', array( $this, 'show_if_raffle' ) );
+		// Note: 'show_if_raffle' CSS class is used by WooCommerce's JS to toggle tab visibility.
 
 		// Hide default tabs for raffle products.
 		add_filter( 'woocommerce_product_data_tabs', array( $this, 'hide_default_tabs' ) );
@@ -173,20 +172,6 @@ class RFWC_Admin {
 	/**
 	 * Show CSS class for raffle product type.
 	 *
-	 * @since 1.0.0
-	 */
-	public function show_if_raffle() {
-		global $post;
-
-		$product_type = '';
-		if ( $post && $post->ID ) {
-			$product = wc_get_product( $post->ID );
-			if ( $product ) {
-				$product_type = $product->get_type();
-			}
-		}
-	}
-
 	/**
 	 * Output raffle product data panel.
 	 *
@@ -604,7 +589,50 @@ class RFWC_Admin {
 			if ( isset( $_POST[ $field ] ) ) {
 				// phpcs:ignore WordPress.Security.NonceVerification.Missing
 				$value = sanitize_text_field( wp_unslash( $_POST[ $field ] ) );
+
+				// Field-specific validation.
+				if ( in_array( $field, array( '_rfwc_start_date', '_rfwc_end_date' ), true ) ) {
+					// Validate date format (YYYY-MM-DD) or allow empty.
+					if ( '' !== $value && ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $value ) ) {
+						continue; // Skip invalid date.
+					}
+				} elseif ( in_array( $field, array( '_rfwc_start_time', '_rfwc_end_time' ), true ) ) {
+					// Validate time format (HH:MM) or allow empty.
+					if ( '' !== $value && ! preg_match( '/^([01]?\d|2[0-3]):[0-5]\d$/', $value ) ) {
+						continue; // Skip invalid time.
+					}
+				} elseif ( in_array( $field, array( '_rfwc_total_tickets', '_rfwc_max_tickets_per_customer' ), true ) ) {
+					$value = '' !== $value ? (string) absint( $value ) : '';
+				} elseif ( '_rfwc_number_of_winners' === $field ) {
+					$value = (string) max( 1, absint( $value ) );
+				}
+
 				$product->update_meta_data( $field, $value );
+			}
+		}
+
+		// Cross-field validation: ensure end datetime is after start datetime.
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$start_date = isset( $_POST['_rfwc_start_date'] ) ? sanitize_text_field( wp_unslash( $_POST['_rfwc_start_date'] ) ) : '';
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$end_date = isset( $_POST['_rfwc_end_date'] ) ? sanitize_text_field( wp_unslash( $_POST['_rfwc_end_date'] ) ) : '';
+
+		if ( $start_date && $end_date ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing
+			$start_time = isset( $_POST['_rfwc_start_time'] ) ? sanitize_text_field( wp_unslash( $_POST['_rfwc_start_time'] ) ) : '00:00';
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing
+			$end_time = isset( $_POST['_rfwc_end_time'] ) ? sanitize_text_field( wp_unslash( $_POST['_rfwc_end_time'] ) ) : '23:59';
+
+			$start_str = $start_date . ' ' . $start_time;
+			$end_str   = $end_date . ' ' . $end_time;
+
+			if ( strtotime( $end_str ) <= strtotime( $start_str ) ) {
+				// Reset end date to prevent saving an invalid range.
+				$product->update_meta_data( '_rfwc_end_date', '' );
+				$product->update_meta_data( '_rfwc_end_time', '' );
+
+				// Show admin notice.
+				set_transient( 'rfwc_admin_notice_' . get_current_user_id(), __( 'Raffle end date/time must be after the start date/time. End date has been cleared.', 'raffle-for-woocommerce' ), 30 );
 			}
 		}
 

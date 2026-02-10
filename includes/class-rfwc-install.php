@@ -73,8 +73,8 @@ class RFWC_Install {
 	 */
 	public static function deactivate() {
 		// Clear scheduled events.
-		wp_clear_scheduled_hook( 'rfwc_daily_cleanup' );
 		wp_clear_scheduled_hook( 'rfwc_check_expired_raffles' );
+		wp_unschedule_hook( 'rfwc_auto_draw_raffle' );
 
 		// Flush rewrite rules.
 		flush_rewrite_rules();
@@ -114,6 +114,7 @@ class RFWC_Install {
 			KEY idx_order (order_id),
 			KEY idx_status (status),
 			KEY idx_recipient_email (recipient_email(191)),
+			KEY idx_purchaser_email (purchaser_email(191)),
 			KEY idx_is_gift (is_gift)
 		) {$charset_collate};";
 

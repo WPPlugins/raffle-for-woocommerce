@@ -247,19 +247,18 @@
 
       raffles.forEach(function (raffle) {
         var statusClass = raffle.status.class || "";
-        var row = "<tr>";
-        row +=
-          '<td><a href="' + raffle.edit_url + '">' + raffle.name + "</a></td>";
-        row += "<td>" + raffle.ticket_count + "</td>";
-        row += "<td>" + raffle.revenue + "</td>";
-        row +=
-          '<td><span class="rfwc-status-badge ' +
-          statusClass +
-          '">' +
-          raffle.status.label +
-          "</span></td>";
-        row += "</tr>";
-        $tbody.append(row);
+        var $row = $("<tr>");
+        var $nameCell = $("<td>");
+        $("<a>").attr("href", raffle.edit_url).text(raffle.name).appendTo($nameCell);
+        $row.append($nameCell);
+        $row.append($("<td>").text(raffle.ticket_count));
+        $row.append($("<td>").html(raffle.revenue)); // wc_price() HTML is trusted server-side output.
+        $row.append(
+          $("<td>").append(
+            $("<span>").addClass("rfwc-status-badge " + statusClass).text(raffle.status.label)
+          )
+        );
+        $tbody.append($row);
       });
     },
 
@@ -280,13 +279,12 @@
       }
 
       purchasers.forEach(function (purchaser) {
-        var row = "<tr>";
-        row += "<td>" + purchaser.name + "</td>";
-        row += "<td>" + purchaser.ticket_count + "</td>";
-        row += "<td>" + purchaser.spent + "</td>";
-        row += "<td>" + purchaser.gift_count + "</td>";
-        row += "</tr>";
-        $tbody.append(row);
+        var $row = $("<tr>");
+        $row.append($("<td>").text(purchaser.name));
+        $row.append($("<td>").text(purchaser.ticket_count));
+        $row.append($("<td>").html(purchaser.spent)); // wc_price() HTML is trusted server-side output.
+        $row.append($("<td>").text(purchaser.gift_count));
+        $tbody.append($row);
       });
     },
 
@@ -307,9 +305,19 @@
           date_range: $("#rfwc-date-range-filter").val(),
         },
         success: function (response) {
-          if (response.success) {
-            // Trigger download.
-            window.location.href = response.data.download_url;
+          if (response.success && response.data.csv_content) {
+            // Create blob download from CSV content.
+            var blob = new Blob([response.data.csv_content], {
+              type: "text/csv;charset=utf-8;",
+            });
+            var url = URL.createObjectURL(blob);
+            var link = document.createElement("a");
+            link.href = url;
+            link.download = response.data.filename || "raffle-analytics.csv";
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
           }
           $btn.prop("disabled", false).text("Export CSV");
         },
