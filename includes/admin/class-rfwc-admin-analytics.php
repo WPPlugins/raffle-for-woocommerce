@@ -77,10 +77,12 @@ class RFWC_Admin_Analytics {
 			RFWC_VERSION
 		);
 
+		// Chart.js is a soft dependency — data loads even if charts fail.
+		// This prevents security plugins or caching from breaking the entire page.
 		wp_enqueue_script(
 			'rfwc-analytics',
 			RFWC_PLUGIN_URL . 'assets/js/admin-analytics.js',
-			array( 'jquery', 'chartjs' ),
+			array( 'jquery' ),
 			RFWC_VERSION,
 			true
 		);
@@ -749,7 +751,9 @@ class RFWC_Admin_Analytics {
 		$top_raffles = array();
 		foreach ( $results as $row ) {
 			$raffle = wc_get_product( $row->raffle_id );
-			if ( ! $raffle ) {
+
+			// Skip if product was deleted or its type changed away from 'raffle'.
+			if ( ! $raffle || ! ( $raffle instanceof RFWC_Product_Raffle ) ) {
 				continue;
 			}
 

@@ -5,7 +5,7 @@ Tags: raffle, lottery, woocommerce, giveaway, tickets
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.0.4
+Stable tag: 1.0.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -58,6 +58,11 @@ Every feature listed below is free. No upgrades needed.
 **Shortcodes:**
 
 * `[raffle_card id="123"]` — Full product card with image, countdown, prize, and buy button.
+* `[raffle_cards]` — Multiple raffle cards in a responsive grid:
+  * `[raffle_cards ids="123,456,789"]` — Display specific raffles by ID.
+  * `[raffle_cards category="prizes" limit="4"]` — Display raffles from a product category.
+  * `[raffle_cards status="active" limit="6" columns="3"]` — All active raffles in a 3-column grid.
+  * `[raffle_cards status="all" orderby="random" limit="8"]` — All raffles in random order.
 * `[raffle_countdown id="123"]` — Live countdown timer (compact or full format).
 * `[raffle_progress id="123"]` — Ticket sales progress bar.
 * `[raffle_prize id="123"]` — Prize information display.
@@ -128,7 +133,7 @@ Every feature listed below is free. No upgrades needed.
 
 Use shortcodes to display raffle information on any page, post, or landing page — not just WooCommerce product pages.
 
-The `[raffle_card]` shortcode gives you a complete, self-contained raffle preview with image, countdown, prize, and buy button. Perfect for homepages, blog posts, and landing pages.
+The `[raffle_card]` shortcode gives you a complete, self-contained raffle preview with image, countdown, prize, and buy button. Perfect for homepages, blog posts, and landing pages. Use `[raffle_cards]` to display multiple raffles in a responsive grid — filter by IDs, category, or status with customizable columns.
 
 All shortcodes accept a product ID or use `id="latest"` / `id="active"` to automatically pick the most relevant running raffle. See the [full documentation](https://themology.com/docs/raffle-for-woocommerce) for examples.
 
@@ -209,7 +214,7 @@ Yes. The plugin integrates with WordPress privacy tools. Customers can request t
 
 = Can I display raffle countdowns or cards on any page? =
 
-Yes. The plugin includes five shortcodes you can use on any page, post, or landing page. Use `[raffle_card id="123"]` for a full product card with image, countdown, and buy button. Use `[raffle_countdown id="123"]` for just the timer, `[raffle_progress id="123"]` for the progress bar, `[raffle_prize id="123"]` for prize info, or `[raffle_status id="123"]` for a status badge. You can also use `id="latest"` or `id="active"` instead of a product ID.
+Yes. The plugin includes six shortcodes you can use on any page, post, or landing page. Use `[raffle_card id="123"]` for a full product card with image, countdown, and buy button, or `[raffle_cards ids="123,456" columns="3"]` to display multiple raffles in a grid. Use `[raffle_countdown id="123"]` for just the timer, `[raffle_progress id="123"]` for the progress bar, `[raffle_prize id="123"]` for prize info, or `[raffle_status id="123"]` for a status badge. You can also use `id="latest"` or `id="active"` instead of a product ID.
 
 = Can I show countdown timers on the shop page? =
 
@@ -255,6 +260,33 @@ You can redraw a new winner from the admin panel. The original winner can be mar
 16. Pirze claimed.
 
 == Changelog ==
+
+= 1.0.5 =
+Released February 2026.
+
+**Bug Fixes:**
+
+* Fixed gift checkout race condition where recipient data could be lost with Block Checkout due to async session sync timing.
+* Fixed gift data now embedded directly in checkout request body as a reliable alternative to session-based sync.
+* Fixed "Other Tickets" label showing on admin order page for non-gift purchases — now shows "Raffle Tickets".
+* Fixed empty Gift Details rows appearing on Order Received / My Account when recipient data was missing.
+* Fixed ticket generation fallback so partial recipient data still marks tickets as gifts using order-level data.
+* Fixed cart quantity enforcement for non-gift purchases.
+
+**Improvements:**
+
+* Added three-layer data reliability for Block Checkout gift purchases (blocking sync, extension data, and server-side patching).
+* Analytics page now gracefully handles Chart.js load failures — stats and tables still display when charts cannot render.
+* Analytics AJAX now shows clear error messages instead of staying on "Loading..." forever when data fetch fails.
+
+**New Features:**
+
+* New: `[raffle_cards]` multi-card shortcode for displaying multiple raffle cards in a responsive grid.
+  * `[raffle_cards ids="123,456,789"]` — Display specific raffles by ID.
+  * `[raffle_cards category="prizes" limit="4"]` — Display raffles from a product category.
+  * `[raffle_cards status="active" limit="6" columns="3"]` — Display active raffles in a 3-column grid.
+  * Supports `orderby` (date, price, title, random), `order` (ASC/DESC), `columns` (1-4), and `limit` parameters.
+  * Responsive grid automatically collapses to fewer columns on smaller screens.
 
 = 1.0.4 =
 Released February 2026.

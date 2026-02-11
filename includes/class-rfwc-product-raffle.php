@@ -304,6 +304,32 @@ class RFWC_Product_Raffle extends WC_Product {
 	}
 
 	/**
+	 * Get the maximum quantity purchasable at once.
+	 *
+	 * Overrides WC_Product to enforce raffle ticket availability on the cart page,
+	 * Block Cart, and Block Checkout (via the Store API).
+	 *
+	 * Returns the product-level cap (available tickets) — NOT the per-customer
+	 * limit. Per-customer limits are enforced server-side by validate_add_to_cart()
+	 * and validate_cart_update() in RFWC_Loader, which correctly distinguish
+	 * between gift and non-gift purchases. The product page template already
+	 * sets a tighter max_value on the quantity input for non-gift purchases.
+	 *
+	 * @since 1.0.5
+	 *
+	 * @return int Max quantity or -1 for unlimited.
+	 */
+	public function get_max_purchase_quantity() {
+		$available = $this->get_available_tickets();
+
+		if ( 'unlimited' !== $available ) {
+			return max( 1, (int) $available );
+		}
+
+		return -1;
+	}
+
+	/**
 	 * Get tickets sold count.
 	 *
 	 * @since 1.0.0

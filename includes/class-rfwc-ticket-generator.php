@@ -184,6 +184,13 @@ class RFWC_Ticket_Generator {
 					$ticket->set_recipient_email( $r_email );
 					$ticket->set_is_gift( true );
 					$ticket->set_gift_message( $r_msg );
+				} elseif ( $has_per_ticket && ! isset( $item_recipients[ $i ] ) && $order_is_gift && ! empty( $order_recipient_name ) ) {
+					// Partial per-ticket data: recipient missing for this index.
+					// Fall back to order-level gift data but still mark as gift.
+					$ticket->set_recipient_name( $order_recipient_name );
+					$ticket->set_recipient_email( $order_recipient_email );
+					$ticket->set_is_gift( true );
+					$ticket->set_gift_message( $order_gift_message );
 				} elseif ( $order_is_gift && ! empty( $order_recipient_name ) ) {
 					// Backward compat: order-level gift data (pre-v1.6.0 orders).
 					$ticket->set_recipient_name( $order_recipient_name );
@@ -848,21 +855,25 @@ class RFWC_Ticket_Generator {
 				endif;
 				?>
 
-			<?php else : ?>
-				<?php
-				// Single recipient — simpler table.
-				$single = reset( $unique_recipients );
-				?>
-				<table class="woocommerce-table woocommerce-table--gift-details shop_table gift_details">
-					<tbody>
-						<tr>
-							<th><?php esc_html_e( 'Recipient:', 'raffle-for-woocommerce' ); ?></th>
-							<td><?php echo esc_html( $single['name'] ); ?></td>
-						</tr>
-						<tr>
-							<th><?php esc_html_e( 'Recipient Email:', 'raffle-for-woocommerce' ); ?></th>
-							<td><?php echo esc_html( $single['email'] ); ?></td>
-						</tr>
+		<?php else : ?>
+			<?php
+			// Single recipient — simpler table.
+			$single = reset( $unique_recipients );
+			?>
+			<table class="woocommerce-table woocommerce-table--gift-details shop_table gift_details">
+				<tbody>
+					<?php if ( ! empty( $single['name'] ) ) : ?>
+					<tr>
+						<th><?php esc_html_e( 'Recipient:', 'raffle-for-woocommerce' ); ?></th>
+						<td><?php echo esc_html( $single['name'] ); ?></td>
+					</tr>
+					<?php endif; ?>
+					<?php if ( ! empty( $single['email'] ) ) : ?>
+					<tr>
+						<th><?php esc_html_e( 'Recipient Email:', 'raffle-for-woocommerce' ); ?></th>
+						<td><?php echo esc_html( $single['email'] ); ?></td>
+					</tr>
+					<?php endif; ?>
 						<?php if ( count( $gift_entries ) > 1 ) : ?>
 							<tr>
 								<th><?php esc_html_e( 'Tickets:', 'raffle-for-woocommerce' ); ?></th>
@@ -917,10 +928,18 @@ class RFWC_Ticket_Generator {
 				foreach ( $item_recipients as $recipient ) {
 					$first = isset( $recipient['first_name'] ) ? $recipient['first_name'] : '';
 					$last  = isset( $recipient['last_name'] ) ? $recipient['last_name'] : '';
+					$name  = trim( $first . ' ' . $last );
+					$email = isset( $recipient['email'] ) ? $recipient['email'] : '';
+
+					// Skip entries where both name and email are empty (incomplete data).
+					if ( '' === $name && '' === $email ) {
+						continue;
+					}
+
 					$entries[] = array(
 						'ticket_number' => '',
-						'name'          => trim( $first . ' ' . $last ),
-						'email'         => isset( $recipient['email'] ) ? $recipient['email'] : '',
+						'name'          => $name,
+						'email'         => $email,
 						'message'       => isset( $recipient['message'] ) ? $recipient['message'] : '',
 					);
 				}

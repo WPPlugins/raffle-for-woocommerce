@@ -41,6 +41,11 @@ class RFWC_Blocks_Integration {
 		// Save per-ticket gift recipients to order line items (Store API orders).
 		add_action( 'woocommerce_checkout_create_order_line_item', array( $this, 'save_gift_line_item_data_store_api' ), 20, 4 );
 
+		// Patch any missing gift data from the checkout request body (belt-and-suspenders).
+		// This runs AFTER order + line items are fully created, so it can fix incomplete data
+		// caused by WC session race conditions.
+		add_action( 'woocommerce_store_api_checkout_update_order_from_request', array( $this, 'patch_gift_data_from_request' ), 10, 2 );
+
 		// Clear session data after order is fully created.
 		add_action( 'woocommerce_store_api_checkout_order_processed', array( $this, 'clear_gift_session_data' ) );
 
@@ -129,12 +134,17 @@ class RFWC_Blocks_Integration {
 	}
 
 	/**
-	 * Register Store API update callback.
+	 * Register Store API update callback and checkout extension schema.
 	 *
 	 * This is called directly from woocommerce_blocks_loaded hook to ensure
 	 * the namespace is registered before checkout attempts to use it.
 	 *
+	 * The extension schema registration enables setExtensionData() on the JS side,
+	 * which embeds gift data directly in the checkout POST body as a reliable
+	 * alternative to the session-based extensionCartUpdate approach.
+	 *
 	 * @since 1.0.0
+	 * @since 1.0.5 Added checkout extension schema registration.
 	 */
 	public static function register_store_api_callback() {
 		if ( ! function_exists( 'woocommerce_store_api_register_update_callback' ) ) {
@@ -147,6 +157,39 @@ class RFWC_Blocks_Integration {
 				'callback'  => array( __CLASS__, 'handle_gift_data_update' ),
 			)
 		);
+
+		// Register checkout extension schema so setExtensionData() data
+		// is included in the checkout POST body under extensions['raffle-for-woocommerce'].
+		if ( class_exists( 'Automattic\WooCommerce\StoreApi\StoreApi' ) ) {
+			try {
+				$extend = \Automattic\WooCommerce\StoreApi\StoreApi::container()->get(
+					\Automattic\WooCommerce\StoreApi\Schemas\ExtendSchema::class
+				);
+				$extend->register_endpoint_data(
+					array(
+						'endpoint'        => 'checkout',
+						'namespace'       => 'raffle-for-woocommerce',
+						'data_callback'   => function () {
+							return array();
+						},
+						'schema_callback' => function () {
+							return array(
+								'isGift'     => array(
+									'description' => 'Whether this is a gift purchase',
+									'type'        => 'boolean',
+								),
+								'recipients' => array(
+									'description' => 'Gift recipients keyed by cart item key',
+									'type'        => 'object',
+								),
+							);
+						},
+					)
+				);
+			} catch ( \Exception $e ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch
+				// Silently fail — older WC versions may not support this.
+			}
+		}
 	}
 
 	/**
@@ -291,6 +334,173 @@ class RFWC_Blocks_Integration {
 		if ( WC()->session ) {
 			WC()->session->set( 'rfwc_gift_data', null );
 		}
+	}
+
+	/**
+	 * Patch missing gift data from the checkout request body.
+	 *
+	 * This is the belt-and-suspenders safety net. It runs AFTER the order and
+	 * all line items have been created. If the WC session was stale (race condition)
+	 * and save_gift_data_store_api / save_gift_line_item_data_store_api saved
+	 * incomplete data, this method reads the gift data from the checkout POST body's
+	 * extensions field (set via setExtensionData in JS) and patches the order.
+	 *
+	 * @since 1.0.5
+	 *
+	 * @param WC_Order         $order   Order object.
+	 * @param WP_REST_Request  $request Checkout request.
+	 */
+	public function patch_gift_data_from_request( $order, $request ) {
+		// Read gift data from the checkout request body extensions.
+		$extensions = $request->get_param( 'extensions' );
+		if ( empty( $extensions ) || empty( $extensions['raffle-for-woocommerce'] ) ) {
+			return;
+		}
+
+		$gift_data = $extensions['raffle-for-woocommerce'];
+		$is_gift   = ! empty( $gift_data['isGift'] );
+
+		if ( ! $is_gift ) {
+			return;
+		}
+
+		$all_recipients = isset( $gift_data['recipients'] ) ? $gift_data['recipients'] : array();
+		if ( empty( $all_recipients ) || ! is_array( $all_recipients ) ) {
+			return;
+		}
+
+		$order_changed = false;
+
+		// --- Patch order-level meta if missing ---
+		if ( 'yes' !== $order->get_meta( '_rfwc_is_gift' ) ) {
+			$order->update_meta_data( '_rfwc_is_gift', 'yes' );
+			$order_changed = true;
+
+			// Save first recipient at order level for backward compatibility.
+			$first_item_recipients = reset( $all_recipients );
+			if ( is_array( $first_item_recipients ) ) {
+				$first_recipient = reset( $first_item_recipients );
+				if ( is_array( $first_recipient ) ) {
+					$first_name = isset( $first_recipient['firstName'] ) ? sanitize_text_field( $first_recipient['firstName'] ) : '';
+					$last_name  = isset( $first_recipient['lastName'] ) ? sanitize_text_field( $first_recipient['lastName'] ) : '';
+					$order->update_meta_data( '_rfwc_recipient_first_name', $first_name );
+					$order->update_meta_data( '_rfwc_recipient_last_name', $last_name );
+					$order->update_meta_data( '_rfwc_recipient_email', isset( $first_recipient['email'] ) ? sanitize_email( $first_recipient['email'] ) : '' );
+					$order->update_meta_data( '_rfwc_gift_message', isset( $first_recipient['message'] ) ? sanitize_textarea_field( $first_recipient['message'] ) : '' );
+					$order->update_meta_data( '_rfwc_recipient_name', trim( $first_name . ' ' . $last_name ) );
+				}
+			}
+		}
+
+		// --- Patch line item recipients if incomplete ---
+		// Build a product_id => recipients mapping from request data.
+		// We match by product_id since cart item keys are not stored on order items.
+		$product_recipients = array();
+		foreach ( $all_recipients as $cart_key => $cart_recipients ) {
+			if ( ! is_array( $cart_recipients ) ) {
+				continue;
+			}
+			// Resolve product ID from the cart (if still available).
+			$product_id = $this->resolve_product_id_from_cart_key( $cart_key );
+			if ( $product_id ) {
+				$product_recipients[ $product_id ] = $cart_recipients;
+			} else {
+				// Can't resolve — use cart_key as-is for a fallback pass.
+				$product_recipients[ 'key_' . $cart_key ] = $cart_recipients;
+			}
+		}
+
+		foreach ( $order->get_items() as $item ) {
+			$product = $item->get_product();
+			if ( ! $product || 'raffle' !== $product->get_type() ) {
+				continue;
+			}
+
+			$existing = $item->get_meta( '_rfwc_gift_recipients', true );
+			$quantity = $item->get_quantity();
+
+			// Check if recipients are already complete (correct count with non-empty data).
+			if ( is_array( $existing ) && count( $existing ) >= $quantity ) {
+				$has_data = false;
+				foreach ( $existing as $r ) {
+					if ( ! empty( $r['email'] ) || ! empty( $r['first_name'] ) ) {
+						$has_data = true;
+						break;
+					}
+				}
+				if ( $has_data ) {
+					continue; // Already has valid data, skip.
+				}
+			}
+
+			// Find matching recipients by product ID.
+			$pid         = $product->get_id();
+			$matched_key = null;
+			if ( isset( $product_recipients[ $pid ] ) ) {
+				$matched_key = $pid;
+			} else {
+				// Fallback: try the first unmatched entry.
+				foreach ( $product_recipients as $key => $recipients ) {
+					if ( is_array( $recipients ) && ! empty( $recipients ) ) {
+						$matched_key = $key;
+						break;
+					}
+				}
+			}
+
+			if ( null === $matched_key || empty( $product_recipients[ $matched_key ] ) ) {
+				continue;
+			}
+
+			// Sanitize and save.
+			$sanitized = array();
+			foreach ( $product_recipients[ $matched_key ] as $r ) {
+				if ( ! is_array( $r ) ) {
+					continue;
+				}
+				$sanitized[] = array(
+					'first_name' => isset( $r['firstName'] ) ? sanitize_text_field( $r['firstName'] ) : '',
+					'last_name'  => isset( $r['lastName'] ) ? sanitize_text_field( $r['lastName'] ) : '',
+					'email'      => isset( $r['email'] ) ? sanitize_email( $r['email'] ) : '',
+					'message'    => isset( $r['message'] ) ? sanitize_textarea_field( $r['message'] ) : '',
+				);
+			}
+
+			if ( ! empty( $sanitized ) ) {
+				$item->update_meta_data( '_rfwc_is_gift', 'yes' );
+				$item->update_meta_data( '_rfwc_gift_recipients', $sanitized );
+				$item->save_meta_data();
+				$order_changed = true;
+
+				// Remove matched entry so it's not reused for another item.
+				unset( $product_recipients[ $matched_key ] );
+			}
+		}
+
+		if ( $order_changed ) {
+			$order->save();
+		}
+	}
+
+	/**
+	 * Resolve a product ID from a WooCommerce cart item key.
+	 *
+	 * @since 1.0.5
+	 *
+	 * @param string $cart_key Cart item key hash.
+	 * @return int|null Product ID or null if not found.
+	 */
+	private function resolve_product_id_from_cart_key( $cart_key ) {
+		if ( ! WC()->cart ) {
+			return null;
+		}
+
+		$cart_item = WC()->cart->get_cart_item( $cart_key );
+		if ( ! empty( $cart_item ) && isset( $cart_item['product_id'] ) ) {
+			return (int) $cart_item['product_id'];
+		}
+
+		return null;
 	}
 
 	/**

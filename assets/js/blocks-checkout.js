@@ -620,11 +620,47 @@
 	}
 
 	/**
-	 * Send gift data to the Store API.
+	 * Store gift data in WooCommerce Blocks' checkout extension data store.
+	 *
+	 * This makes the gift data travel WITH the checkout POST request body
+	 * (under extensions['raffle-for-woocommerce']), providing a reliable
+	 * data path that does not depend on WC session timing.
+	 */
+	function setCheckoutExtensionData() {
+		if ( ! window.wp || ! window.wp.data ) return;
+
+		var dispatch = window.wp.data.dispatch( 'wc/store/checkout' );
+		if ( ! dispatch ) return;
+
+		var payload = {
+			isGift: isGift,
+			recipients: isGift ? recipientsData : {},
+		};
+
+		if ( typeof dispatch.setExtensionData === 'function' ) {
+			dispatch.setExtensionData( 'raffle-for-woocommerce', payload );
+		} else if ( typeof dispatch.__internalSetExtensionData === 'function' ) {
+			dispatch.__internalSetExtensionData( 'raffle-for-woocommerce', payload );
+		}
+	}
+
+	/**
+	 * Send gift data to the Store API session AND to the checkout extension data store.
+	 *
+	 * Two data paths are used for reliability:
+	 * 1. extensionCartUpdate -> WC session (real-time sync, may be stale at checkout)
+	 * 2. setExtensionData -> checkout POST body (travels with the request, always fresh)
+	 *
+	 * Returns a Promise that resolves when the session update completes.
+	 *
+	 * @return {Promise} Resolves when data is synced to server session.
 	 */
 	function updateServerData() {
 		// Always collect fresh data from the DOM first.
 		collectRecipientsFromDOM();
+
+		// Always update checkout extension data (belt-and-suspenders).
+		setCheckoutExtensionData();
 
 		var payload = {
 			isGift: isGift,
@@ -634,10 +670,10 @@
 		if ( ! window.wc || ! window.wc.blocksCheckout || ! window.wc.blocksCheckout.extensionCartUpdate ) {
 			// Fallback to session storage.
 			sessionStorage.setItem( 'rfwc_gift_data', JSON.stringify( payload ) );
-			return;
+			return Promise.resolve();
 		}
 
-		window.wc.blocksCheckout.extensionCartUpdate( {
+		return window.wc.blocksCheckout.extensionCartUpdate( {
 			namespace: 'raffle-for-woocommerce',
 			data: payload,
 		} ).catch( function() {
@@ -646,18 +682,59 @@
 	}
 
 	/**
-	 * Intercept the Place Order button to ensure data is synced
-	 * before the checkout processes the order.
+	 * Intercept the Place Order button to ensure gift data is fully synced
+	 * to the server session BEFORE the checkout request fires.
+	 *
+	 * Without this, a race condition occurs: the async extensionCartUpdate
+	 * request and the checkout POST fire simultaneously, and the checkout
+	 * may read stale session data that is missing recipient details.
+	 *
+	 * Solution: capture-phase listener prevents the click from propagating,
+	 * awaits the extensionCartUpdate promise, then re-triggers the click
+	 * with a bypass flag so it proceeds normally.
 	 */
+	var syncInProgress = false;
+	var skipSync       = false;
+
 	function bindPlaceOrderSync() {
 		document.addEventListener( 'click', function( e ) {
 			var button = e.target.closest( '.wc-block-components-checkout-place-order-button' );
 			if ( ! button ) return;
 			if ( ! isGift ) return;
+			if ( skipSync || syncInProgress ) return;
 
-			// Collect and sync data immediately before order placement.
+			// Block the click from reaching WooCommerce's handler.
+			e.preventDefault();
+			e.stopImmediatePropagation();
+
+			syncInProgress = true;
+
+			// Visual feedback: disable the button while syncing.
+			button.disabled = true;
+			button.style.opacity = '0.7';
+
+			// Ensure data model is current, then set both data paths.
 			collectRecipientsFromDOM();
-			updateServerData();
+			setCheckoutExtensionData(); // Ensure extension data is set right before checkout.
+			updateServerData().then( function() {
+				syncInProgress = false;
+				button.disabled = false;
+				button.style.opacity = '';
+
+				// Re-click with bypass flag so this handler passes through.
+				skipSync = true;
+				button.click();
+				skipSync = false;
+			} ).catch( function() {
+				syncInProgress = false;
+				button.disabled = false;
+				button.style.opacity = '';
+
+				// Proceed anyway — server may have received the data via debounce.
+				skipSync = true;
+				button.click();
+				skipSync = false;
+			} );
 		}, true ); // Use capture phase to run BEFORE the button's handler.
 	}
 

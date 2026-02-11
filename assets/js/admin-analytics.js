@@ -56,15 +56,24 @@
           date_range: $("#rfwc-date-range-filter").val(),
         },
         success: function (response) {
-          if (response.success) {
+          if (response.success && response.data) {
             self.updateStats(response.data.stats);
             self.updateCharts(response.data.chart_data, response.data.stats);
             self.updateTopRaffles(response.data.top_raffles);
             self.updateTopPurchasers(response.data.top_purchasers);
+          } else {
+            self.showError(
+              response.data && response.data.message
+                ? response.data.message
+                : "Failed to load analytics data."
+            );
           }
         },
-        error: function () {
-          console.error("Failed to load analytics data.");
+        error: function (xhr, status, error) {
+          console.error("Failed to load analytics data:", status, error);
+          self.showError(
+            "Failed to load analytics data. Please refresh the page."
+          );
         },
       });
     },
@@ -120,6 +129,15 @@
         ctx.parentElement.innerHTML =
           '<p style="text-align: center; padding: 40px; color: #646970;">' +
           rfwc_analytics.i18n.no_data +
+          "</p>";
+        return;
+      }
+
+      // Gracefully handle missing Chart.js (blocked by security plugin, caching issue, etc.).
+      if (typeof Chart === "undefined") {
+        ctx.parentElement.innerHTML =
+          '<p style="text-align: center; padding: 40px; color: #646970;">' +
+          "Chart library unavailable. Stats and tables are still shown above." +
           "</p>";
         return;
       }
@@ -190,6 +208,11 @@
       // Check for empty data.
       if (stats.total_tickets === 0) {
         ctx.parentElement.querySelector("canvas").style.display = "none";
+        return;
+      }
+
+      // Gracefully handle missing Chart.js.
+      if (typeof Chart === "undefined") {
         return;
       }
 
@@ -326,6 +349,27 @@
           $btn.prop("disabled", false).text("Export CSV");
         },
       });
+    },
+
+    /**
+     * Show an error message in the loading areas so they don't stay on "Loading..." forever.
+     *
+     * @param {string} message Error message to display.
+     */
+    showError: function (message) {
+      var errorHtml =
+        '<span style="color: #d63638;">' +
+        $("<span>").text(message).html() +
+        "</span>";
+
+      $(
+        "#stat-total-tickets, #stat-total-revenue, #stat-gift-tickets, #stat-unique-customers"
+      ).html(errorHtml);
+      $("#top-raffles-table, #top-purchasers-table").html(
+        '<tr><td colspan="4" style="color: #d63638;">' +
+          $("<span>").text(message).html() +
+          "</td></tr>"
+      );
     },
 
     /**

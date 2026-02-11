@@ -2,8 +2,8 @@
 /**
  * Shortcodes for displaying raffle data on any page.
  *
- * Provides [raffle_card], [raffle_countdown], [raffle_progress],
- * [raffle_prize], and [raffle_status] shortcodes.
+ * Provides [raffle_card], [raffle_cards], [raffle_countdown],
+ * [raffle_progress], [raffle_prize], and [raffle_status] shortcodes.
  *
  * @package RaffleForWooCommerce
  * @since   1.0.4
@@ -46,6 +46,7 @@ class RFWC_Shortcodes {
 	 */
 	private function register_shortcodes() {
 		add_shortcode( 'raffle_card', array( $this, 'shortcode_card' ) );
+		add_shortcode( 'raffle_cards', array( $this, 'shortcode_cards' ) );
 		add_shortcode( 'raffle_countdown', array( $this, 'shortcode_countdown' ) );
 		add_shortcode( 'raffle_progress', array( $this, 'shortcode_progress' ) );
 		add_shortcode( 'raffle_prize', array( $this, 'shortcode_prize' ) );
@@ -152,6 +153,186 @@ class RFWC_Shortcodes {
 
 		$this->frontend->enqueue_countdown_script();
 
+		return $this->render_single_card( $product );
+	}
+
+	/**
+	 * [raffle_cards] — Display multiple raffle cards in a responsive grid.
+	 *
+	 * Usage examples:
+	 *   [raffle_cards ids="123,456,789"]
+	 *   [raffle_cards status="active" limit="6" columns="3"]
+	 *   [raffle_cards category="prizes" limit="4" orderby="date"]
+	 *   [raffle_cards status="all" columns="2" orderby="random"]
+	 *
+	 * @since 1.0.5
+	 *
+	 * @param array $atts Shortcode attributes.
+	 * @return string HTML output.
+	 */
+	public function shortcode_cards( $atts ) {
+		$atts = shortcode_atts(
+			array(
+				'ids'      => '',       // Comma-separated product IDs.
+				'category' => '',       // Product category slug.
+				'status'   => 'active', // active | ended | all.
+				'limit'    => '6',      // Max cards to show.
+				'columns'  => '3',      // Grid columns (1-4).
+				'orderby'  => 'date',   // date | price | title | random.
+				'order'    => 'DESC',   // ASC | DESC.
+			),
+			$atts,
+			'raffle_cards'
+		);
+
+		$products = $this->query_raffle_products( $atts );
+
+		if ( empty( $products ) ) {
+			return '<p class="rfwc-cards-empty">' . esc_html__( 'No raffles found.', 'raffle-for-woocommerce' ) . '</p>';
+		}
+
+		$this->frontend->enqueue_countdown_script();
+
+		$columns = max( 1, min( 4, absint( $atts['columns'] ) ) );
+
+		ob_start();
+		?>
+		<div class="rfwc-cards-grid rfwc-cards-grid--cols-<?php echo esc_attr( $columns ); ?>">
+			<?php foreach ( $products as $product ) : ?>
+				<?php echo $this->render_single_card( $product ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- render_single_card returns escaped HTML. ?>
+			<?php endforeach; ?>
+		</div>
+		<?php
+		return ob_get_clean();
+	}
+
+	/**
+	 * Query raffle products based on shortcode attributes.
+	 *
+	 * @since 1.0.5
+	 *
+	 * @param array $atts Parsed shortcode attributes.
+	 * @return RFWC_Product_Raffle[] Array of raffle products.
+	 */
+	private function query_raffle_products( $atts ) {
+		// If specific IDs are provided, fetch them directly.
+		if ( ! empty( $atts['ids'] ) ) {
+			return $this->get_raffles_by_ids( $atts['ids'] );
+		}
+
+		$limit = max( 1, min( 50, absint( $atts['limit'] ) ) );
+		$order = in_array( strtoupper( $atts['order'] ), array( 'ASC', 'DESC' ), true )
+			? strtoupper( $atts['order'] )
+			: 'DESC';
+
+		$args = array(
+			'type'    => 'raffle',
+			'status'  => 'publish',
+			'limit'   => $limit,
+			'order'   => $order,
+			'orderby' => 'date',
+			'return'  => 'objects',
+		);
+
+		// Map orderby parameter.
+		switch ( $atts['orderby'] ) {
+			case 'price':
+				$args['orderby'] = 'meta_value_num';
+				$args['meta_key'] = '_price'; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+				break;
+			case 'title':
+				$args['orderby'] = 'title';
+				break;
+			case 'random':
+				$args['orderby'] = 'rand';
+				break;
+			default:
+				$args['orderby'] = 'date';
+				break;
+		}
+
+		// Filter by category.
+		if ( ! empty( $atts['category'] ) ) {
+			$args['category'] = array_map( 'sanitize_title', explode( ',', $atts['category'] ) );
+		}
+
+		$products = wc_get_products( $args );
+
+		// Filter by status if needed.
+		$status = sanitize_text_field( $atts['status'] );
+		if ( 'all' !== $status && ! empty( $products ) ) {
+			$products = array_filter(
+				$products,
+				function ( $product ) use ( $status ) {
+					return $this->product_matches_status( $product, $status );
+				}
+			);
+			$products = array_values( $products ); // Re-index.
+		}
+
+		return $products;
+	}
+
+	/**
+	 * Get raffle products by comma-separated IDs.
+	 *
+	 * Preserves the order specified in the IDs string.
+	 *
+	 * @since 1.0.5
+	 *
+	 * @param string $ids_string Comma-separated product IDs.
+	 * @return RFWC_Product_Raffle[] Array of raffle products.
+	 */
+	private function get_raffles_by_ids( $ids_string ) {
+		$ids      = array_map( 'absint', explode( ',', $ids_string ) );
+		$ids      = array_filter( $ids ); // Remove zeros.
+		$products = array();
+
+		foreach ( $ids as $id ) {
+			$product = wc_get_product( $id );
+			if ( $product && 'raffle' === $product->get_type() && 'publish' === $product->get_status() ) {
+				$products[] = $product;
+			}
+		}
+
+		return $products;
+	}
+
+	/**
+	 * Check if a raffle product matches the requested status filter.
+	 *
+	 * @since 1.0.5
+	 *
+	 * @param RFWC_Product_Raffle $product The raffle product.
+	 * @param string              $status  Status filter (active, ended).
+	 * @return bool
+	 */
+	private function product_matches_status( $product, $status ) {
+		$rfwc_status  = $product->get_meta( '_rfwc_status', true );
+		$is_completed = in_array( $rfwc_status, array( 'completed', 'failed' ), true );
+
+		switch ( $status ) {
+			case 'active':
+				return ! $product->has_ended() && ! $is_completed;
+			case 'ended':
+			case 'completed':
+				return $product->has_ended() || $is_completed;
+			default:
+				return true;
+		}
+	}
+
+	/**
+	 * Render a single raffle card HTML.
+	 *
+	 * Shared between [raffle_card] (single) and [raffle_cards] (grid).
+	 *
+	 * @since 1.0.5
+	 *
+	 * @param RFWC_Product_Raffle $product The raffle product.
+	 * @return string Card HTML.
+	 */
+	private function render_single_card( $product ) {
 		$status       = $product->get_meta( '_rfwc_status', true );
 		$is_completed = in_array( $status, array( 'completed', 'failed' ), true );
 		$has_ended    = $product->has_ended() || $is_completed;

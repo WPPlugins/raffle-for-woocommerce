@@ -184,17 +184,21 @@ class RFWC_Admin_Order {
 				</table>
 			<?php endif; ?>
 
-			<?php
-			// Show non-gift tickets if any.
-			$non_gift_numbers = array();
-			foreach ( $normal_tickets as $ticket ) {
-				$non_gift_numbers[] = $ticket->get_formatted_ticket_number();
-			}
-			if ( ! empty( $non_gift_numbers ) ) :
-				?>
-				<table class="rfwc-info-table" style="margin-top: 10px;">
-					<tr>
-						<th><?php esc_html_e( 'Other Tickets', 'raffle-for-woocommerce' ); ?></th>
+		<?php
+		// Show non-gift tickets if any.
+		$non_gift_numbers = array();
+		foreach ( $normal_tickets as $ticket ) {
+			$non_gift_numbers[] = $ticket->get_formatted_ticket_number();
+		}
+		if ( ! empty( $non_gift_numbers ) ) :
+			// Use "Other Tickets" only when there are also gift tickets; otherwise "Raffle Tickets".
+			$tickets_label = ( $is_gift && ! empty( $gift_tickets ) )
+				? __( 'Other Tickets', 'raffle-for-woocommerce' )
+				: __( 'Raffle Tickets', 'raffle-for-woocommerce' );
+			?>
+			<table class="rfwc-info-table" style="margin-top: 10px;">
+				<tr>
+					<th><?php echo esc_html( $tickets_label ); ?></th>
 						<td>
 							<?php foreach ( $non_gift_numbers as $num ) : ?>
 								<code class="rfwc-ticket-code"><?php echo esc_html( $num ); ?></code>

@@ -291,6 +291,61 @@ a.rfwc-card-button--ended:hover {
 }
 
 /* ==========================================================================
+   Multi-Card Grid ([raffle_cards] shortcode)
+   ========================================================================== */
+
+.rfwc-cards-grid {
+	display: grid;
+	gap: 1.5em;
+	margin: 1.5em 0;
+}
+
+.rfwc-cards-grid .rfwc-card {
+	max-width: none;
+}
+
+/* Column variants */
+.rfwc-cards-grid--cols-1 {
+	grid-template-columns: 1fr;
+	max-width: 400px;
+}
+
+.rfwc-cards-grid--cols-2 {
+	grid-template-columns: repeat(2, 1fr);
+}
+
+.rfwc-cards-grid--cols-3 {
+	grid-template-columns: repeat(3, 1fr);
+}
+
+.rfwc-cards-grid--cols-4 {
+	grid-template-columns: repeat(4, 1fr);
+}
+
+/* Responsive: collapse columns on smaller screens */
+@media (max-width: 900px) {
+	.rfwc-cards-grid--cols-3,
+	.rfwc-cards-grid--cols-4 {
+		grid-template-columns: repeat(2, 1fr);
+	}
+}
+
+@media (max-width: 600px) {
+	.rfwc-cards-grid--cols-2,
+	.rfwc-cards-grid--cols-3,
+	.rfwc-cards-grid--cols-4 {
+		grid-template-columns: 1fr;
+	}
+}
+
+.rfwc-cards-empty {
+	padding: 2em;
+	text-align: center;
+	color: #666;
+	font-style: italic;
+}
+
+/* ==========================================================================
    Progress Bar
    ========================================================================== */
 

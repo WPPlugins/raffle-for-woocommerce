@@ -505,6 +505,33 @@ class RFWC_Gift_Checkout {
 			wp_send_json_error( array( 'message' => __( 'Cart not available.', 'raffle-for-woocommerce' ) ) );
 		}
 
+		// Validate raffle ticket availability before updating quantity.
+		$cart_item = $cart->get_cart_item( $cart_key );
+		if ( $cart_item ) {
+			$product = isset( $cart_item['data'] ) ? $cart_item['data'] : wc_get_product( $cart_item['product_id'] );
+
+			if ( $product && 'raffle' === $product->get_type() ) {
+				// Check available tickets.
+				$available = $product->get_available_tickets();
+				if ( 'unlimited' !== $available && $quantity > (int) $available ) {
+					wp_send_json_error(
+						array(
+							'message' => sprintf(
+								/* translators: %d: available tickets */
+								__( 'Only %d tickets are available.', 'raffle-for-woocommerce' ),
+								(int) $available
+							),
+						)
+					);
+				}
+
+				// Check raffle is still active.
+				if ( ! $product->is_active() ) {
+					wp_send_json_error( array( 'message' => __( 'This raffle is no longer active.', 'raffle-for-woocommerce' ) ) );
+				}
+			}
+		}
+
 		$result = $cart->set_quantity( $cart_key, $quantity, true );
 
 		if ( $result ) {
