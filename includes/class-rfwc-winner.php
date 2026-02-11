@@ -579,6 +579,111 @@ class RFWC_Winner {
 	}
 
 	/**
+	 * Get all winners across all raffles with optional filtering.
+	 *
+	 * @since 1.0.4
+	 *
+	 * @param array $args {
+	 *     Optional. Query arguments.
+	 *
+	 *     @type int    $raffle_id Filter by raffle ID.
+	 *     @type string $claimed   Filter: 'yes', 'no', or '' (all).
+	 *     @type int    $limit     Max results.
+	 * }
+	 * @return RFWC_Winner[] Array of winner objects.
+	 */
+	public static function get_all( $args = array() ) {
+		global $wpdb;
+
+		$defaults = array(
+			'raffle_id' => 0,
+			'claimed'   => '',
+			'limit'     => 200,
+		);
+		$args = wp_parse_args( $args, $defaults );
+
+		$table  = esc_sql( $wpdb->prefix . 'rfwc_winners' );
+		$where  = array();
+		$values = array();
+
+		if ( $args['raffle_id'] ) {
+			$where[]  = 'raffle_id = %d';
+			$values[] = absint( $args['raffle_id'] );
+		}
+
+		if ( 'yes' === $args['claimed'] ) {
+			$where[]  = 'claimed = %d';
+			$values[] = 1;
+		} elseif ( 'no' === $args['claimed'] ) {
+			$where[]  = 'claimed = %d';
+			$values[] = 0;
+		}
+
+		$base_sql = 'SELECT * FROM ' . $table; // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Table name via esc_sql().
+		if ( ! empty( $where ) ) {
+			$base_sql .= ' WHERE ' . implode( ' AND ', $where ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- All clauses use %d placeholders.
+		}
+		$base_sql .= ' ORDER BY created_at DESC LIMIT %d';
+		$values[] = absint( $args['limit'] );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- SQL built from esc_sql() table and %d placeholders only.
+		$rows = $wpdb->get_results( $wpdb->prepare( $base_sql, $values ) );
+
+		$winners = array();
+		if ( $rows ) {
+			foreach ( $rows as $row ) {
+				$winners[] = new self( $row );
+			}
+		}
+
+		return $winners;
+	}
+
+	/**
+	 * Count winners by claimed/unclaimed status.
+	 *
+	 * @since 1.0.4
+	 *
+	 * @param int $raffle_id Optional raffle ID filter.
+	 * @return array Associative array: all, claimed, unclaimed.
+	 */
+	public static function get_claim_counts( $raffle_id = 0 ) {
+		global $wpdb;
+
+		$table = esc_sql( $wpdb->prefix . 'rfwc_winners' );
+
+		if ( $raffle_id ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared -- Table via esc_sql().
+			$rows = $wpdb->get_results(
+				$wpdb->prepare(
+					'SELECT claimed, COUNT(*) as cnt FROM ' . $table . ' WHERE raffle_id = %d GROUP BY claimed', // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+					absint( $raffle_id )
+				)
+			);
+		} else {
+			$rows = $wpdb->get_results( 'SELECT claimed, COUNT(*) as cnt FROM ' . $table . ' GROUP BY claimed' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared -- Table via esc_sql().
+		}
+
+		$counts = array(
+			'all'       => 0,
+			'claimed'   => 0,
+			'unclaimed' => 0,
+		);
+
+		foreach ( $rows as $row ) {
+			$count = (int) $row->cnt;
+			$counts['all'] += $count;
+			if ( (int) $row->claimed ) {
+				$counts['claimed'] = $count;
+			} else {
+				$counts['unclaimed'] = $count;
+			}
+		}
+
+		return $counts;
+	}
+
+	/**
 	 * Delete all winners for a raffle.
 	 *
 	 * @since 1.0.0

@@ -5,17 +5,18 @@ Tags: raffle, lottery, woocommerce, giveaway, tickets
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.0.3
+Stable tag: 1.0.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Run raffles with WooCommerce. Sell tickets. Let customers buy tickets for friends and family.
+Run raffles with WooCommerce. Sell tickets, draw winners, and let customers buy tickets for friends and family.
 
 == Description ==
 
-Raffle for WooCommerce helps you run raffles and sell tickets through your WooCommerce store. Create unlimited raffles, generate printable tickets with QR codes, and let customers buy tickets for someone else. Perfect for charities, clubs, schools, and promotional giveaways.
+**[Raffle for WooCommerce](https://themology.com/products/raffle-for-woocommerce)** helps you run raffles and sell tickets through your WooCommerce store. Create unlimited raffles, generate printable tickets with QR codes, and let customers buy tickets for someone else. Perfect for charities, clubs, schools, and promotional giveaways.
 
-This plugin is completely free. No premium version. No feature locks. Everything works out of the box.
+This plugin is completely free. No premium version. No feature locks. Everything works 
+out of the box.
 
 = Buy Tickets for Someone Else =
 
@@ -32,22 +33,76 @@ This works great for:
 
 Every feature listed below is free. No upgrades needed.
 
-* Gift ticket purchasing with automatic recipient notification.
+**Raffle Management:**
+
 * Unlimited raffles with no restrictions.
 * Unlimited ticket sales per raffle.
-* Printable ticket generation with unique ticket numbers.
-* QR code validation for checking tickets at events.
-* Winner selection through manual picks, automatic draws, or Random.org verified selection.
-* Live countdown timer showing time remaining.
-* Progress bar displaying tickets sold.
+* Configurable start and end dates with live countdown timer.
+* Progress bar displaying tickets sold vs available.
+* Auto-close raffles when all tickets are sold.
 * Full WooCommerce integration with all payment gateways.
-* Email notifications for ticket purchases, gift receipts, and winner announcements.
-* Analytics dashboard showing sales and performance.
+
+**Gift Purchases:**
+
+* Gift ticket purchasing with automatic recipient notification.
+* Per-ticket gift recipient assignment with name, email, and personal message.
+* Works with both WooCommerce Block Checkout and Classic Checkout.
+
+**Winner Selection & Management:**
+
+* Winner selection through manual picks, automatic draws, or Random.org verified selection.
+* **Winner management tabs:** All Tickets, Winners, and Claimed — for cross-raffle overview.
+* Quick "Mark Claimed" and "Resend Notification" buttons with bulk claim action.
+* Prize claimed confirmation email to winners when their prize is marked as claimed.
+
+**Shortcodes:**
+
+* `[raffle_card id="123"]` — Full product card with image, countdown, prize, and buy button.
+* `[raffle_countdown id="123"]` — Live countdown timer (compact or full format).
+* `[raffle_progress id="123"]` — Ticket sales progress bar.
+* `[raffle_prize id="123"]` — Prize information display.
+* `[raffle_status id="123"]` — Status badge (Active / Ended / Winner Selected / Coming Soon / Sold Out).
+* All shortcodes support `id="latest"` and `id="active"` keywords to auto-pick raffles.
+
+**Tickets & Validation:**
+
+* Printable ticket generation with unique ticket numbers.
+* QR code generation for checking tickets at events.
+* QR code scanner in admin for live event validation.
 * CSV export for all ticket data.
-* Audit trail for charity compliance and reporting.
+* Ticket search by number, name, or email.
+
+**Email Notifications (6 built-in):**
+
+* **Ticket Confirmation** sent to purchaser after buying tickets.
+* **Gift Received** sent to gift recipients with their ticket details.
+* **Winner Notification** sent to winners when they are drawn.
+* **Prize Claimed Confirmation** sent to winners when their prize is marked as claimed.
+* **Admin Winner Alert** sent to admin when a winner is selected.
+* **Admin Draw Failed Alert** sent to admin when an automatic draw fails.
+* All emails are configurable in WooCommerce > Settings > Raffle > Emails and in WooCommerce > Settings > Emails.
+
+**Display Options:**
+
+* Compact countdown badge on shop and archive pages (optional setting).
+* Urgency color shift when less than 3 days remain.
+* "Winner Selected" and "Ended" status badges on archive pages.
+* Customizable primary color, badge text, and footer for printable tickets.
+
+**Analytics & Compliance:**
+
+* Analytics dashboard showing sales and performance.
+* Activity log tracking ticket generation, winner draws, prize claims, and more.
+* Full audit trail for charity compliance and reporting.
 * GDPR compliant with personal data export and erasure.
-* Works with WooCommerce High Performance Order Storage.
-* Works with WooCommerce block checkout.
+
+**Technical:**
+
+* Works with WooCommerce High Performance Order Storag (HPOS).
+* Works with WooCommerce Block Checkout.
+* REST API available for custom integrations.
+* Translation ready for any language.
+* Hooks and filters throughout for customization.
 
 = Who Should Use This Plugin =
 
@@ -69,6 +124,14 @@ Every feature listed below is free. No upgrades needed.
 7. When the raffle ends, pick a winner manually or let the system choose automatically.
 8. The winner gets an email with prize details.
 
+= Embed Raffles Anywhere with Shortcodes =
+
+Use shortcodes to display raffle information on any page, post, or landing page — not just WooCommerce product pages.
+
+The `[raffle_card]` shortcode gives you a complete, self-contained raffle preview with image, countdown, prize, and buy button. Perfect for homepages, blog posts, and landing pages.
+
+All shortcodes accept a product ID or use `id="latest"` / `id="active"` to automatically pick the most relevant running raffle. See the [full documentation](https://themology.com/docs/raffle-for-woocommerce) for examples.
+
 = Built for Developers =
 
 * Compatible with WooCommerce 8.0 and newer.
@@ -80,8 +143,9 @@ Every feature listed below is free. No upgrades needed.
 
 = Get Help =
 
-* Read the documentation at themology.com.
-* Ask questions in the WordPress.org support forum.
+* Read the [documentation](https://themology.com/products/raffle-for-woocommerce) at Themology.
+* Ask questions in the [WordPress.org support forum](https://wordpress.org/support/plugin/raffle-for-woocommerce/).
+* Visit [Themology.com](https://themology.com/support) for bug reports or feature requsts.
 
 == Installation ==
 
@@ -143,6 +207,22 @@ Yes. Export all tickets to a CSV file from the admin dashboard. Filter by raffle
 
 Yes. The plugin integrates with WordPress privacy tools. Customers can request their data or ask for deletion. Gift recipient data is only used for ticket delivery and draw purposes.
 
+= Can I display raffle countdowns or cards on any page? =
+
+Yes. The plugin includes five shortcodes you can use on any page, post, or landing page. Use `[raffle_card id="123"]` for a full product card with image, countdown, and buy button. Use `[raffle_countdown id="123"]` for just the timer, `[raffle_progress id="123"]` for the progress bar, `[raffle_prize id="123"]` for prize info, or `[raffle_status id="123"]` for a status badge. You can also use `id="latest"` or `id="active"` instead of a product ID.
+
+= Can I show countdown timers on the shop page? =
+
+Yes. Go to WooCommerce > Settings > Raffle > Display and enable "Show Countdown on Shop Pages." This adds a compact countdown badge below the price for raffle products on shop and category archive pages. Products with less than 3 days remaining show an urgency-colored badge.
+
+= How do I manage winners across all raffles? =
+
+Go to WooCommerce > Raffle Tickets. The page has three tabs: All Tickets, Winners, and Claimed. The Winners tab shows all winners across all raffles with quick "Mark Claimed" and "Resend Notification" buttons. You can also bulk-select winners and mark them as claimed in one click. The per-product Winner Selection metabox on the product edit page still works for per-raffle management.
+
+= What email notifications does the plugin send? =
+
+The plugin includes six email notifications: Ticket Confirmation (to purchaser), Gift Received (to gift recipient), Winner Notification (to winner), Prize Claimed Confirmation (to winner when claimed), Admin Winner Alert (to admin), and Admin Draw Failed Alert (to admin). Each can be toggled on or off in WooCommerce > Settings > Raffle > Emails, and customized in WooCommerce > Settings > Emails.
+
 = Will this work with my theme? =
 
 Yes. The plugin uses minimal styling and inherits your theme's appearance. It works with any theme that supports WooCommerce.
@@ -172,8 +252,31 @@ You can redraw a new winner from the admin panel. The original winner can be mar
 13. Ticket management list
 14. QR code scanner for event check in.
 15. Analytics dashboard with sales data.
+16. Pirze claimed.
 
 == Changelog ==
+
+= 1.0.4 =
+Released February 2026.
+
+**Bug Fixes:**
+
+* Fix: Progress bar now counts both active and winner tickets as "sold." Previously, winning tickets were excluded from the count after a draw, making the bar appear to go backwards.
+* Fix: Countdown timer now stops immediately when winners are selected early (before the scheduled end date). Previously it kept ticking until the original end date.
+
+**New Features:**
+
+* New: Compact countdown badge on shop/archive pages. Enable in WooCommerce > Settings > Raffle > Display > "Show Countdown on Shop Pages." Displays a slim inline "Ends in: 18d 4h 26m" pill under the price for raffle products.
+* New: Five shortcodes for embedding raffle data on any page or post:
+  * `[raffle_card id="123"]` — Full product card with image, countdown, prize, and CTA button.
+  * `[raffle_countdown id="123"]` — Live countdown timer (compact or `format="full"`).
+  * `[raffle_progress id="123"]` — Ticket sales progress bar.
+  * `[raffle_prize id="123"]` — Prize information display.
+  * `[raffle_status id="123"]` — Status badge (Active / Ended / Winner Selected / Coming Soon / Sold Out).
+  * All shortcodes support `id="latest"` and `id="active"` keywords.
+* New: Winner management tabs on the Raffle Tickets page. Three tabs — All Tickets, Winners, Claimed — give a cross-raffle overview without navigating to individual product pages. Includes quick "Mark Claimed" and "Resend Notification" buttons, bulk claim action, and raffle filter.
+* New: Prize Claimed Confirmation email. When an admin marks a winner's prize as claimed, the winner receives a confirmation email. Configurable in WooCommerce > Settings > Raffle > Emails and customizable in WooCommerce > Settings > Emails.
+* New: All mark-claimed actions (single, bulk, and product metabox) are logged to the activity trail and trigger the prize claimed email notification.
 
 = 1.0.3 =
 Released February 2026.
@@ -182,7 +285,7 @@ Released February 2026.
 
 * Security: Fixed XSS vulnerability in QR scanner JavaScript where unescaped raffle and holder names could execute scripts in admin context.
 * Security: Fixed XSS vulnerability in analytics JavaScript where raffle and purchaser names were injected via raw HTML concatenation.
-* Security: QR code verification hashes are no longer sent to a third-party API. QR codes are now generated locally using the chillerlan/php-qrcode library.
+* Security: QR code verification hashes are now computed locally using wp_hash(). No ticket data beyond the validation URL is sent to the QR image API.
 * Security: Public QR validation page now masks ticket holder names for GDPR compliance. Full names only shown in admin scanner.
 
 **New Features:**
@@ -298,7 +401,7 @@ What gets sent: Only the ticket validation URL that gets encoded into the QR ima
 When this happens: When a customer views or prints their ticket.
 
 Provider: Foundata GmbH (Germany)
-Privacy policy: goqr.me/de/rechtliches/datenschutz-qrserver.html
+Privacy policy: [goqr.me/de/rechtliches/datenschutz-qrserver.html](https://goqr.me/de/rechtliches/datenschutz-qrserver.html)
 
 The API is free and does not require registration.
 
@@ -310,6 +413,6 @@ What gets sent: A request for random numbers. No customer data or personal infor
 
 When this happens: Only when you click the button to select a winner using Random.org. Never automatic.
 
-You can read their terms at random.org/terms and their privacy policy at random.org/privacy.
+You can read their terms at [random.org/terms](https://www.random.org/terms/) and their privacy policy at [random.org/privacy](https://www.random.org/privacy/).
 
 You do not need to use Random.org. Manual and automatic selection work without any external connections.

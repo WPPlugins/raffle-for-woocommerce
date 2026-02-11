@@ -44,6 +44,11 @@ class RFWC_Frontend {
 		add_action( 'woocommerce_single_product_summary', array( $this, 'display_raffle_prize' ), 17 );
 		add_action( 'woocommerce_single_product_summary', array( $this, 'display_raffle_winners' ), 18 );
 
+		// Compact countdown on shop/archive pages.
+		if ( 'yes' === get_option( 'rfwc_show_shop_countdown', 'no' ) ) {
+			add_action( 'woocommerce_after_shop_loop_item_title', array( $this, 'display_shop_countdown' ), 15 );
+		}
+
 		// Use custom add to cart template for raffle products.
 		add_action( 'woocommerce_raffle_add_to_cart', array( $this, 'add_to_cart_template' ) );
 
@@ -64,8 +69,13 @@ class RFWC_Frontend {
 	 * @since 1.0.0
 	 */
 	public function enqueue_scripts() {
-		// Load CSS on WooCommerce pages (product, cart, checkout, and account).
+		$shop_countdown = 'yes' === get_option( 'rfwc_show_shop_countdown', 'no' );
+
+		// Load CSS on WooCommerce pages and shop/archive when shop countdown is enabled.
 		$load_css = is_product() || is_cart() || is_checkout() || is_account_page();
+		if ( $shop_countdown && ( is_shop() || is_product_taxonomy() ) ) {
+			$load_css = true;
+		}
 
 		if ( $load_css ) {
 			wp_enqueue_style(
@@ -76,10 +86,38 @@ class RFWC_Frontend {
 			);
 		}
 
-		// Load JS only on product pages for countdown functionality.
-		if ( ! is_product() ) {
+		// Load JS on product pages and shop/archive when shop countdown is enabled.
+		$load_js = is_product();
+		if ( $shop_countdown && ( is_shop() || is_product_taxonomy() ) ) {
+			$load_js = true;
+		}
+
+		if ( ! $load_js ) {
 			return;
 		}
+
+		$this->enqueue_countdown_script();
+	}
+
+	/**
+	 * Enqueue the countdown script and localization.
+	 *
+	 * Can be called from enqueue_scripts or from shortcode rendering.
+	 *
+	 * @since 1.0.4
+	 */
+	public function enqueue_countdown_script() {
+		// Avoid double-enqueuing.
+		if ( wp_script_is( 'rfwc-frontend', 'enqueued' ) ) {
+			return;
+		}
+
+		wp_enqueue_style(
+			'rfwc-frontend',
+			RFWC_PLUGIN_URL . 'assets/css/frontend.css',
+			array(),
+			RFWC_VERSION
+		);
 
 		wp_enqueue_script(
 			'rfwc-frontend',
@@ -100,7 +138,7 @@ class RFWC_Frontend {
 					'hours'   => __( 'Hours', 'raffle-for-woocommerce' ),
 					'minutes' => __( 'Minutes', 'raffle-for-woocommerce' ),
 					'seconds' => __( 'Seconds', 'raffle-for-woocommerce' ),
-					'ended'   => __( 'Raffle has ended', 'raffle-for-woocommerce' ),
+					'ended'   => __( 'Ended', 'raffle-for-woocommerce' ),
 					'started' => __( 'Raffle has started', 'raffle-for-woocommerce' ),
 				),
 			)
@@ -130,6 +168,16 @@ class RFWC_Frontend {
 		$has_started     = $product->has_started();
 		$has_ended       = $product->has_ended();
 
+		// Also treat the raffle as ended if winners have been drawn early
+		// (before the scheduled end date). The _rfwc_status meta is set to
+		// 'completed' or 'failed' by the winner selector / scheduler.
+		if ( ! $has_ended ) {
+			$status = $product->get_meta( '_rfwc_status', true );
+			if ( in_array( $status, array( 'completed', 'failed' ), true ) ) {
+				$has_ended = true;
+			}
+		}
+
 		// Pass variables to template.
 		wc_get_template(
 			'single-product/raffle-countdown.php',
@@ -139,6 +187,98 @@ class RFWC_Frontend {
 				'start_timestamp' => $start_timestamp,
 				'has_started'     => $has_started,
 				'has_ended'       => $has_ended,
+			),
+			'',
+			RFWC_PLUGIN_PATH . 'templates/'
+		);
+	}
+
+	/**
+	 * Display compact countdown timer on shop/archive pages.
+	 *
+	 * Renders a slim inline countdown badge for raffle products in the shop loop.
+	 *
+	 * @since 1.0.4
+	 */
+	public function display_shop_countdown() {
+		global $product;
+
+		if ( ! $product || 'raffle' !== $product->get_type() ) {
+			return;
+		}
+
+		$this->render_compact_countdown( $product );
+	}
+
+	/**
+	 * Display full countdown timer for a specific product.
+	 *
+	 * Used by shortcodes to render the full 4-box countdown on non-product pages.
+	 *
+	 * @since 1.0.4
+	 *
+	 * @param RFWC_Product_Raffle $product Raffle product object.
+	 */
+	public function display_raffle_countdown_for( $product ) {
+		$end_timestamp   = $product->get_end_timestamp();
+		$start_timestamp = $product->get_start_timestamp();
+		$has_started     = $product->has_started();
+		$has_ended       = $product->has_ended();
+
+		// Check for completed/failed status (winners drawn early).
+		if ( ! $has_ended ) {
+			$status = $product->get_meta( '_rfwc_status', true );
+			if ( in_array( $status, array( 'completed', 'failed' ), true ) ) {
+				$has_ended = true;
+			}
+		}
+
+		wc_get_template(
+			'single-product/raffle-countdown.php',
+			array(
+				'product'         => $product,
+				'end_timestamp'   => $end_timestamp,
+				'start_timestamp' => $start_timestamp,
+				'has_started'     => $has_started,
+				'has_ended'       => $has_ended,
+			),
+			'',
+			RFWC_PLUGIN_PATH . 'templates/'
+		);
+	}
+
+	/**
+	 * Render compact countdown template for a raffle product.
+	 *
+	 * Reusable by shop loop display and shortcodes.
+	 *
+	 * @since 1.0.4
+	 *
+	 * @param RFWC_Product_Raffle $product Raffle product object.
+	 */
+	public function render_compact_countdown( $product ) {
+		$end_timestamp   = $product->get_end_timestamp();
+		$start_timestamp = $product->get_start_timestamp();
+		$has_started     = $product->has_started();
+		$has_ended       = $product->has_ended();
+
+		// Check for completed/failed status (winners drawn early).
+		$status       = $product->get_meta( '_rfwc_status', true );
+		$is_completed = in_array( $status, array( 'completed', 'failed' ), true );
+
+		if ( ! $is_completed && ! $has_ended ) {
+			$has_ended = false;
+		}
+
+		wc_get_template(
+			'loop/raffle-countdown.php',
+			array(
+				'product'         => $product,
+				'end_timestamp'   => $end_timestamp,
+				'start_timestamp' => $start_timestamp,
+				'has_started'     => $has_started,
+				'has_ended'       => $has_ended,
+				'is_completed'    => $is_completed,
 			),
 			'',
 			RFWC_PLUGIN_PATH . 'templates/'
@@ -316,10 +456,16 @@ class RFWC_Frontend {
 	 * @return string Modified button text for raffle products.
 	 */
 	public function add_to_cart_text( $text, $product ) {
-		if ( 'raffle' === $product->get_type() ) {
-			return __( 'Buy Ticket', 'raffle-for-woocommerce' );
+		if ( 'raffle' !== $product->get_type() ) {
+			return $text;
 		}
-		return $text;
+
+		// If the raffle has ended or winners selected, show "View Raffle" on archive pages.
+		if ( ! $product->is_active() ) {
+			return __( 'View Raffle', 'raffle-for-woocommerce' );
+		}
+
+		return __( 'Buy Ticket', 'raffle-for-woocommerce' );
 	}
 
 	/**

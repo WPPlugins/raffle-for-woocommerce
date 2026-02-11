@@ -352,6 +352,15 @@ class RFWC_Settings {
 			),
 
 			array(
+				'title'    => __( 'Show Countdown on Shop Pages', 'raffle-for-woocommerce' ),
+				'desc'     => __( 'Display a compact countdown badge on shop and archive pages', 'raffle-for-woocommerce' ),
+				'id'       => 'rfwc_show_shop_countdown',
+				'default'  => 'no',
+				'type'     => 'checkbox',
+				'desc_tip' => __( 'Shows a compact countdown timer below the price on shop/category pages for raffle products.', 'raffle-for-woocommerce' ),
+			),
+
+			array(
 				'title'   => __( 'Show Progress Bar', 'raffle-for-woocommerce' ),
 				'desc'    => __( 'Display ticket sales progress bar', 'raffle-for-woocommerce' ),
 				'id'      => 'rfwc_show_progress_bar',
@@ -497,6 +506,15 @@ class RFWC_Settings {
 				'default'  => 'yes',
 				'type'     => 'checkbox',
 				'desc_tip' => __( 'Alerts the admin when a scheduled draw cannot complete (e.g. no eligible tickets).', 'raffle-for-woocommerce' ),
+			),
+
+			array(
+				'title'    => __( 'Send Prize Claimed Confirmation', 'raffle-for-woocommerce' ),
+				'desc'     => __( 'Send confirmation email to winners when their prize is marked as claimed', 'raffle-for-woocommerce' ),
+				'id'       => 'rfwc_email_prize_claimed',
+				'default'  => 'yes',
+				'type'     => 'checkbox',
+				'desc_tip' => __( 'When enabled, winners will receive an email confirming their prize has been claimed.', 'raffle-for-woocommerce' ),
 			),
 
 			array(

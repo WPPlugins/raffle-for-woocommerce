@@ -319,12 +319,15 @@ class RFWC_Product_Raffle extends WC_Product {
 		global $wpdb;
 
 		$table = esc_sql( $wpdb->prefix . 'rfwc_tickets' );
+		// Count both 'active' and 'winner' tickets as sold. Winner tickets are still
+		// sold tickets — their status changes when drawn but they should remain in the count.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$count = $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT COUNT(*) FROM {$table} WHERE raffle_id = %d AND status = %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				"SELECT COUNT(*) FROM {$table} WHERE raffle_id = %d AND status IN (%s, %s)", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				$this->get_id(),
-				'active'
+				'active',
+				'winner'
 			)
 		);
 

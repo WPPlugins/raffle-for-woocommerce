@@ -473,6 +473,17 @@ class RFWC_Admin_Winner {
 		$winner->set_notified( true );
 		$winner->save();
 
+		$this->log_activity(
+			$winner->get_raffle_id(),
+			'notification_resent',
+			sprintf(
+				/* translators: %1$s: ticket number, %2$s: holder email */
+				__( 'Winner notification resent for ticket %1$s to %2$s.', 'raffle-for-woocommerce' ),
+				$ticket->get_formatted_ticket_number(),
+				$ticket->get_holder_email()
+			)
+		);
+
 		wp_send_json_success(
 			array(
 				'message' => __( 'Notification sent!', 'raffle-for-woocommerce' ),
@@ -507,11 +518,54 @@ class RFWC_Admin_Winner {
 		$winner->set_claimed( true );
 		$winner->save();
 
+		$ticket = $winner->get_ticket();
+
+		// Fire email notification action.
+		if ( $ticket && function_exists( 'WC' ) && WC()->mailer() ) {
+			do_action( 'rfwc_prize_claimed', $ticket, $winner->get_raffle_id() );
+		}
+
+		$this->log_activity(
+			$winner->get_raffle_id(),
+			'prize_claimed',
+			sprintf(
+				/* translators: %1$s: ticket number, %2$s: holder name */
+				__( 'Prize marked as claimed for ticket %1$s (%2$s).', 'raffle-for-woocommerce' ),
+				$ticket ? $ticket->get_formatted_ticket_number() : $winner_id,
+				$ticket ? $ticket->get_holder_name() : ''
+			)
+		);
+
 		wp_send_json_success(
 			array(
 				'message' => __( 'Prize marked as claimed!', 'raffle-for-woocommerce' ),
 				'reload'  => true,
 			)
+		);
+	}
+
+	/**
+	 * Write an entry to the activity log.
+	 *
+	 * @since 1.0.4
+	 *
+	 * @param int    $raffle_id Raffle ID.
+	 * @param string $action    Action slug.
+	 * @param string $details   Human-readable details.
+	 */
+	private function log_activity( $raffle_id, $action, $details ) {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+		$wpdb->insert(
+			esc_sql( $wpdb->prefix . 'rfwc_log' ),
+			array(
+				'raffle_id' => absint( $raffle_id ),
+				'action'    => sanitize_text_field( $action ),
+				'details'   => $details,
+				'user_id'   => get_current_user_id(),
+			),
+			array( '%d', '%s', '%s', '%d' )
 		);
 	}
 }

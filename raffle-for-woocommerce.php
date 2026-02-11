@@ -3,7 +3,7 @@
  * Plugin Name:       Raffle for WooCommerce
  * Plugin URI:        https://wordpress.org/plugins/raffle-for-woocommerce
  * Description:       Run raffles with WooCommerce. Sell tickets and let customers buy tickets for friends and family. PDF tickets, QR validation, and winner selection included.
- * Version:           1.0.3
+ * Version:           1.0.4
  * Author:            Themology
  * Author URI:        https://themology.com
  * License:           GPL v2 or later
@@ -14,8 +14,7 @@
  * Requires PHP:      7.4
  * Requires Plugins:  woocommerce
  * WC requires at least: 8.0
- * WC tested up to:   10.4.3
- *
+ * WC tested up to:   10.5.1
  * @package RaffleForWooCommerce
  */
 
@@ -28,7 +27,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @var string
  */
-define( 'RFWC_VERSION', '1.0.3' );
+define( 'RFWC_VERSION', '1.0.4' );
 
 /**
  * Plugin file path.
@@ -223,6 +222,7 @@ final class Raffle_For_WooCommerce {
 		// Frontend classes.
 		if ( ! is_admin() || defined( 'DOING_AJAX' ) ) {
 			require_once RFWC_PLUGIN_DIR . 'includes/class-rfwc-frontend.php';
+			require_once RFWC_PLUGIN_DIR . 'includes/class-rfwc-shortcodes.php';
 			require_once RFWC_PLUGIN_DIR . 'includes/class-rfwc-gift-checkout.php';
 		}
 
@@ -391,7 +391,8 @@ final class Raffle_For_WooCommerce {
 
 		// Initialize frontend.
 		if ( ! is_admin() || defined( 'DOING_AJAX' ) ) {
-			new RFWC_Frontend();
+			$frontend = new RFWC_Frontend();
+			new RFWC_Shortcodes( $frontend );
 			new RFWC_Gift_Checkout();
 			new RFWC_Blocks_Integration();
 		}

@@ -1,0 +1,370 @@
+<?php
+/**
+ * Shortcodes for displaying raffle data on any page.
+ *
+ * Provides [raffle_card], [raffle_countdown], [raffle_progress],
+ * [raffle_prize], and [raffle_status] shortcodes.
+ *
+ * @package RaffleForWooCommerce
+ * @since   1.0.4
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Shortcodes class.
+ *
+ * @since 1.0.4
+ */
+class RFWC_Shortcodes {
+
+	/**
+	 * Frontend instance for asset enqueuing.
+	 *
+	 * @var RFWC_Frontend
+	 */
+	private $frontend;
+
+	/**
+	 * Constructor.
+	 *
+	 * @since 1.0.4
+	 *
+	 * @param RFWC_Frontend $frontend Frontend instance.
+	 */
+	public function __construct( $frontend ) {
+		$this->frontend = $frontend;
+		$this->register_shortcodes();
+	}
+
+	/**
+	 * Register all shortcodes.
+	 *
+	 * @since 1.0.4
+	 */
+	private function register_shortcodes() {
+		add_shortcode( 'raffle_card', array( $this, 'shortcode_card' ) );
+		add_shortcode( 'raffle_countdown', array( $this, 'shortcode_countdown' ) );
+		add_shortcode( 'raffle_progress', array( $this, 'shortcode_progress' ) );
+		add_shortcode( 'raffle_prize', array( $this, 'shortcode_prize' ) );
+		add_shortcode( 'raffle_status', array( $this, 'shortcode_status' ) );
+	}
+
+	/**
+	 * Get a raffle product by ID or keyword.
+	 *
+	 * Supports numeric IDs, "latest", and "active" keywords.
+	 *
+	 * @since 1.0.4
+	 *
+	 * @param string|int $id Product ID or keyword.
+	 * @return RFWC_Product_Raffle|null Product or null.
+	 */
+	private function get_raffle_product( $id ) {
+		if ( empty( $id ) ) {
+			// Try to auto-detect from WooCommerce product loop.
+			global $product;
+			if ( $product && 'raffle' === $product->get_type() ) {
+				return $product;
+			}
+			return null;
+		}
+
+		// Support "latest" and "active" keywords.
+		if ( 'latest' === $id || 'active' === $id ) {
+			return $this->get_raffle_by_keyword( $id );
+		}
+
+		$rfwc_product = wc_get_product( absint( $id ) );
+
+		if ( ! $rfwc_product || 'raffle' !== $rfwc_product->get_type() ) {
+			return null;
+		}
+
+		return $rfwc_product;
+	}
+
+	/**
+	 * Get raffle by keyword (latest or active).
+	 *
+	 * @since 1.0.4
+	 *
+	 * @param string $keyword "latest" or "active".
+	 * @return RFWC_Product_Raffle|null Product or null.
+	 */
+	private function get_raffle_by_keyword( $keyword ) {
+		$args = array(
+			'type'    => 'raffle',
+			'limit'   => 1,
+			'orderby' => 'date',
+			'order'   => 'DESC',
+			'status'  => 'publish',
+		);
+
+		$products = wc_get_products( $args );
+
+		if ( empty( $products ) ) {
+			return null;
+		}
+
+		if ( 'active' === $keyword ) {
+			// Find the first active raffle.
+			foreach ( $products as $product ) {
+				if ( $product->is_active() ) {
+					return $product;
+				}
+			}
+			// If no active raffle found, query more.
+			$args['limit'] = 20;
+			$products       = wc_get_products( $args );
+			foreach ( $products as $product ) {
+				if ( $product->is_active() ) {
+					return $product;
+				}
+			}
+			return null;
+		}
+
+		return $products[0];
+	}
+
+	/**
+	 * [raffle_card] — Full product card with image, countdown, prize, and CTA.
+	 *
+	 * @since 1.0.4
+	 *
+	 * @param array $atts Shortcode attributes.
+	 * @return string HTML output.
+	 */
+	public function shortcode_card( $atts ) {
+		$atts = shortcode_atts(
+			array( 'id' => '' ),
+			$atts,
+			'raffle_card'
+		);
+
+		$product = $this->get_raffle_product( $atts['id'] );
+		if ( ! $product ) {
+			return '';
+		}
+
+		$this->frontend->enqueue_countdown_script();
+
+		$status       = $product->get_meta( '_rfwc_status', true );
+		$is_completed = in_array( $status, array( 'completed', 'failed' ), true );
+		$has_ended    = $product->has_ended() || $is_completed;
+		$permalink    = get_permalink( $product->get_id() );
+		$image        = $product->get_image( 'woocommerce_thumbnail' );
+		$prize_desc   = $product->get_prize_description();
+
+		ob_start();
+		?>
+		<div class="rfwc-card">
+			<a href="<?php echo esc_url( $permalink ); ?>" class="rfwc-card-image">
+				<?php echo wp_kses_post( $image ); ?>
+			</a>
+			<div class="rfwc-card-body">
+				<h3 class="rfwc-card-title">
+					<a href="<?php echo esc_url( $permalink ); ?>"><?php echo esc_html( $product->get_name() ); ?></a>
+				</h3>
+				<div class="rfwc-card-price"><?php echo wp_kses_post( $product->get_price_html() ); ?></div>
+				<?php $this->frontend->render_compact_countdown( $product ); ?>
+				<?php if ( ! empty( $prize_desc ) ) : ?>
+					<div class="rfwc-card-prize">
+						<strong><?php esc_html_e( 'Prize:', 'raffle-for-woocommerce' ); ?></strong>
+						<?php echo esc_html( $prize_desc ); ?>
+					</div>
+				<?php endif; ?>
+				<?php if ( $has_ended ) : ?>
+					<span class="rfwc-card-button rfwc-card-button--ended"><?php esc_html_e( 'Ended', 'raffle-for-woocommerce' ); ?></span>
+				<?php else : ?>
+					<a href="<?php echo esc_url( $permalink ); ?>" class="rfwc-card-button"><?php esc_html_e( 'Buy Ticket', 'raffle-for-woocommerce' ); ?></a>
+				<?php endif; ?>
+			</div>
+		</div>
+		<?php
+		return ob_get_clean();
+	}
+
+	/**
+	 * [raffle_countdown] — Countdown timer (compact or full).
+	 *
+	 * @since 1.0.4
+	 *
+	 * @param array $atts Shortcode attributes.
+	 * @return string HTML output.
+	 */
+	public function shortcode_countdown( $atts ) {
+		$atts = shortcode_atts(
+			array(
+				'id'     => '',
+				'format' => 'compact',
+			),
+			$atts,
+			'raffle_countdown'
+		);
+
+		$product = $this->get_raffle_product( $atts['id'] );
+		if ( ! $product ) {
+			return '';
+		}
+
+		$this->frontend->enqueue_countdown_script();
+
+		ob_start();
+
+		if ( 'full' === $atts['format'] ) {
+			$this->frontend->display_raffle_countdown_for( $product );
+		} else {
+			$this->frontend->render_compact_countdown( $product );
+		}
+
+		return ob_get_clean();
+	}
+
+	/**
+	 * [raffle_progress] — Ticket sales progress bar.
+	 *
+	 * @since 1.0.4
+	 *
+	 * @param array $atts Shortcode attributes.
+	 * @return string HTML output.
+	 */
+	public function shortcode_progress( $atts ) {
+		$atts = shortcode_atts(
+			array( 'id' => '' ),
+			$atts,
+			'raffle_progress'
+		);
+
+		$product = $this->get_raffle_product( $atts['id'] );
+		if ( ! $product ) {
+			return '';
+		}
+
+		$this->frontend->enqueue_countdown_script();
+
+		$total      = $product->get_total_tickets();
+		$sold       = $product->get_tickets_sold();
+		$available  = $product->get_available_tickets();
+		$percentage = $product->get_progress_percentage();
+
+		ob_start();
+		wc_get_template(
+			'single-product/raffle-progress.php',
+			array(
+				'product'    => $product,
+				'total'      => $total,
+				'sold'       => $sold,
+				'available'  => $available,
+				'percentage' => $percentage,
+			),
+			'',
+			RFWC_PLUGIN_PATH . 'templates/'
+		);
+		return ob_get_clean();
+	}
+
+	/**
+	 * [raffle_prize] — Prize information display.
+	 *
+	 * @since 1.0.4
+	 *
+	 * @param array $atts Shortcode attributes.
+	 * @return string HTML output.
+	 */
+	public function shortcode_prize( $atts ) {
+		$atts = shortcode_atts(
+			array( 'id' => '' ),
+			$atts,
+			'raffle_prize'
+		);
+
+		$product = $this->get_raffle_product( $atts['id'] );
+		if ( ! $product ) {
+			return '';
+		}
+
+		$this->frontend->enqueue_countdown_script();
+
+		$num_winners        = $product->get_number_of_winners();
+		$show_value         = 'yes' === get_option( 'rfwc_show_prize_value', 'yes' );
+		$prize_descriptions = array();
+		$prize_values       = array();
+		$prize_credits      = array();
+
+		for ( $tier = 1; $tier <= $num_winners; $tier++ ) {
+			$prize_descriptions[ $tier ] = $product->get_prize_description( $tier );
+			$prize_values[ $tier ]       = $product->get_prize_value( $tier );
+			$prize_credits[ $tier ]      = $product->get_prize_credit_amount( $tier );
+		}
+
+		ob_start();
+		wc_get_template(
+			'single-product/raffle-prize.php',
+			array(
+				'product'            => $product,
+				'prize_description'  => $product->get_prize_description(),
+				'prize_value'        => $product->get_prize_value(),
+				'prize_descriptions' => $prize_descriptions,
+				'prize_values'       => $prize_values,
+				'prize_credits'      => $prize_credits,
+				'show_value'         => $show_value,
+			),
+			'',
+			RFWC_PLUGIN_PATH . 'templates/'
+		);
+		return ob_get_clean();
+	}
+
+	/**
+	 * [raffle_status] — Status badge (Active / Ended / Winner Selected).
+	 *
+	 * @since 1.0.4
+	 *
+	 * @param array $atts Shortcode attributes.
+	 * @return string HTML output.
+	 */
+	public function shortcode_status( $atts ) {
+		$atts = shortcode_atts(
+			array( 'id' => '' ),
+			$atts,
+			'raffle_status'
+		);
+
+		$product = $this->get_raffle_product( $atts['id'] );
+		if ( ! $product ) {
+			return '';
+		}
+
+		$status       = $product->get_meta( '_rfwc_status', true );
+		$is_completed = in_array( $status, array( 'completed', 'failed' ), true );
+
+		if ( $is_completed ) {
+			$label = __( 'Winner Selected', 'raffle-for-woocommerce' );
+			$class = 'rfwc-countdown-compact--completed';
+		} elseif ( $product->has_ended() ) {
+			$label = __( 'Ended', 'raffle-for-woocommerce' );
+			$class = 'rfwc-countdown-compact--ended';
+		} elseif ( ! $product->has_started() ) {
+			$label = __( 'Coming Soon', 'raffle-for-woocommerce' );
+			$class = '';
+		} elseif ( $product->is_sold_out() ) {
+			$label = __( 'Sold Out', 'raffle-for-woocommerce' );
+			$class = 'rfwc-countdown-compact--ended';
+		} else {
+			$label = __( 'Active', 'raffle-for-woocommerce' );
+			$class = '';
+		}
+
+		$this->frontend->enqueue_countdown_script();
+
+		return sprintf(
+			'<span class="rfwc-countdown-compact %s"><span class="rfwc-countdown-compact-label">%s</span></span>',
+			esc_attr( $class ),
+			esc_html( $label )
+		);
+	}
+}
