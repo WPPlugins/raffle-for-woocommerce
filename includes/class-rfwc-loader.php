@@ -42,6 +42,10 @@ class RFWC_Loader {
 		add_filter( 'woocommerce_add_to_cart_validation', array( $this, 'validate_add_to_cart' ), 10, 3 );
 		add_filter( 'woocommerce_update_cart_validation', array( $this, 'validate_cart_update' ), 10, 4 );
 
+		// Enforce raffle quantity limits in the cart (classic + blocks).
+		add_filter( 'woocommerce_cart_item_quantity', array( $this, 'enforce_cart_item_quantity_display' ), 10, 3 );
+		add_action( 'woocommerce_after_cart_item_quantity_update', array( $this, 'enforce_cart_item_quantity_limit' ), 10, 4 );
+
 		// Store gift flag in cart item data from product page checkbox.
 		add_filter( 'woocommerce_add_cart_item_data', array( $this, 'add_gift_cart_item_data' ), 10, 2 );
 
@@ -149,6 +153,24 @@ class RFWC_Loader {
 			return $passed;
 		}
 
+		// Skill-testing question validation.
+		// Only validate when the hidden expected-hash field was posted, which
+		// means a question was actually rendered on the page. This avoids
+		// blocking add-to-cart when skill questions are enabled but the pool
+		// is empty (no question was shown).
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Add-to-cart form does not use a nonce.
+		if ( $product->is_skill_question_enabled() && ! empty( $_POST['rfwc_skill_expected'] ) ) {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$submitted = isset( $_POST['rfwc_skill_answer'] ) ? sanitize_text_field( wp_unslash( $_POST['rfwc_skill_answer'] ) ) : '';
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing
+			$expected = sanitize_text_field( wp_unslash( $_POST['rfwc_skill_expected'] ) );
+
+			if ( ! $product->validate_skill_answer( $submitted, $expected ) ) {
+				wc_add_notice( __( 'Incorrect answer to the skill-testing question. Please try again.', 'raffle-for-woocommerce' ), 'error' );
+				return false;
+			}
+		}
+
 		// Check raffle is currently active (started and not ended).
 		if ( ! $product->is_active() ) {
 			if ( $product->has_ended() ) {
@@ -196,25 +218,49 @@ class RFWC_Loader {
 			$total          = $existing_count + $cart_qty + $quantity;
 
 			if ( $total > $max_per_customer ) {
-				$remaining = max( 0, $max_per_customer - $existing_count - $cart_qty );
+				$remaining    = max( 0, $max_per_customer - $existing_count - $cart_qty );
+				$gift_enabled = $product->is_gift_enabled();
+
 				if ( 0 === $remaining ) {
-					wc_add_notice(
-						sprintf(
-							/* translators: %d: max tickets per customer */
-							__( 'You have already reached the maximum of %d tickets for this raffle. You can still purchase gift tickets for others.', 'raffle-for-woocommerce' ),
-							$max_per_customer
-						),
-						'error'
-					);
+					if ( $gift_enabled ) {
+						wc_add_notice(
+							sprintf(
+								/* translators: %d: max tickets per customer */
+								__( 'You have already reached the maximum of %d ticket(s) for this raffle. You can still purchase gift tickets for others.', 'raffle-for-woocommerce' ),
+								$max_per_customer
+							),
+							'error'
+						);
+					} else {
+						wc_add_notice(
+							sprintf(
+								/* translators: %d: max tickets per customer */
+								__( 'You have already reached the maximum of %d ticket(s) per person for this raffle.', 'raffle-for-woocommerce' ),
+								$max_per_customer
+							),
+							'error'
+						);
+					}
 				} else {
-					wc_add_notice(
-						sprintf(
-							/* translators: %d: number of tickets the customer can still buy */
-							__( 'You can only purchase %d more ticket(s) for this raffle. You can still purchase gift tickets for others.', 'raffle-for-woocommerce' ),
-							$remaining
-						),
-						'error'
-					);
+					if ( $gift_enabled ) {
+						wc_add_notice(
+							sprintf(
+								/* translators: %d: number of tickets the customer can still buy */
+								__( 'You can only purchase %d more ticket(s) for this raffle. You can still purchase gift tickets for others.', 'raffle-for-woocommerce' ),
+								$remaining
+							),
+							'error'
+						);
+					} else {
+						wc_add_notice(
+							sprintf(
+								/* translators: %d: number of tickets the customer can still buy */
+								__( 'You can only purchase %d more ticket(s) for this raffle.', 'raffle-for-woocommerce' ),
+								$remaining
+							),
+							'error'
+						);
+					}
 				}
 				return false;
 			}
@@ -313,7 +359,7 @@ class RFWC_Loader {
 				wc_add_notice(
 					sprintf(
 						/* translators: %d: max tickets per customer */
-						__( 'You can only have a maximum of %d tickets for this raffle.', 'raffle-for-woocommerce' ),
+						__( 'You can only have a maximum of %d ticket(s) per person for this raffle.', 'raffle-for-woocommerce' ),
 						$max_per_customer
 					),
 					'error'
@@ -323,6 +369,113 @@ class RFWC_Loader {
 		}
 
 		return $passed;
+	}
+
+	/**
+	 * Enforce quantity display for raffle items in the classic cart.
+	 *
+	 * For non-gift raffle items with a per-customer limit, replaces the editable
+	 * quantity input with a read-only display. This prevents manual quantity
+	 * changes directly in the HTML.
+	 *
+	 * @since 1.7.0
+	 *
+	 * @param string $product_quantity HTML for the quantity input.
+	 * @param string $cart_item_key    Cart item key.
+	 * @param array  $cart_item        Cart item data.
+	 *
+	 * @return string Modified quantity HTML.
+	 */
+	public function enforce_cart_item_quantity_display( $product_quantity, $cart_item_key, $cart_item ) {
+		$product = wc_get_product( $cart_item['product_id'] );
+
+		if ( ! $product || 'raffle' !== $product->get_type() ) {
+			return $product_quantity;
+		}
+
+		// Gift items remain editable.
+		if ( ! empty( $cart_item['rfwc_is_gift'] ) ) {
+			return $product_quantity;
+		}
+
+		// Fallback: check WC session for gift data (checkout toggled gift).
+		if ( WC()->session ) {
+			$gift_data = WC()->session->get( 'rfwc_gift_data' );
+			if ( ! empty( $gift_data['isGift'] ) && isset( $gift_data['recipients'][ $cart_item_key ] ) ) {
+				return $product_quantity;
+			}
+		}
+
+		$max_per_customer = $product->get_max_tickets_per_customer();
+
+		if ( $max_per_customer > 0 ) {
+			// Show the current quantity as read-only text.
+			return sprintf(
+				'<span class="rfwc-cart-quantity-fixed">%d</span>',
+				absint( $cart_item['quantity'] )
+			);
+		}
+
+		return $product_quantity;
+	}
+
+	/**
+	 * Enforce raffle quantity limits after any cart quantity update.
+	 *
+	 * Fires for both classic cart form submissions and Store API (blocks cart)
+	 * quantity changes. If a non-gift raffle item exceeds the per-customer max,
+	 * the quantity is forcibly corrected.
+	 *
+	 * @since 1.7.0
+	 *
+	 * @param string  $cart_item_key Cart item key.
+	 * @param int     $quantity      New quantity.
+	 * @param int     $old_quantity  Previous quantity.
+	 * @param WC_Cart $cart          Cart object.
+	 */
+	public function enforce_cart_item_quantity_limit( $cart_item_key, $quantity, $old_quantity, $cart ) {
+		if ( ! isset( $cart->cart_contents[ $cart_item_key ] ) ) {
+			return;
+		}
+
+		$cart_item = $cart->cart_contents[ $cart_item_key ];
+		$product   = wc_get_product( $cart_item['product_id'] );
+
+		if ( ! $product || 'raffle' !== $product->get_type() ) {
+			return;
+		}
+
+		// Gift items bypass the per-customer limit.
+		if ( ! empty( $cart_item['rfwc_is_gift'] ) ) {
+			return;
+		}
+
+		// Fallback: check WC session for gift data.  The customer may have
+		// toggled gift mode at checkout without the cart item data being
+		// updated yet (race condition between extensionCartUpdate and
+		// changeCartItemQuantity requests).
+		if ( WC()->session ) {
+			$gift_data = WC()->session->get( 'rfwc_gift_data' );
+			if ( ! empty( $gift_data['isGift'] ) && isset( $gift_data['recipients'][ $cart_item_key ] ) ) {
+				return;
+			}
+		}
+
+		$max_per_customer = $product->get_max_tickets_per_customer();
+
+		if ( $max_per_customer > 0 && $quantity > $max_per_customer ) {
+			// Directly correct the quantity without triggering this hook again.
+			$cart->cart_contents[ $cart_item_key ]['quantity'] = $max_per_customer;
+
+			wc_add_notice(
+				sprintf(
+					/* translators: %d: max tickets per customer */
+					__( 'You can only purchase %d ticket(s) per person for this raffle.', 'raffle-for-woocommerce' ),
+					$max_per_customer
+				),
+				'error'
+			);
+		}
 	}
 
 	/**

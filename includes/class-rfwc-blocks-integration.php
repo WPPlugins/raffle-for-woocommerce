@@ -195,15 +195,40 @@ class RFWC_Blocks_Integration {
 	/**
 	 * Handle gift data update from client.
 	 *
-	 * Static callback for Store API update.
+	 * Static callback for Store API update. Also propagates the gift flag
+	 * to cart item data so that enforcement hooks (quantity limits) and
+	 * get_max_purchase_quantity() recognise items as gifts even when the
+	 * customer toggled gift mode at checkout rather than on the product page.
 	 *
 	 * @since 1.0.0
+	 * @since 1.7.1 Propagate gift flag to cart item data.
 	 *
 	 * @param array $data Gift data from client.
 	 */
 	public static function handle_gift_data_update( $data ) {
 		if ( WC()->session ) {
 			WC()->session->set( 'rfwc_gift_data', $data );
+		}
+
+		// Propagate the gift flag to cart item data so that quantity
+		// enforcement hooks and get_max_purchase_quantity() see it.
+		if ( WC()->cart ) {
+			$is_gift    = ! empty( $data['isGift'] );
+			$recipients = isset( $data['recipients'] ) ? (array) $data['recipients'] : array();
+
+			foreach ( WC()->cart->cart_contents as $cart_key => &$cart_item ) {
+				$product = isset( $cart_item['data'] ) ? $cart_item['data'] : null;
+				if ( ! $product || 'raffle' !== $product->get_type() ) {
+					continue;
+				}
+
+				if ( $is_gift && isset( $recipients[ $cart_key ] ) ) {
+					WC()->cart->cart_contents[ $cart_key ]['rfwc_is_gift'] = true;
+				} else {
+					unset( WC()->cart->cart_contents[ $cart_key ]['rfwc_is_gift'] );
+				}
+			}
+			unset( $cart_item );
 		}
 	}
 
@@ -322,6 +347,13 @@ class RFWC_Blocks_Integration {
 		if ( ! empty( $item_recipients ) ) {
 			$item->add_meta_data( '_rfwc_is_gift', 'yes' );
 			$item->add_meta_data( '_rfwc_gift_recipients', $item_recipients );
+
+			// If recipient count exceeds line item quantity (async cart quantity
+			// update didn't complete), correct the quantity now so the order
+			// totals and ticket generation are correct.
+			if ( count( $item_recipients ) > $item->get_quantity() ) {
+				$item->set_quantity( count( $item_recipients ) );
+			}
 		}
 	}
 
@@ -417,21 +449,6 @@ class RFWC_Blocks_Integration {
 			}
 
 			$existing = $item->get_meta( '_rfwc_gift_recipients', true );
-			$quantity = $item->get_quantity();
-
-			// Check if recipients are already complete (correct count with non-empty data).
-			if ( is_array( $existing ) && count( $existing ) >= $quantity ) {
-				$has_data = false;
-				foreach ( $existing as $r ) {
-					if ( ! empty( $r['email'] ) || ! empty( $r['first_name'] ) ) {
-						$has_data = true;
-						break;
-					}
-				}
-				if ( $has_data ) {
-					continue; // Already has valid data, skip.
-				}
-			}
 
 			// Find matching recipients by product ID.
 			$pid         = $product->get_id();
@@ -445,6 +462,27 @@ class RFWC_Blocks_Integration {
 						$matched_key = $key;
 						break;
 					}
+				}
+			}
+
+			// Determine how many recipients the request says we should have.
+			$request_count = ( null !== $matched_key && is_array( $product_recipients[ $matched_key ] ) )
+				? count( $product_recipients[ $matched_key ] )
+				: 0;
+
+			// Check if recipients are already complete.
+			// Compare against the REQUEST count (not line item quantity, which
+			// may be wrong due to the Block Checkout async quantity issue).
+			if ( is_array( $existing ) && count( $existing ) >= max( $item->get_quantity(), $request_count ) ) {
+				$has_data = false;
+				foreach ( $existing as $r ) {
+					if ( ! empty( $r['email'] ) || ! empty( $r['first_name'] ) ) {
+						$has_data = true;
+						break;
+					}
+				}
+				if ( $has_data ) {
+					continue; // Already has valid data, skip.
 				}
 			}
 
@@ -469,7 +507,16 @@ class RFWC_Blocks_Integration {
 			if ( ! empty( $sanitized ) ) {
 				$item->update_meta_data( '_rfwc_is_gift', 'yes' );
 				$item->update_meta_data( '_rfwc_gift_recipients', $sanitized );
-				$item->save_meta_data();
+
+				// Critical: if the recipient count exceeds the line item quantity
+				// (Block Checkout's async changeCartItemQuantity failed), correct
+				// the quantity to match. The recipient list is the source of truth.
+				if ( count( $sanitized ) > $item->get_quantity() ) {
+					$item->set_quantity( count( $sanitized ) );
+					$order->calculate_totals( false );
+				}
+
+				$item->save();
 				$order_changed = true;
 
 				// Remove matched entry so it's not reused for another item.

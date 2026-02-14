@@ -532,6 +532,13 @@ class RFWC_Gift_Checkout {
 			}
 		}
 
+		// This AJAX handler is only triggered from the gift checkout fields
+		// (add/remove recipient).  Mark the cart item as a gift so that the
+		// enforce_cart_item_quantity_limit hook does not block the update.
+		if ( isset( $cart->cart_contents[ $cart_key ] ) ) {
+			$cart->cart_contents[ $cart_key ]['rfwc_is_gift'] = true;
+		}
+
 		$result = $cart->set_quantity( $cart_key, $quantity, true );
 
 		if ( $result ) {

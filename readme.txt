@@ -5,7 +5,7 @@ Tags: raffle, lottery, woocommerce, giveaway, tickets
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.0.5
+Stable tag: 1.0.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -94,7 +94,14 @@ Every feature listed below is free. No upgrades needed.
 * "Winner Selected" and "Ended" status badges on archive pages.
 * Customizable primary color, badge text, and footer for printable tickets.
 
-**Analytics & Compliance:**
+**Compliance & Legal:**
+
+* Skill-testing question system with configurable question pool (text and multiple choice).
+* Free entry route with "Paid Entry" / "Free Entry" tab interface for jurisdictions requiring "no purchase necessary" alternatives.
+* Per-product compliance overrides to enable or disable skill questions and free entry on individual raffles.
+* Store address auto-replacement in free entry instructions using the `[Your Address]` placeholder.
+
+**Analytics & Reporting:**
 
 * Analytics dashboard showing sales and performance.
 * Activity log tracking ticket generation, winner draws, prize claims, and more.
@@ -240,6 +247,14 @@ Yes. You can customize the primary color, badge text, and footer message in WooC
 
 You can redraw a new winner from the admin panel. The original winner can be marked as unclaimed.
 
+= How do skill-testing questions work? =
+
+Go to WooCommerce > Settings > Raffle > Compliance and enable Skill-Testing Questions. Build a question pool with text or multiple choice questions. When enabled, customers see a randomly selected question on the product page and must answer correctly to add tickets to the cart. Answers are validated server-side with secure hashing. You can also override the global setting per product in the product's Compliance Settings tab.
+
+= What is the free entry route? =
+
+The free entry option adds a "Paid Entry" / "Free Entry" tab interface on the raffle product page. This satisfies "no purchase necessary" requirements in jurisdictions like Canadian provinces. Enable it in WooCommerce > Settings > Raffle > Compliance and write your own instructions. Use the `[Your Address]` placeholder to auto-insert your WooCommerce store address. You can also override this per product.
+
 == Screenshots ==
 
 1. Plugins Settings
@@ -260,6 +275,31 @@ You can redraw a new winner from the admin panel. The original winner can be mar
 16. Pirze claimed.
 
 == Changelog ==
+
+= 1.0.6 =
+Released February 2026.
+
+**New Features:**
+
+* New: Skill-testing question system for Canadian and legal compliance. Configure a global question pool with text and multiple choice questions. Customers must answer correctly before adding raffle tickets to the cart.
+* New: Free entry route with "Paid Entry" / "Free Entry" tab interface on the product page. Meets "no purchase necessary" requirements for jurisdictions that require an alternative entry method.
+* New: Per-product compliance overrides. Enable or disable skill-testing questions and free entry on individual raffle products, with optional custom question pools per product.
+* New: Store address auto-replacement in free entry instructions using the `[Your Address]` placeholder, pulling from WooCommerce store settings.
+
+**Bug Fixes:**
+
+* Fixed cart quantity enforcement when switching from regular purchase to gift at checkout — per-customer limits are now correctly bypassed for gift items.
+* Fixed `get_max_purchase_quantity()` to skip per-customer limit when cart items are flagged as gift, preventing quantity cap from blocking multiple gift recipients.
+* Fixed race condition in Block Checkout where `updateCartQuantity()` could fire before `updateServerData()` completed, causing the gift flag to be missing when the server enforced limits.
+* Fixed gift flag propagation — `handle_gift_data_update()` now sets the `rfwc_is_gift` flag directly on cart item data, not just in the WC session.
+* Fixed classic checkout AJAX handler — gift items are now explicitly flagged before cart quantity update to prevent enforcement hooks from blocking the change.
+* Fixed cart quantity enforcement hooks (`enforce_cart_item_quantity_limit` and `enforce_cart_item_quantity_display`) with WC session fallback for gift data, guarding against race conditions between async API requests.
+* Fixed PHPCS compliance: explicit `esc_attr()` at output point in settings page, collapsed multi-line ternary for proper nonce verification ignore coverage.
+
+**Improvements:**
+
+* Improved gift checkout flow: customers can now start a regular purchase and switch to gift mode at checkout with full support for adding multiple recipients and automatic quantity adjustment.
+* Updated plugin documentation with comprehensive coverage of skill-testing questions, free entry route, shortcodes, per-ticket gift recipients, compliance settings, and all email configurations.
 
 = 1.0.5 =
 Released February 2026.

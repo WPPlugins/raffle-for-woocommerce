@@ -22,6 +22,39 @@
 		 */
 		init: function() {
 			this.initCountdowns();
+			this.initComplianceTabs();
+		},
+
+		/**
+		 * Initialize compliance tab toggle (Paid Entry / Free Entry).
+		 */
+		initComplianceTabs: function() {
+			if ( ! $( '.rfwc-compliance-tabs' ).length ) {
+				return;
+			}
+
+			$( document ).on( 'click', '.rfwc-compliance-tab', function( e ) {
+				e.preventDefault();
+
+				var $tab = $( this );
+				var target = $tab.data( 'tab' );
+				var $container = $tab.closest( '.rfwc-compliance-tabs' );
+
+				if ( ! target || ! $container.length ) {
+					return;
+				}
+
+				// Update active tab.
+				$tab.siblings().removeClass( 'rfwc-compliance-tab--active' );
+				$tab.addClass( 'rfwc-compliance-tab--active' );
+
+				// Show the target panel, hide others.
+				$container.siblings( '.rfwc-compliance-panel' )
+					.removeClass( 'rfwc-compliance-panel--active' );
+
+				$container.siblings( '.rfwc-compliance-panel--' + target )
+					.addClass( 'rfwc-compliance-panel--active' );
+			} );
 		},
 
 		/**
@@ -59,7 +92,8 @@
 			var diff = endTime - now;
 
 			if ( diff <= 0 ) {
-				$countdown.html( '<div class="rfwc-countdown-ended">' + rfwc_params.i18n.ended + '</div>' );
+				var endedText = ( typeof rfwc_params !== 'undefined' && rfwc_params.i18n ) ? rfwc_params.i18n.ended : 'Ended';
+				$countdown.html( '<div class="rfwc-countdown-ended">' + endedText + '</div>' );
 				return true;
 			}
 

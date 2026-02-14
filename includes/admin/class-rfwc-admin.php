@@ -112,10 +112,12 @@ class RFWC_Admin {
 				'rfwc-admin',
 				'rfwc_admin_params',
 				array(
-					'ajax_url'      => admin_url( 'admin-ajax.php' ),
-					'nonce'         => wp_create_nonce( 'rfwc-admin-nonce' ),
-					'dismiss_nonce' => wp_create_nonce( 'rfwc_dismiss_notice' ),
-					'i18n'          => array(
+					'ajax_url'             => admin_url( 'admin-ajax.php' ),
+					'nonce'                => wp_create_nonce( 'rfwc-admin-nonce' ),
+					'dismiss_nonce'        => wp_create_nonce( 'rfwc_dismiss_notice' ),
+					'global_skill_enabled' => get_option( 'rfwc_enable_skill_question', 'no' ),
+					'global_free_enabled'  => get_option( 'rfwc_enable_free_entry', 'no' ),
+					'i18n'                 => array(
 						'confirm_draw' => __( 'Are you sure you want to draw a winner? This action cannot be undone.', 'raffle-for-woocommerce' ),
 					),
 				)
@@ -326,6 +328,110 @@ class RFWC_Admin {
 						),
 						'value'       => $product ? $product->get_meta( '_rfwc_enable_gift', true ) : '',
 						'class'       => 'select short',
+					)
+				);
+
+				woocommerce_wp_select(
+					array(
+						'id'          => '_rfwc_enable_skill_question',
+						'label'       => __( 'Skill question', 'raffle-for-woocommerce' ),
+						'desc_tip'    => true,
+						'description' => __( 'Require a skill-testing question before purchase.', 'raffle-for-woocommerce' ),
+						'options'     => array(
+							''    => __( 'Use global setting', 'raffle-for-woocommerce' ),
+							'yes' => __( 'Yes', 'raffle-for-woocommerce' ),
+							'no'  => __( 'No', 'raffle-for-woocommerce' ),
+						),
+						'value'       => $product ? $product->get_meta( '_rfwc_enable_skill_question', true ) : '',
+						'class'       => 'select short',
+					)
+				);
+
+				woocommerce_wp_select(
+					array(
+						'id'          => '_rfwc_skill_question_source',
+						'label'       => __( 'Question source', 'raffle-for-woocommerce' ),
+						'desc_tip'    => true,
+						'description' => __( 'Use the global question pool or define a custom question for this product.', 'raffle-for-woocommerce' ),
+						'options'     => array(
+							'global' => __( 'Use global pool', 'raffle-for-woocommerce' ),
+							'custom' => __( 'Custom question', 'raffle-for-woocommerce' ),
+						),
+						'value'       => $product ? ( $product->get_meta( '_rfwc_skill_question_source', true ) ?: 'global' ) : 'global',
+						'class'       => 'select short',
+					)
+				);
+
+				woocommerce_wp_textarea_input(
+					array(
+						'id'          => '_rfwc_skill_question',
+						'label'       => __( 'Custom question', 'raffle-for-woocommerce' ),
+						'desc_tip'    => true,
+						'description' => __( 'The question text shown to customers.', 'raffle-for-woocommerce' ),
+						'value'       => $product ? $product->get_meta( '_rfwc_skill_question', true ) : '',
+						'placeholder' => __( 'e.g., What is 12 + 7?', 'raffle-for-woocommerce' ),
+					)
+				);
+
+				woocommerce_wp_select(
+					array(
+						'id'          => '_rfwc_skill_question_type',
+						'label'       => __( 'Question type', 'raffle-for-woocommerce' ),
+						'desc_tip'    => true,
+						'description' => __( 'Text requires the customer to type the answer. Multiple choice shows radio buttons.', 'raffle-for-woocommerce' ),
+						'options'     => array(
+							'text'            => __( 'Text', 'raffle-for-woocommerce' ),
+							'multiple_choice' => __( 'Multiple Choice', 'raffle-for-woocommerce' ),
+						),
+						'value'       => $product ? ( $product->get_meta( '_rfwc_skill_question_type', true ) ?: 'text' ) : 'text',
+						'class'       => 'select short',
+					)
+				);
+
+				woocommerce_wp_text_input(
+					array(
+						'id'          => '_rfwc_skill_answer',
+						'label'       => __( 'Correct answer', 'raffle-for-woocommerce' ),
+						'desc_tip'    => true,
+						'description' => __( 'The correct answer (case-insensitive for text type).', 'raffle-for-woocommerce' ),
+						'value'       => $product ? $product->get_meta( '_rfwc_skill_answer', true ) : '',
+					)
+				);
+
+				woocommerce_wp_textarea_input(
+					array(
+						'id'          => '_rfwc_skill_choices',
+						'label'       => __( 'MC choices', 'raffle-for-woocommerce' ),
+						'desc_tip'    => true,
+						'description' => __( 'One choice per line. Include the correct answer.', 'raffle-for-woocommerce' ),
+						'value'       => $product ? $product->get_meta( '_rfwc_skill_choices', true ) : '',
+						'placeholder' => "19\n21\n25\n30",
+					)
+				);
+
+				woocommerce_wp_select(
+					array(
+						'id'          => '_rfwc_enable_free_entry',
+						'label'       => __( 'Free entry route', 'raffle-for-woocommerce' ),
+						'desc_tip'    => true,
+						'description' => __( 'Show a free entry option on the product page.', 'raffle-for-woocommerce' ),
+						'options'     => array(
+							''    => __( 'Use global setting', 'raffle-for-woocommerce' ),
+							'yes' => __( 'Yes', 'raffle-for-woocommerce' ),
+							'no'  => __( 'No', 'raffle-for-woocommerce' ),
+						),
+						'value'       => $product ? $product->get_meta( '_rfwc_enable_free_entry', true ) : '',
+						'class'       => 'select short',
+					)
+				);
+
+				woocommerce_wp_textarea_input(
+					array(
+						'id'          => '_rfwc_free_entry_text',
+						'label'       => __( 'Free entry instructions', 'raffle-for-woocommerce' ),
+						'desc_tip'    => true,
+						'description' => __( 'Custom instructions for free entry. Leave empty to use the global default.', 'raffle-for-woocommerce' ),
+						'value'       => $product ? $product->get_meta( '_rfwc_free_entry_text', true ) : '',
 					)
 				);
 				?>
@@ -582,6 +688,12 @@ class RFWC_Admin {
 			'_rfwc_enable_gift',
 			'_rfwc_number_of_winners',
 			'_rfwc_prize_type',
+			'_rfwc_enable_skill_question',
+			'_rfwc_skill_question_source',
+			'_rfwc_skill_question',
+			'_rfwc_skill_question_type',
+			'_rfwc_skill_answer',
+			'_rfwc_enable_free_entry',
 		);
 
 		foreach ( $fields as $field ) {
@@ -644,6 +756,18 @@ class RFWC_Admin {
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing
 		$auto_fulfill = isset( $_POST['_rfwc_auto_fulfill'] ) ? 'yes' : 'no';
 		$product->update_meta_data( '_rfwc_auto_fulfill', $auto_fulfill );
+
+		// Handle textarea fields for compliance.
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing
+		if ( isset( $_POST['_rfwc_skill_choices'] ) ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing
+			$product->update_meta_data( '_rfwc_skill_choices', sanitize_textarea_field( wp_unslash( $_POST['_rfwc_skill_choices'] ) ) );
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing
+		if ( isset( $_POST['_rfwc_free_entry_text'] ) ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing
+			$product->update_meta_data( '_rfwc_free_entry_text', sanitize_textarea_field( wp_unslash( $_POST['_rfwc_free_entry_text'] ) ) );
+		}
 
 		// Handle prize products array.
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- WooCommerce handles nonce verification.

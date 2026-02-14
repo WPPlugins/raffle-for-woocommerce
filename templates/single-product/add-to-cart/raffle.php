@@ -80,10 +80,83 @@ if ( 'unlimited' !== $available ) {
 	$max_qty = min( $max_qty, (int) $available );
 }
 
+// Compliance features.
+$skill_question_enabled = $product->is_skill_question_enabled();
+$free_entry_enabled     = $product->is_free_entry_enabled();
+$show_compliance_tabs   = $skill_question_enabled || $free_entry_enabled;
+
+// Get skill question data if enabled.
+$question_data = null;
+if ( $skill_question_enabled ) {
+	$question_data = $product->get_skill_question_data();
+}
+
 echo wc_get_stock_html( $product ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-?>
+
+// Show tabs only when free entry is enabled (need a way to toggle between paid/free).
+if ( $free_entry_enabled ) : ?>
+	<div class="rfwc-compliance-tabs">
+		<button type="button" class="rfwc-compliance-tab rfwc-compliance-tab--active" data-tab="paid">
+			<?php esc_html_e( 'Paid Entry', 'raffle-for-woocommerce' ); ?>
+		</button>
+		<button type="button" class="rfwc-compliance-tab" data-tab="free">
+			<?php esc_html_e( 'Free Entry', 'raffle-for-woocommerce' ); ?>
+		</button>
+	</div>
+<?php endif; ?>
+
+<?php
+// Show notice outside panels when there are no tabs (skill question only, no free entry).
+if ( $skill_question_enabled && $question_data && ! $free_entry_enabled ) : ?>
+	<p class="rfwc-compliance-notice">
+		<span class="rfwc-required-indicator" aria-hidden="true">*</span>
+		<?php esc_html_e( 'Answering the skill-testing question correctly is required to participate.', 'raffle-for-woocommerce' ); ?>
+	</p>
+<?php endif; ?>
+
+<?php if ( $free_entry_enabled ) : ?>
+	<div class="rfwc-compliance-panel rfwc-compliance-panel--paid rfwc-compliance-panel--active">
+
+	<?php
+	// Show notice inside paid panel so it doesn't appear on the Free Entry tab.
+	if ( $skill_question_enabled && $question_data ) : ?>
+		<p class="rfwc-compliance-notice">
+			<span class="rfwc-required-indicator" aria-hidden="true">*</span>
+			<?php esc_html_e( 'Answering the skill-testing question correctly is required to participate.', 'raffle-for-woocommerce' ); ?>
+		</p>
+	<?php endif; ?>
+
+<?php endif; ?>
 
 <form class="cart" action="<?php echo esc_url( apply_filters( 'woocommerce_add_to_cart_form_action', $product->get_permalink() ) ); ?>" method="post" enctype="multipart/form-data">
+
+	<?php if ( $skill_question_enabled && $question_data ) : ?>
+		<div class="rfwc-skill-question">
+			<p class="rfwc-skill-question-text"><?php echo esc_html( $question_data['question'] ); ?></p>
+
+			<?php if ( 'multiple_choice' === $question_data['type'] && ! empty( $question_data['choices'] ) ) : ?>
+				<?php
+				// Parse choices and shuffle them.
+				$choices = array_filter( array_map( 'trim', explode( "\n", $question_data['choices'] ) ) );
+				shuffle( $choices );
+				?>
+				<div class="rfwc-skill-choices">
+					<?php foreach ( $choices as $choice ) : ?>
+						<label class="rfwc-skill-choice">
+							<input type="radio" name="rfwc_skill_answer" value="<?php echo esc_attr( $choice ); ?>" required />
+							<span><?php echo esc_html( $choice ); ?></span>
+						</label>
+					<?php endforeach; ?>
+				</div>
+			<?php else : ?>
+				<input type="text" name="rfwc_skill_answer" class="rfwc-skill-answer-input" placeholder="<?php esc_attr_e( 'Your answer', 'raffle-for-woocommerce' ); ?>" autocomplete="off" required />
+			<?php endif; ?>
+
+			<?php // Hidden field: hashed correct answer so actual answer is never in page source. ?>
+			<input type="hidden" name="rfwc_skill_expected" value="<?php echo esc_attr( wp_hash( strtolower( trim( $question_data['answer'] ) ) ) ); ?>" />
+		</div>
+	<?php endif; ?>
+
 	<?php do_action( 'woocommerce_before_add_to_cart_quantity' ); ?>
 
 	<?php
@@ -130,3 +203,16 @@ echo wc_get_stock_html( $product ); // phpcs:ignore WordPress.Security.EscapeOut
 		</span>
 	<?php endif; ?>
 </form>
+
+<?php if ( $free_entry_enabled ) : ?>
+	</div><!-- .rfwc-compliance-panel--paid -->
+
+	<div class="rfwc-compliance-panel rfwc-compliance-panel--free">
+		<div class="rfwc-free-entry-info">
+			<h4 class="rfwc-free-entry-title"><?php esc_html_e( 'Free Entry', 'raffle-for-woocommerce' ); ?></h4>
+			<div class="rfwc-free-entry-text">
+				<?php echo wp_kses_post( wpautop( $product->get_free_entry_text() ) ); ?>
+			</div>
+		</div>
+	</div><!-- .rfwc-compliance-panel--free -->
+<?php endif; ?>

@@ -159,6 +159,16 @@ class RFWC_Ticket_Generator {
 			// Fall back to order-level gift data if no per-ticket data exists.
 			$is_gift = $has_per_ticket || $order_is_gift;
 
+			// Safety net: if the recipient list has more entries than the line
+			// item quantity (can happen when Block Checkout's async cart quantity
+			// update didn't complete), trust the recipient count as the source
+			// of truth for gift purchases and correct the line item quantity.
+			if ( $has_per_ticket && count( $item_recipients ) > $quantity ) {
+				$quantity = count( $item_recipients );
+				$item->set_quantity( $quantity );
+				$item->save();
+			}
+
 			// Generate tickets for each quantity.
 			for ( $i = 0; $i < $quantity; $i++ ) {
 				$ticket_number = $this->generate_ticket_number( $raffle_id, $product );

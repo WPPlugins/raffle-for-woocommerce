@@ -66,6 +66,35 @@
     }
   }
 
+  /**
+   * Toggle compliance field visibility in the product editor.
+   *
+   * Shows/hides fields based on the skill question enable, source, and type dropdowns.
+   */
+  function toggleComplianceFields() {
+    var skillEnabled = $("#_rfwc_enable_skill_question").val();
+    var isSkillOn = skillEnabled === "yes" || (skillEnabled === "" && rfwc_admin_params.global_skill_enabled === "yes");
+
+    // Question source, custom fields — only show when skill question is on.
+    $("#_rfwc_skill_question_source").closest(".form-field").toggle(isSkillOn);
+
+    var source = $("#_rfwc_skill_question_source").val();
+    var isCustom = isSkillOn && source === "custom";
+
+    $("#_rfwc_skill_question").closest(".form-field").toggle(isCustom);
+    $("#_rfwc_skill_question_type").closest(".form-field").toggle(isCustom);
+    $("#_rfwc_skill_answer").closest(".form-field").toggle(isCustom);
+
+    var questionType = $("#_rfwc_skill_question_type").val();
+    var showChoices = isCustom && questionType === "multiple_choice";
+    $("#_rfwc_skill_choices").closest(".form-field").toggle(showChoices);
+
+    // Free entry text — only show when free entry is not "no".
+    var freeEnabled = $("#_rfwc_enable_free_entry").val();
+    var isFreeOn = freeEnabled === "yes" || (freeEnabled === "" && rfwc_admin_params.global_free_enabled === "yes");
+    $("#_rfwc_free_entry_text").closest(".form-field").toggle(isFreeOn);
+  }
+
   var RFWAdmin = {
     init: function () {
       this.bindEvents();
@@ -73,6 +102,8 @@
       this.initDatePickers();
       this.initPrizeTypeToggle();
       this.initPrizeTiers();
+      this.initComplianceFields();
+      this.initQuestionPoolRepeater();
     },
 
     bindEvents: function () {
@@ -99,6 +130,15 @@
       });
 
       $(document).on("click", ".rfwc-draw-winner", this.onDrawWinner);
+
+      // Compliance field toggles in product editor.
+      $(document).on(
+        "change",
+        "#_rfwc_enable_skill_question, #_rfwc_skill_question_source, #_rfwc_skill_question_type, #_rfwc_enable_free_entry",
+        function () {
+          toggleComplianceFields();
+        }
+      );
     },
 
     initProductType: function () {
@@ -127,6 +167,44 @@
       if ($numWinners.length) {
         updatePrizeTiers($numWinners.val());
       }
+    },
+
+    initComplianceFields: function () {
+      // Initialize compliance field visibility on page load.
+      if ($("#_rfwc_enable_skill_question").length) {
+        toggleComplianceFields();
+      }
+    },
+
+    initQuestionPoolRepeater: function () {
+      var $wrapper = $(".rfwc-question-pool-wrapper");
+      if (!$wrapper.length) {
+        return;
+      }
+
+      var questionIndex =
+        $wrapper.find(".rfwc-question-pool-item").length;
+
+      // Add question button.
+      $wrapper.on("click", ".rfwc-add-question", function () {
+        var template = $("#tmpl-rfwc-question-pool-item").html();
+        template = template.replace(/\{\{INDEX\}\}/g, questionIndex);
+        $wrapper.find(".rfwc-question-pool-items").append(template);
+        questionIndex++;
+      });
+
+      // Remove question button.
+      $wrapper.on("click", ".rfwc-remove-question", function () {
+        $(this).closest(".rfwc-question-pool-item").remove();
+      });
+
+      // Toggle MC choices visibility per question type.
+      $wrapper.on("change", ".rfwc-question-type-select", function () {
+        var $choicesWrap = $(this)
+          .closest(".rfwc-question-pool-item")
+          .find(".rfwc-question-choices-wrap");
+        $choicesWrap.toggle($(this).val() === "multiple_choice");
+      });
     },
 
     onProductTypeChange: function () {

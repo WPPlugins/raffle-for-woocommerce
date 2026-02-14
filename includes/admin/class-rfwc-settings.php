@@ -30,6 +30,9 @@ class RFWC_Settings {
 		add_action( 'woocommerce_settings_tabs_raffle', array( $this, 'settings_tab_content' ) );
 		add_action( 'woocommerce_update_options_raffle', array( $this, 'save_settings' ) );
 		add_action( 'woocommerce_sections_raffle', array( $this, 'output_sections' ) );
+
+		// Custom field type for the question pool repeater.
+		add_action( 'woocommerce_admin_field_rfwc_question_pool', array( $this, 'output_question_pool_field' ) );
 	}
 
 	/**
@@ -57,6 +60,7 @@ class RFWC_Settings {
 			''             => __( 'General', 'raffle-for-woocommerce' ),
 			'tickets'      => __( 'Tickets', 'raffle-for-woocommerce' ),
 			'display'      => __( 'Display', 'raffle-for-woocommerce' ),
+			'compliance'   => __( 'Compliance', 'raffle-for-woocommerce' ),
 			'print_ticket' => __( 'Print Ticket', 'raffle-for-woocommerce' ),
 			'emails'       => __( 'Emails', 'raffle-for-woocommerce' ),
 		);
@@ -123,6 +127,49 @@ class RFWC_Settings {
 		$settings = $this->get_settings( $current_section );
 
 		WC_Admin_Settings::save_fields( $settings );
+
+		// Handle custom question pool save for the compliance section.
+		if ( 'compliance' === $current_section ) {
+			$this->save_question_pool();
+		}
+	}
+
+	/**
+	 * Save the question pool repeater data.
+	 *
+	 * @since 1.7.0
+	 */
+	private function save_question_pool() {
+		$pool = array();
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- WooCommerce handles nonce verification.
+		if ( isset( $_POST['rfwc_question_pool'] ) && is_array( $_POST['rfwc_question_pool'] ) ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+			$raw_pool = wp_unslash( $_POST['rfwc_question_pool'] );
+
+			foreach ( $raw_pool as $item ) {
+				$question = isset( $item['question'] ) ? sanitize_text_field( $item['question'] ) : '';
+				$type     = isset( $item['type'] ) && 'multiple_choice' === $item['type'] ? 'multiple_choice' : 'text';
+				$answer   = isset( $item['answer'] ) ? sanitize_text_field( $item['answer'] ) : '';
+				$choices  = '';
+
+				if ( 'multiple_choice' === $type && isset( $item['choices'] ) ) {
+					$choices = sanitize_textarea_field( $item['choices'] );
+				}
+
+				// Only save entries that have both a question and an answer.
+				if ( '' !== $question && '' !== $answer ) {
+					$pool[] = array(
+						'question' => $question,
+						'type'     => $type,
+						'answer'   => $answer,
+						'choices'  => $choices,
+					);
+				}
+			}
+		}
+
+		update_option( 'rfwc_skill_question_pool', $pool );
 	}
 
 	/**
@@ -141,6 +188,10 @@ class RFWC_Settings {
 
 			case 'display':
 				$settings = $this->get_display_settings();
+				break;
+
+			case 'compliance':
+				$settings = $this->get_compliance_settings();
 				break;
 
 			case 'print_ticket':
@@ -448,6 +499,165 @@ class RFWC_Settings {
 				'id'   => 'rfwc_print_ticket_options',
 			),
 		);
+	}
+
+	/**
+	 * Get compliance settings.
+	 *
+	 * @since 1.7.0
+	 *
+	 * @return array Settings.
+	 */
+	private function get_compliance_settings() {
+		return array(
+			array(
+				'title' => __( 'Skill-Testing Question', 'raffle-for-woocommerce' ),
+				'type'  => 'title',
+				'desc'  => __( 'Require customers to answer a skill-testing question before adding raffle tickets to cart. This is a legal requirement in some jurisdictions.', 'raffle-for-woocommerce' ),
+				'id'    => 'rfwc_skill_question_options',
+			),
+
+			array(
+				'title'    => __( 'Enable Skill Question', 'raffle-for-woocommerce' ),
+				'desc'     => __( 'Require a skill-testing question before purchase', 'raffle-for-woocommerce' ),
+				'id'       => 'rfwc_enable_skill_question',
+				'default'  => 'no',
+				'type'     => 'checkbox',
+				'desc_tip' => __( 'When enabled, customers must correctly answer a question before they can add raffle tickets to cart.', 'raffle-for-woocommerce' ),
+			),
+
+			array(
+				'title' => __( 'Question Pool', 'raffle-for-woocommerce' ),
+				'desc'  => __( 'Add one or more questions. A random question is shown to customers on each page load.', 'raffle-for-woocommerce' ),
+				'id'    => 'rfwc_skill_question_pool',
+				'type'  => 'rfwc_question_pool',
+			),
+
+			array(
+				'type' => 'sectionend',
+				'id'   => 'rfwc_skill_question_options',
+			),
+
+			array(
+				'title' => __( 'Free Entry Route', 'raffle-for-woocommerce' ),
+				'type'  => 'title',
+				'desc'  => __( 'Provide a "no purchase necessary" alternative entry method as required by UK regulations.', 'raffle-for-woocommerce' ),
+				'id'    => 'rfwc_free_entry_options',
+			),
+
+			array(
+				'title'    => __( 'Enable Free Entry', 'raffle-for-woocommerce' ),
+				'desc'     => __( 'Show a free entry route on raffle product pages', 'raffle-for-woocommerce' ),
+				'id'       => 'rfwc_enable_free_entry',
+				'default'  => 'no',
+				'type'     => 'checkbox',
+				'desc_tip' => __( 'When enabled, customers will see a tab to switch between paid entry and free entry instructions.', 'raffle-for-woocommerce' ),
+			),
+
+			array(
+				'title'    => __( 'Free Entry Instructions', 'raffle-for-woocommerce' ),
+				'desc'     => __( 'Default instructions shown to customers for the free entry route. Use [Your Address] as a placeholder — it will be replaced with your WooCommerce store address automatically. Basic HTML is allowed.', 'raffle-for-woocommerce' ),
+				'id'       => 'rfwc_free_entry_text',
+				'default'  => __( 'To enter for free, send a postcard with your name, email address, and the raffle name to: [Your Address]. One entry per person. Entries must be received before the raffle end date.', 'raffle-for-woocommerce' ),
+				'type'     => 'textarea',
+				'css'      => 'width: 100%; height: 120px;',
+				'desc_tip' => __( 'This text is displayed when the customer selects the Free Entry tab. Can be overridden per product.', 'raffle-for-woocommerce' ),
+			),
+
+			array(
+				'type' => 'sectionend',
+				'id'   => 'rfwc_free_entry_options',
+			),
+		);
+	}
+
+	/**
+	 * Output the question pool repeater field for WooCommerce settings.
+	 *
+	 * @since 1.7.0
+	 *
+	 * @param array $value Field data from the settings array.
+	 */
+	public function output_question_pool_field( $value ) {
+		$pool = get_option( 'rfwc_skill_question_pool', array() );
+		if ( ! is_array( $pool ) ) {
+			$pool = array();
+		}
+
+		$field_id = esc_attr( $value['id'] );
+		?>
+		<tr valign="top">
+			<th scope="row" class="titledesc">
+				<label><?php echo esc_html( $value['title'] ); ?></label>
+			</th>
+			<td class="forminp">
+				<div id="<?php echo esc_attr( $field_id ); ?>_wrapper" class="rfwc-question-pool-wrapper">
+					<div class="rfwc-question-pool-items">
+						<?php
+						if ( ! empty( $pool ) ) {
+							foreach ( $pool as $index => $item ) {
+								$this->render_question_pool_item( $index, $item );
+							}
+						}
+						?>
+					</div>
+					<button type="button" class="button rfwc-add-question" style="margin-top: 10px;">
+						<?php esc_html_e( '+ Add Question', 'raffle-for-woocommerce' ); ?>
+					</button>
+					<?php if ( $value['desc'] ) : ?>
+						<p class="description"><?php echo esc_html( $value['desc'] ); ?></p>
+					<?php endif; ?>
+				</div>
+
+				<script type="text/html" id="tmpl-rfwc-question-pool-item">
+					<?php $this->render_question_pool_item( '{{INDEX}}', array() ); ?>
+				</script>
+			</td>
+		</tr>
+		<?php
+	}
+
+	/**
+	 * Render a single question pool item row.
+	 *
+	 * @since 1.7.0
+	 *
+	 * @param int|string $index Index of the item.
+	 * @param array      $item  Item data with question, type, answer, choices.
+	 */
+	private function render_question_pool_item( $index, $item ) {
+		$question = isset( $item['question'] ) ? $item['question'] : '';
+		$type     = isset( $item['type'] ) ? $item['type'] : 'text';
+		$answer   = isset( $item['answer'] ) ? $item['answer'] : '';
+		$choices  = isset( $item['choices'] ) ? $item['choices'] : '';
+		?>
+		<div class="rfwc-question-pool-item" style="border: 1px solid #dcdcde; padding: 12px; margin-bottom: 10px; border-radius: 4px; background: #f9f9f9;">
+			<div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 8px;">
+				<strong style="color: #1d2327;"><?php esc_html_e( 'Question', 'raffle-for-woocommerce' ); ?></strong>
+				<button type="button" class="button-link rfwc-remove-question" style="color: #b32d2e; text-decoration: none;">
+					<?php esc_html_e( 'Remove', 'raffle-for-woocommerce' ); ?>
+				</button>
+			</div>
+			<p>
+				<input type="text" name="rfwc_question_pool[<?php echo esc_attr( $index ); ?>][question]" value="<?php echo esc_attr( $question ); ?>" style="width: 100%;" placeholder="<?php esc_attr_e( 'e.g., What is 12 + 7?', 'raffle-for-woocommerce' ); ?>" />
+			</p>
+			<p>
+				<label><?php esc_html_e( 'Answer Type', 'raffle-for-woocommerce' ); ?></label><br>
+				<select name="rfwc_question_pool[<?php echo esc_attr( $index ); ?>][type]" class="rfwc-question-type-select" style="width: 200px;">
+					<option value="text" <?php selected( $type, 'text' ); ?>><?php esc_html_e( 'Text', 'raffle-for-woocommerce' ); ?></option>
+					<option value="multiple_choice" <?php selected( $type, 'multiple_choice' ); ?>><?php esc_html_e( 'Multiple Choice', 'raffle-for-woocommerce' ); ?></option>
+				</select>
+			</p>
+			<p>
+				<label><?php esc_html_e( 'Correct Answer', 'raffle-for-woocommerce' ); ?></label><br>
+				<input type="text" name="rfwc_question_pool[<?php echo esc_attr( $index ); ?>][answer]" value="<?php echo esc_attr( $answer ); ?>" style="width: 100%;" placeholder="<?php esc_attr_e( 'e.g., 19', 'raffle-for-woocommerce' ); ?>" />
+			</p>
+			<p class="rfwc-question-choices-wrap" style="<?php echo 'multiple_choice' !== $type ? 'display: none;' : ''; ?>">
+				<label><?php esc_html_e( 'Choices (one per line, include the correct answer)', 'raffle-for-woocommerce' ); ?></label><br>
+				<textarea name="rfwc_question_pool[<?php echo esc_attr( $index ); ?>][choices]" rows="4" style="width: 100%;" placeholder="<?php esc_attr_e( "19\n21\n25\n30", 'raffle-for-woocommerce' ); ?>"><?php echo esc_textarea( $choices ); ?></textarea>
+			</p>
+		</div>
+		<?php
 	}
 
 	/**

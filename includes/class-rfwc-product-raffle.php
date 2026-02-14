@@ -306,24 +306,68 @@ class RFWC_Product_Raffle extends WC_Product {
 	/**
 	 * Get the maximum quantity purchasable at once.
 	 *
-	 * Overrides WC_Product to enforce raffle ticket availability on the cart page,
-	 * Block Cart, and Block Checkout (via the Store API).
+	 * Overrides WC_Product to enforce raffle ticket limits on the product page,
+	 * classic cart, Block Cart, and Block Checkout (via the Store API).
 	 *
-	 * Returns the product-level cap (available tickets) — NOT the per-customer
-	 * limit. Per-customer limits are enforced server-side by validate_add_to_cart()
-	 * and validate_cart_update() in RFWC_Loader, which correctly distinguish
-	 * between gift and non-gift purchases. The product page template already
-	 * sets a tighter max_value on the quantity input for non-gift purchases.
+	 * Returns the tightest constraint among: available tickets and per-customer
+	 * max. The per-customer limit is included here because the Block Cart and
+	 * Block Checkout read this value to set the quantity input controls — the
+	 * classic `woocommerce_update_cart_validation` filter does not fire in the
+	 * blocks-based cart. Gift purchases use separate cart items, so they each
+	 * get their own quantity capped at this same value, which is correct
+	 * (1 ticket per recipient).
 	 *
 	 * @since 1.0.5
 	 *
 	 * @return int Max quantity or -1 for unlimited.
 	 */
 	public function get_max_purchase_quantity() {
-		$available = $this->get_available_tickets();
+		$limits = array();
 
+		// Ticket availability cap.
+		$available = $this->get_available_tickets();
 		if ( 'unlimited' !== $available ) {
-			return max( 1, (int) $available );
+			$limits[] = max( 1, (int) $available );
+		}
+
+		// Check if any cart item for this product is currently flagged as a
+		// gift.  When the customer toggles gift mode at checkout (rather than
+		// on the product page), the cart item's rfwc_is_gift flag is set by
+		// handle_gift_data_update().  Gift items should not be capped by the
+		// per-customer limit because each ticket goes to a different person.
+		$is_gift_in_cart = false;
+		if ( WC()->cart ) {
+			foreach ( WC()->cart->get_cart() as $cart_key => $cart_item ) {
+				if ( isset( $cart_item['product_id'] ) && (int) $cart_item['product_id'] === $this->get_id() && ! empty( $cart_item['rfwc_is_gift'] ) ) {
+					$is_gift_in_cart = true;
+					break;
+				}
+			}
+
+			// Fallback: check WC session for gift data (race-condition guard).
+			if ( ! $is_gift_in_cart && WC()->session ) {
+				$gift_data = WC()->session->get( 'rfwc_gift_data' );
+				if ( ! empty( $gift_data['isGift'] ) && ! empty( $gift_data['recipients'] ) ) {
+					foreach ( WC()->cart->get_cart() as $cart_key => $cart_item ) {
+						if ( isset( $cart_item['product_id'] ) && (int) $cart_item['product_id'] === $this->get_id() && isset( $gift_data['recipients'][ $cart_key ] ) ) {
+							$is_gift_in_cart = true;
+							break;
+						}
+					}
+				}
+			}
+		}
+
+		// Per-customer max cap (skip for gift items).
+		if ( ! $is_gift_in_cart ) {
+			$max_per_customer = $this->get_max_tickets_per_customer();
+			if ( $max_per_customer > 0 ) {
+				$limits[] = $max_per_customer;
+			}
+		}
+
+		if ( ! empty( $limits ) ) {
+			return min( $limits );
 		}
 
 		return -1;
@@ -788,6 +832,167 @@ class RFWC_Product_Raffle extends WC_Product {
 
 		$sold = $this->get_tickets_sold();
 		return min( 100, round( ( $sold / $total ) * 100 ) );
+	}
+
+	/**
+	 * Check if skill-testing question is enabled for this raffle.
+	 *
+	 * @since 1.7.0
+	 *
+	 * @return bool True if enabled.
+	 */
+	public function is_skill_question_enabled() {
+		$product_setting = $this->get_meta( '_rfwc_enable_skill_question', true );
+
+		// Default to global setting if not set on product.
+		if ( '' === $product_setting ) {
+			return 'yes' === get_option( 'rfwc_enable_skill_question', 'no' );
+		}
+
+		return 'yes' === $product_setting;
+	}
+
+	/**
+	 * Get skill question data for this raffle.
+	 *
+	 * Returns an array with question, type, answer, and choices.
+	 * If the product uses the global pool, a random question is selected.
+	 * If the product has a custom question, that is returned.
+	 *
+	 * @since 1.7.0
+	 *
+	 * @return array|null Question data or null if none available.
+	 */
+	public function get_skill_question_data() {
+		$source = $this->get_meta( '_rfwc_skill_question_source', true );
+
+		if ( 'custom' === $source ) {
+			$question = $this->get_meta( '_rfwc_skill_question', true );
+			$answer   = $this->get_meta( '_rfwc_skill_answer', true );
+
+			if ( '' === $question || '' === $answer ) {
+				return null;
+			}
+
+			return array(
+				'question' => $question,
+				'type'     => $this->get_meta( '_rfwc_skill_question_type', true ) ?: 'text',
+				'answer'   => $answer,
+				'choices'  => $this->get_meta( '_rfwc_skill_choices', true ) ?: '',
+			);
+		}
+
+		// Default: use global pool.
+		$pool = get_option( 'rfwc_skill_question_pool', array() );
+
+		if ( ! is_array( $pool ) || empty( $pool ) ) {
+			return null;
+		}
+
+		// Pick a random question from the pool.
+		$index = wp_rand( 0, count( $pool ) - 1 );
+		return $pool[ $index ];
+	}
+
+	/**
+	 * Validate a submitted skill question answer.
+	 *
+	 * The expected answer is passed as a wp_hash() of the correct answer, so the
+	 * actual answer is never exposed in page source. We hash the submitted answer
+	 * the same way and compare.
+	 *
+	 * @since 1.7.0
+	 *
+	 * @param string $submitted       The customer's submitted answer.
+	 * @param string $expected_hash   The hashed correct answer from the hidden field.
+	 * @return bool True if the answer is correct.
+	 */
+	public function validate_skill_answer( $submitted, $expected_hash ) {
+		if ( '' === $submitted || '' === $expected_hash ) {
+			return false;
+		}
+
+		// Normalize: trim and lowercase for case-insensitive comparison.
+		$normalized = strtolower( trim( $submitted ) );
+		$hash       = wp_hash( $normalized );
+
+		return hash_equals( $expected_hash, $hash );
+	}
+
+	/**
+	 * Check if free entry route is enabled for this raffle.
+	 *
+	 * @since 1.7.0
+	 *
+	 * @return bool True if enabled.
+	 */
+	public function is_free_entry_enabled() {
+		$product_setting = $this->get_meta( '_rfwc_enable_free_entry', true );
+
+		// Default to global setting if not set on product.
+		if ( '' === $product_setting ) {
+			return 'yes' === get_option( 'rfwc_enable_free_entry', 'no' );
+		}
+
+		return 'yes' === $product_setting;
+	}
+
+	/**
+	 * Get free entry instructions text for this raffle.
+	 *
+	 * @since 1.7.0
+	 *
+	 * @return string Instructions text (may contain basic HTML).
+	 */
+	public function get_free_entry_text() {
+		$text = $this->get_meta( '_rfwc_free_entry_text', true );
+
+		if ( '' === $text ) {
+			// Fall back to global default.
+			$text = get_option(
+				'rfwc_free_entry_text',
+				__( 'To enter for free, send a postcard with your name, email address, and the raffle name to: [Your Address]. One entry per person. Entries must be received before the raffle end date.', 'raffle-for-woocommerce' )
+			);
+		}
+
+		// Replace [Your Address] placeholder with the WooCommerce store address.
+		if ( false !== strpos( $text, '[Your Address]' ) ) {
+			$text = str_replace( '[Your Address]', $this->get_store_address_string(), $text );
+		}
+
+		return $text;
+	}
+
+	/**
+	 * Build a formatted store address string from WooCommerce settings.
+	 *
+	 * @since 1.7.0
+	 *
+	 * @return string The formatted store address, or the placeholder if unavailable.
+	 */
+	private function get_store_address_string() {
+		$parts = array_filter(
+			array(
+				get_option( 'woocommerce_store_address', '' ),
+				get_option( 'woocommerce_store_address_2', '' ),
+				get_option( 'woocommerce_store_city', '' ),
+				get_option( 'woocommerce_store_postcode', '' ),
+			)
+		);
+
+		// Add country/state.
+		$country = get_option( 'woocommerce_default_country', '' );
+		if ( $country ) {
+			$country_parts = explode( ':', $country );
+			$country_name  = WC()->countries ? WC()->countries->get_countries()[ $country_parts[0] ] ?? $country_parts[0] : $country_parts[0];
+			$parts[]       = $country_name;
+		}
+
+		if ( empty( $parts ) ) {
+			return '[Your Address]';
+		}
+
+		return implode( ', ', $parts );
 	}
 
 	/**

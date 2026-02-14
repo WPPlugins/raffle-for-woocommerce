@@ -364,11 +364,12 @@
 		var firstInput = newSet.querySelector( 'input' );
 		if ( firstInput ) firstInput.focus();
 
-		// Update cart quantity to match new recipient count.
-		updateCartQuantity( cartKey, newIndex + 1 );
-
-		// Sync immediately on structural changes (don't debounce).
-		updateServerData();
+		// Sync gift data to server FIRST so the gift flag is set on the
+		// cart item before the quantity update arrives.  This prevents the
+		// per-customer enforcement hook from blocking the increase.
+		updateServerData().then( function() {
+			updateCartQuantity( cartKey, newIndex + 1 );
+		} );
 	}
 
 	/**
@@ -399,12 +400,11 @@
 		// Update remove buttons.
 		updateRemoveButtons( group );
 
-		// Update cart quantity to match new recipient count.
+		// Sync gift data to server first, then update cart quantity.
 		var newCount = recipientsData[ cartKey ].length;
-		updateCartQuantity( cartKey, newCount );
-
-		// Sync immediately on structural changes (don't debounce).
-		updateServerData();
+		updateServerData().then( function() {
+			updateCartQuantity( cartKey, newCount );
+		} );
 	}
 
 	/**
@@ -682,6 +682,50 @@
 	}
 
 	/**
+	 * Verify that the WooCommerce cart item quantities match the recipient
+	 * counts in recipientsData. If they don't, force an update and wait.
+	 *
+	 * This is the JS-level safety net for the async changeCartItemQuantity
+	 * issue: the cart quantity may not have been updated when a recipient was
+	 * added/removed, so we check and correct right before Place Order.
+	 *
+	 * @return {Promise} Resolves when all cart quantities are correct.
+	 */
+	function verifyCartQuantities() {
+		if ( ! window.wp || ! window.wp.data ) {
+			return Promise.resolve();
+		}
+
+		var select   = window.wp.data.select( 'wc/store/cart' );
+		var dispatch = window.wp.data.dispatch( 'wc/store/cart' );
+		if ( ! select || ! dispatch || typeof dispatch.changeCartItemQuantity !== 'function' ) {
+			return Promise.resolve();
+		}
+
+		var cartItems = select.getCartItems ? select.getCartItems() : [];
+		var promises  = [];
+
+		cartItems.forEach( function( item ) {
+			var cartKey = item.key;
+			if ( recipientsData[ cartKey ] && Array.isArray( recipientsData[ cartKey ] ) ) {
+				var expectedQty = recipientsData[ cartKey ].length;
+				if ( expectedQty > 0 && item.quantity !== expectedQty ) {
+					var result = dispatch.changeCartItemQuantity( cartKey, expectedQty );
+					if ( result && typeof result.then === 'function' ) {
+						promises.push( result );
+					}
+				}
+			}
+		} );
+
+		if ( promises.length === 0 ) {
+			return Promise.resolve();
+		}
+
+		return Promise.all( promises );
+	}
+
+	/**
 	 * Intercept the Place Order button to ensure gift data is fully synced
 	 * to the server session BEFORE the checkout request fires.
 	 *
@@ -716,7 +760,13 @@
 			// Ensure data model is current, then set both data paths.
 			collectRecipientsFromDOM();
 			setCheckoutExtensionData(); // Ensure extension data is set right before checkout.
+
+			// Build a chain: sync server data, then verify cart quantities match
+			// recipient counts. If a cart item quantity is wrong, force an update
+			// and wait for it before proceeding.
 			updateServerData().then( function() {
+				return verifyCartQuantities();
+			} ).then( function() {
 				syncInProgress = false;
 				button.disabled = false;
 				button.style.opacity = '';
@@ -730,7 +780,7 @@
 				button.disabled = false;
 				button.style.opacity = '';
 
-				// Proceed anyway — server may have received the data via debounce.
+				// Proceed anyway — server-side patch will correct the quantities.
 				skipSync = true;
 				button.click();
 				skipSync = false;
