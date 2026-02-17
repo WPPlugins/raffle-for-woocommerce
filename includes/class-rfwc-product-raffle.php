@@ -856,10 +856,15 @@ class RFWC_Product_Raffle extends WC_Product {
 	 * Get skill question data for this raffle.
 	 *
 	 * Returns an array with question, type, answer, and choices.
-	 * If the product uses the global pool, a random question is selected.
-	 * If the product has a custom question, that is returned.
+	 * If the product uses the global pool, a pinned question is returned —
+	 * assigned once on first access and persisted for consistency (important
+	 * for free/postal entry compliance where entrants must see the same
+	 * question on every visit). If the pinned index is out of bounds (pool
+	 * was modified), a new index is assigned automatically.
 	 *
-	 * @since 1.7.0
+	 * If the product has a custom question, that is returned directly.
+	 *
+	 * @since 1.0.6
 	 *
 	 * @return array|null Question data or null if none available.
 	 */
@@ -882,16 +887,31 @@ class RFWC_Product_Raffle extends WC_Product {
 			);
 		}
 
-		// Default: use global pool.
+		// Default: use global pool with a pinned question per product.
 		$pool = get_option( 'rfwc_skill_question_pool', array() );
 
 		if ( ! is_array( $pool ) || empty( $pool ) ) {
 			return null;
 		}
 
-		// Pick a random question from the pool.
-		$index = wp_rand( 0, count( $pool ) - 1 );
-		return $pool[ $index ];
+		$pool_count  = count( $pool );
+		$saved_index = $this->get_meta( '_rfwc_skill_question_pool_index', true );
+
+		if ( '' !== $saved_index && is_numeric( $saved_index ) ) {
+			$saved_index = absint( $saved_index );
+
+			// Validate the saved index is still within pool bounds.
+			if ( $saved_index < $pool_count ) {
+				return $pool[ $saved_index ];
+			}
+		}
+
+		// No saved index or index out of bounds — assign a new one.
+		$new_index = wp_rand( 0, $pool_count - 1 );
+		$this->update_meta_data( '_rfwc_skill_question_pool_index', $new_index );
+		$this->save_meta_data();
+
+		return $pool[ $new_index ];
 	}
 
 	/**
@@ -956,8 +976,14 @@ class RFWC_Product_Raffle extends WC_Product {
 		}
 
 		// Replace [Your Address] placeholder with the WooCommerce store address.
+		// Wrap in <strong> so the address stands out visually in the free entry panel.
 		if ( false !== strpos( $text, '[Your Address]' ) ) {
-			$text = str_replace( '[Your Address]', $this->get_store_address_string(), $text );
+			$address = $this->get_store_address_string();
+			$text    = str_replace(
+				'[Your Address]',
+				'<strong class="rfwc-postal-address">' . esc_html( $address ) . '</strong>',
+				$text
+			);
 		}
 
 		return $text;

@@ -80,6 +80,7 @@
 
     var source = $("#_rfwc_skill_question_source").val();
     var isCustom = isSkillOn && source === "custom";
+    var isGlobal = isSkillOn && source !== "custom";
 
     $("#_rfwc_skill_question").closest(".form-field").toggle(isCustom);
     $("#_rfwc_skill_question_type").closest(".form-field").toggle(isCustom);
@@ -88,6 +89,9 @@
     var questionType = $("#_rfwc_skill_question_type").val();
     var showChoices = isCustom && questionType === "multiple_choice";
     $("#_rfwc_skill_choices").closest(".form-field").toggle(showChoices);
+
+    // Show pool question selector only for global pool.
+    $(".rfwc-pool-question-field").toggle(isGlobal);
 
     // Free entry text — only show when free entry is not "no".
     var freeEnabled = $("#_rfwc_enable_free_entry").val();
@@ -174,6 +178,17 @@
       if ($("#_rfwc_enable_skill_question").length) {
         toggleComplianceFields();
       }
+
+      // Initialize Select2 on the pool question dropdown for searchable selection.
+      var $poolSelect = $("#_rfwc_skill_question_pool_index");
+      if ($poolSelect.length && $.fn.select2) {
+        $poolSelect.select2({
+          width: "100%",
+          allowClear: true,
+          placeholder: $poolSelect.data("placeholder") || "",
+          dropdownAutoWidth: true,
+        });
+      }
     },
 
     initQuestionPoolRepeater: function () {
@@ -259,6 +274,7 @@
         },
       });
     },
+
   };
 
   $(document).ready(function () {

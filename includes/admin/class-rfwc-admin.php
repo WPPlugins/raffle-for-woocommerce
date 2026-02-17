@@ -103,7 +103,7 @@ class RFWC_Admin {
 			wp_enqueue_script(
 				'rfwc-admin',
 				RFWC_PLUGIN_URL . 'assets/js/admin.js',
-				array( 'jquery' ),
+				array( 'jquery', 'select2' ),
 				RFWC_VERSION,
 				true
 			);
@@ -361,6 +361,38 @@ class RFWC_Admin {
 						'class'       => 'select short',
 					)
 				);
+
+				// Show pool question selector when using global pool.
+				$current_source = $product ? ( $product->get_meta( '_rfwc_skill_question_source', true ) ?: 'global' ) : 'global';
+				$pinned_index   = $product ? $product->get_meta( '_rfwc_skill_question_pool_index', true ) : '';
+				$pool           = get_option( 'rfwc_skill_question_pool', array() );
+
+				// Build options for the Select2 dropdown.
+				$pool_options = array( '' => __( '— Auto-assign on first visit —', 'raffle-for-woocommerce' ) );
+				if ( is_array( $pool ) ) {
+					foreach ( $pool as $idx => $q ) {
+						if ( ! empty( $q['question'] ) ) {
+							$pool_options[ $idx ] = $q['question'];
+						}
+					}
+				}
+
+				woocommerce_wp_select(
+					array(
+						'id'          => '_rfwc_skill_question_pool_index',
+						'label'       => __( 'Pinned question', 'raffle-for-woocommerce' ),
+						'desc_tip'    => true,
+						'description' => __( 'Choose a specific question from the global pool for this product. If left on auto-assign, a random question will be selected on the first customer visit and kept permanently.', 'raffle-for-woocommerce' ),
+						'options'     => $pool_options,
+						'value'       => ( '' !== $pinned_index && is_numeric( $pinned_index ) ) ? (string) $pinned_index : '',
+						'class'       => 'select rfwc-pool-question-select',
+						'wrapper_class' => 'rfwc-pool-question-field',
+						'custom_attributes' => array(
+							'data-placeholder' => __( 'Auto-assign on first visit', 'raffle-for-woocommerce' ),
+						),
+					)
+				);
+				?><?php
 
 				woocommerce_wp_textarea_input(
 					array(
@@ -815,6 +847,29 @@ class RFWC_Admin {
 				$prize_values[ absint( $tier ) ] = floatval( $value );
 			}
 			$product->update_meta_data( '_rfwc_prize_values', $prize_values );
+		}
+
+		// Handle pinned pool question index from the dropdown.
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$saved_source = isset( $_POST['_rfwc_skill_question_source'] ) ? sanitize_text_field( wp_unslash( $_POST['_rfwc_skill_question_source'] ) ) : 'global';
+
+		if ( 'custom' === $saved_source ) {
+			// Clear pinned pool index when switching to custom source.
+			$product->delete_meta_data( '_rfwc_skill_question_pool_index' );
+		} else {
+			// Save the admin's chosen pool index (or empty for auto-assign on first visit).
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing
+			if ( isset( $_POST['_rfwc_skill_question_pool_index'] ) ) {
+				// phpcs:ignore WordPress.Security.NonceVerification.Missing
+				$pool_index = sanitize_text_field( wp_unslash( $_POST['_rfwc_skill_question_pool_index'] ) );
+
+				if ( '' === $pool_index ) {
+					// Admin chose "auto-assign" — clear existing pinned index.
+					$product->delete_meta_data( '_rfwc_skill_question_pool_index' );
+				} else {
+					$product->update_meta_data( '_rfwc_skill_question_pool_index', absint( $pool_index ) );
+				}
+			}
 		}
 
 		$product->set_virtual( true );

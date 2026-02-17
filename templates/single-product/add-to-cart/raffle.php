@@ -209,10 +209,18 @@ if ( $skill_question_enabled && $question_data && ! $free_entry_enabled ) : ?>
 
 	<div class="rfwc-compliance-panel rfwc-compliance-panel--free">
 		<div class="rfwc-free-entry-info">
-			<h4 class="rfwc-free-entry-title"><?php esc_html_e( 'Free Entry', 'raffle-for-woocommerce' ); ?></h4>
 			<div class="rfwc-free-entry-text">
 				<?php echo wp_kses_post( wpautop( $product->get_free_entry_text() ) ); ?>
 			</div>
+
+			<?php if ( $skill_question_enabled && $question_data ) : ?>
+				<div class="rfwc-free-entry-skill-question">
+					<p class="rfwc-free-entry-skill-note">
+						<?php esc_html_e( 'Your postal entry must also include the correct answer to the following question:', 'raffle-for-woocommerce' ); ?>
+					</p>
+					<p class="rfwc-free-entry-skill-text"><?php echo esc_html( $question_data['question'] ); ?></p>
+				</div>
+			<?php endif; ?>
 		</div>
 	</div><!-- .rfwc-compliance-panel--free -->
 <?php endif; ?>

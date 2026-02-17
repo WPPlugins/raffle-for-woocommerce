@@ -6,6 +6,23 @@
  */
 
 /* ==========================================================================
+   Accent Color Custom Properties
+   Override via WooCommerce > Settings > Raffle > Display > Accent Color.
+   ========================================================================== */
+
+:root {
+	--rfwc-accent: #7f54b3;
+	--rfwc-accent-rgb: 127, 84, 179;
+	--rfwc-accent-dark: #6b4299;
+	--rfwc-accent-light: #9b6bc9;
+	--rfwc-accent-darker: #5a3d82;
+	--rfwc-accent-bg-light: #f9f5ff;
+	--rfwc-accent-bg-medium: #f3eaff;
+	--rfwc-accent-border-solid: #e8deff;
+	--rfwc-accent-bg-hover: #faf8ff;
+}
+
+/* ==========================================================================
    Utility Classes
    ========================================================================== */
 
@@ -42,9 +59,9 @@
 	align-items: center;
 	min-width: 60px;
 	padding: 12px 8px 10px;
-	background: linear-gradient(180deg, #7f54b3 0%, #6b4299 100%);
+	background: linear-gradient(180deg, var(--rfwc-accent) 0%, var(--rfwc-accent-dark) 100%);
 	border-radius: 8px;
-	box-shadow: 0 3px 10px rgba(127, 84, 179, 0.3);
+	box-shadow: 0 3px 10px rgba(var(--rfwc-accent-rgb), 0.3);
 }
 
 .rfwc-countdown-value {
@@ -83,8 +100,8 @@
 	gap: 0.35em;
 	margin: 0.5em 0;
 	padding: 0.35em 0.75em;
-	background: rgba(127, 84, 179, 0.08);
-	border: 1px solid rgba(127, 84, 179, 0.2);
+	background: rgba(var(--rfwc-accent-rgb), 0.08);
+	border: 1px solid rgba(var(--rfwc-accent-rgb), 0.2);
 	border-radius: 999px;
 	font-size: 0.85em;
 	line-height: 1.4;
@@ -106,7 +123,7 @@
 	display: inline;
 	gap: 0;
 	font-weight: 600;
-	color: #7f54b3;
+	color: var(--rfwc-accent);
 	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 	font-variant-numeric: tabular-nums;
 }
@@ -226,7 +243,7 @@
 }
 
 .rfwc-card-title a:hover {
-	color: #7f54b3;
+	color: var(--rfwc-accent);
 	text-decoration: none !important;
 }
 
@@ -261,7 +278,7 @@ a.rfwc-card-button:visited {
 	display: inline-block;
 	margin-top: 0.75em;
 	padding: 0.6em 1.5em;
-	background: #7f54b3;
+	background: var(--rfwc-accent);
 	color: #fff !important;
 	border: none !important;
 	border-bottom: none !important;
@@ -276,7 +293,7 @@ a.rfwc-card-button:visited {
 
 a.rfwc-card-button:hover,
 a.rfwc-card-button:focus {
-	background: #6b4299;
+	background: var(--rfwc-accent-dark);
 	color: #fff !important;
 	text-decoration: none !important;
 }
@@ -366,7 +383,7 @@ a.rfwc-card-button--ended:hover {
 
 .rfwc-progress-fill {
 	height: 100%;
-	background: linear-gradient(90deg, #7f54b3 0%, #9b6bc9 100%);
+	background: linear-gradient(90deg, var(--rfwc-accent) 0%, var(--rfwc-accent-light) 100%);
 	border-radius: 6px;
 	min-width: 4px;
 	transition: width 0.5s ease;
@@ -429,9 +446,9 @@ a.rfwc-card-button--ended:hover {
 	display: block;
 	padding: 1em 1.25em;
 	margin-bottom: 0.75em;
-	background: linear-gradient(135deg, #f9f5ff 0%, #f3eaff 100%);
-	border: 1px solid rgba(127, 84, 179, 0.2);
-	border-left: 4px solid #7f54b3;
+	background: linear-gradient(135deg, var(--rfwc-accent-bg-light) 0%, var(--rfwc-accent-bg-medium) 100%);
+	border: 1px solid rgba(var(--rfwc-accent-rgb), 0.2);
+	border-left: 4px solid var(--rfwc-accent);
 	border-radius: 0 8px 8px 0;
 }
 
@@ -457,7 +474,7 @@ a.rfwc-card-button--ended:hover {
 	display: inline-block !important;
 	margin: 0 !important;
 	padding: 0.25em 0.6em;
-	background: #7f54b3;
+	background: var(--rfwc-accent);
 	color: #fff !important;
 	font-size: 0.8em;
 	font-weight: 600;
@@ -468,7 +485,7 @@ a.rfwc-card-button--ended:hover {
 
 .rfwc-prize-item-value {
 	font-weight: 700;
-	color: #5a3d82;
+	color: var(--rfwc-accent-darker);
 	font-size: 1.25em;
 	white-space: nowrap;
 }
@@ -490,9 +507,9 @@ a.rfwc-card-button--ended:hover {
 	display: block;
 	padding: 1em 1.25em;
 	margin-bottom: 0.75em;
-	background: linear-gradient(135deg, #f9f5ff 0%, #f3eaff 100%);
-	border: 1px solid rgba(127, 84, 179, 0.2);
-	border-left: 4px solid #7f54b3;
+	background: linear-gradient(135deg, var(--rfwc-accent-bg-light) 0%, var(--rfwc-accent-bg-medium) 100%);
+	border: 1px solid rgba(var(--rfwc-accent-rgb), 0.2);
+	border-left: 4px solid var(--rfwc-accent);
 	border-radius: 0 8px 8px 0;
 }
 
@@ -504,7 +521,7 @@ a.rfwc-card-button--ended:hover {
 	display: inline-block !important;
 	margin: 0 0 0.75em 0 !important;
 	padding: 0.25em 0.6em;
-	background: #7f54b3;
+	background: var(--rfwc-accent);
 	color: #fff !important;
 	font-size: 0.8em;
 	font-weight: 600;
@@ -551,7 +568,7 @@ a.rfwc-card-button--ended:hover {
 }
 
 .rfwc-prize-product-name:hover {
-	color: #7f54b3;
+	color: var(--rfwc-accent);
 }
 
 .rfwc-prize-product-value {
@@ -559,7 +576,7 @@ a.rfwc-card-button--ended:hover {
 	margin-top: 0.35em;
 	font-size: 0.95em;
 	font-weight: 600;
-	color: #5a3d82;
+	color: var(--rfwc-accent-darker);
 }
 
 .rfwc-prize-description {
@@ -629,8 +646,8 @@ a.rfwc-card-button--ended:hover {
 	clear: both;
 	margin: 1.5em 0;
 	padding: 1em 1.25em;
-	background: #f9f5ff;
-	border: 1px solid #e8deff;
+	background: var(--rfwc-accent-bg-light);
+	border: 1px solid var(--rfwc-accent-border-solid);
 	border-radius: 6px;
 }
 
@@ -650,7 +667,7 @@ a.rfwc-card-button--ended:hover {
 	height: 18px;
 	min-width: 18px;
 	margin: 0;
-	accent-color: #7f54b3;
+	accent-color: var(--rfwc-accent);
 }
 
 .rfwc-gift-toggle-hint {
@@ -681,7 +698,7 @@ a.rfwc-card-button--ended:hover {
 	display: block;
 	margin-top: 0.4em;
 	font-size: 0.85em;
-	color: #7f54b3;
+	color: var(--rfwc-accent);
 }
 
 /* ==========================================================================
@@ -691,8 +708,8 @@ a.rfwc-card-button--ended:hover {
 .rfwc-gift-checkout {
 	margin: 1.5em 0;
 	padding: 1em;
-	background: #f9f5ff;
-	border: 1px solid #e8deff;
+	background: var(--rfwc-accent-bg-light);
+	border: 1px solid var(--rfwc-accent-border-solid);
 	border-radius: 6px;
 }
 
@@ -716,7 +733,7 @@ a.rfwc-card-button--ended:hover {
 .rfwc-gift-fields {
 	margin-top: 1em;
 	padding-top: 1em;
-	border-top: 1px solid #e8deff;
+	border-top: 1px solid var(--rfwc-accent-border-solid);
 }
 
 .rfwc-gift-fields .form-row {
@@ -902,12 +919,12 @@ a.rfwc-card-button--ended:hover {
 }
 
 .rfwc-compliance-tab:hover {
-	color: #7f54b3;
+	color: var(--rfwc-accent);
 }
 
 .rfwc-compliance-tab--active {
-	color: #7f54b3;
-	border-bottom-color: #7f54b3;
+	color: var(--rfwc-accent);
+	border-bottom-color: var(--rfwc-accent);
 }
 
 /* Panels: only show the active one */
@@ -926,8 +943,8 @@ a.rfwc-card-button--ended:hover {
 .rfwc-skill-question {
 	margin: 1.5em 0;
 	padding: 1.25em;
-	background: #f9f5ff;
-	border: 1px solid #e8deff;
+	background: var(--rfwc-accent-bg-light);
+	border: 1px solid var(--rfwc-accent-border-solid);
 	border-radius: 6px;
 }
 
@@ -960,9 +977,9 @@ a.rfwc-card-button--ended:hover {
 }
 
 .rfwc-skill-answer-input:focus {
-	border-color: #7f54b3;
+	border-color: var(--rfwc-accent);
 	outline: none;
-	box-shadow: 0 0 0 1px #7f54b3;
+	box-shadow: 0 0 0 1px var(--rfwc-accent);
 }
 
 .rfwc-skill-choices {
@@ -984,12 +1001,12 @@ a.rfwc-card-button--ended:hover {
 }
 
 .rfwc-skill-choice:hover {
-	border-color: #7f54b3;
-	background: #faf8ff;
+	border-color: var(--rfwc-accent);
+	background: var(--rfwc-accent-bg-hover);
 }
 
 .rfwc-skill-choice input[type="radio"] {
-	accent-color: #7f54b3;
+	accent-color: var(--rfwc-accent);
 	margin: 0;
 }
 
@@ -1011,13 +1028,6 @@ a.rfwc-card-button--ended:hover {
 	border-radius: 0 6px 6px 0;
 }
 
-.rfwc-free-entry-title {
-	margin: 0 0 0.75em;
-	font-size: 1.05em;
-	font-weight: 700;
-	color: #166534;
-}
-
 .rfwc-free-entry-text {
 	font-size: 0.95em;
 	color: #333;
@@ -1030,6 +1040,38 @@ a.rfwc-card-button--ended:hover {
 
 .rfwc-free-entry-text p:last-child {
 	margin-bottom: 0;
+}
+
+/* Postal address highlight within free entry text */
+
+.rfwc-postal-address {
+	font-weight: 600;
+	background: rgba(22, 163, 74, 0.1);
+	padding: 2px 6px;
+	border-radius: 3px;
+}
+
+/* Free entry skill question display (read-only for postal entrants) */
+
+.rfwc-free-entry-skill-question {
+	margin-top: 1.25em;
+	padding: 1em;
+	background: #f8f9fa;
+	border: 1px solid #e2e8f0;
+	border-radius: 6px;
+}
+
+.rfwc-free-entry-skill-note {
+	margin: 0 0 0.4em;
+	font-size: 0.85em;
+	color: #94a3b8;
+}
+
+.rfwc-free-entry-skill-text {
+	margin: 0;
+	font-size: 1.1em;
+	font-weight: 700;
+	color: #1a202c;
 }
 
 /* ==========================================================================

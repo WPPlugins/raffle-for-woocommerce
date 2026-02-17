@@ -183,3 +183,9 @@
 .rfwc-validation-failed {
 	background: #fcf0f0;
 }
+
+/* Pool question select dropdown — match WooCommerce select.short width */
+#raffle_product_data .rfwc-pool-question-field .select2-container {
+	width: 50% !important;
+	min-width: 250px;
+}

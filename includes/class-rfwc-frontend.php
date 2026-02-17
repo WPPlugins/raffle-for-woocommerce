@@ -84,6 +84,8 @@ class RFWC_Frontend {
 				array(),
 				RFWC_VERSION
 			);
+
+			$this->maybe_add_accent_color_css();
 		}
 
 		// Load JS on product pages and shop/archive when shop countdown is enabled.
@@ -118,6 +120,8 @@ class RFWC_Frontend {
 			array(),
 			RFWC_VERSION
 		);
+
+		$this->maybe_add_accent_color_css();
 
 		wp_enqueue_script(
 			'rfwc-frontend',
@@ -539,5 +543,138 @@ class RFWC_Frontend {
 		}
 
 		return $template;
+	}
+
+	/**
+	 * Add inline CSS to override accent color custom properties when customized.
+	 *
+	 * Reads the rfwc_frontend_accent_color option and, if it differs from the
+	 * default, generates a :root block with the accent color and all derived
+	 * tints/shades. The frontend.css file ships with sensible defaults, so this
+	 * inline override is only needed when the store owner picks a custom color.
+	 *
+	 * @since 1.0.7
+	 */
+	private function maybe_add_accent_color_css() {
+		$accent  = get_option( 'rfwc_frontend_accent_color', '#7f54b3' );
+		$default = '#7f54b3';
+
+		// Normalize to lowercase for comparison.
+		$accent = strtolower( trim( $accent ) );
+
+		if ( $accent === $default ) {
+			return;
+		}
+
+		$rgb = $this->hex_to_rgb( $accent );
+
+		if ( false === $rgb ) {
+			return;
+		}
+
+		list( $r, $g, $b ) = $rgb;
+
+		$dark         = $this->darken_color( $rgb, 0.16 );
+		$light        = $this->lighten_color( $rgb, 0.22 );
+		$darker       = $this->darken_color( $rgb, 0.28 );
+		$bg_light     = $this->lighten_color( $rgb, 0.95 );
+		$bg_medium    = $this->lighten_color( $rgb, 0.90 );
+		$border_solid = $this->lighten_color( $rgb, 0.82 );
+		$bg_hover     = $this->lighten_color( $rgb, 0.97 );
+
+		$css = sprintf(
+			':root {
+	--rfwc-accent: %s;
+	--rfwc-accent-rgb: %d, %d, %d;
+	--rfwc-accent-dark: %s;
+	--rfwc-accent-light: %s;
+	--rfwc-accent-darker: %s;
+	--rfwc-accent-bg-light: %s;
+	--rfwc-accent-bg-medium: %s;
+	--rfwc-accent-border-solid: %s;
+	--rfwc-accent-bg-hover: %s;
+}',
+			$accent,
+			$r,
+			$g,
+			$b,
+			$this->rgb_to_hex( $dark ),
+			$this->rgb_to_hex( $light ),
+			$this->rgb_to_hex( $darker ),
+			$this->rgb_to_hex( $bg_light ),
+			$this->rgb_to_hex( $bg_medium ),
+			$this->rgb_to_hex( $border_solid ),
+			$this->rgb_to_hex( $bg_hover )
+		);
+
+		wp_add_inline_style( 'rfwc-frontend', $css );
+	}
+
+	/**
+	 * Convert a hex color string to an RGB array.
+	 *
+	 * @since 1.0.7
+	 *
+	 * @param string $hex Hex color (with or without leading #).
+	 * @return array|false Array of [ R, G, B ] or false on invalid input.
+	 */
+	private function hex_to_rgb( $hex ) {
+		$hex = ltrim( $hex, '#' );
+
+		if ( 6 !== strlen( $hex ) || ! ctype_xdigit( $hex ) ) {
+			return false;
+		}
+
+		return array(
+			hexdec( substr( $hex, 0, 2 ) ),
+			hexdec( substr( $hex, 2, 2 ) ),
+			hexdec( substr( $hex, 4, 2 ) ),
+		);
+	}
+
+	/**
+	 * Darken an RGB color by a given factor.
+	 *
+	 * @since 1.0.7
+	 *
+	 * @param array $rgb    RGB array [ R, G, B ].
+	 * @param float $amount Factor between 0 and 1 (0.15 = 15% darker).
+	 * @return array Darkened RGB array.
+	 */
+	private function darken_color( $rgb, $amount ) {
+		return array(
+			max( 0, (int) round( $rgb[0] * ( 1 - $amount ) ) ),
+			max( 0, (int) round( $rgb[1] * ( 1 - $amount ) ) ),
+			max( 0, (int) round( $rgb[2] * ( 1 - $amount ) ) ),
+		);
+	}
+
+	/**
+	 * Lighten an RGB color by mixing with white.
+	 *
+	 * @since 1.0.7
+	 *
+	 * @param array $rgb    RGB array [ R, G, B ].
+	 * @param float $amount Factor between 0 and 1 (0.95 = 95% toward white).
+	 * @return array Lightened RGB array.
+	 */
+	private function lighten_color( $rgb, $amount ) {
+		return array(
+			min( 255, (int) round( $rgb[0] + ( 255 - $rgb[0] ) * $amount ) ),
+			min( 255, (int) round( $rgb[1] + ( 255 - $rgb[1] ) * $amount ) ),
+			min( 255, (int) round( $rgb[2] + ( 255 - $rgb[2] ) * $amount ) ),
+		);
+	}
+
+	/**
+	 * Convert an RGB array to a hex color string.
+	 *
+	 * @since 1.0.7
+	 *
+	 * @param array $rgb RGB array [ R, G, B ].
+	 * @return string Hex color string (e.g. #7f54b3).
+	 */
+	private function rgb_to_hex( $rgb ) {
+		return sprintf( '#%02x%02x%02x', $rgb[0], $rgb[1], $rgb[2] );
 	}
 }

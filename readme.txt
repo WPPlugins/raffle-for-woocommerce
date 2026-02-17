@@ -5,7 +5,7 @@ Tags: raffle, lottery, woocommerce, giveaway, tickets
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.0.6
+Stable tag: 1.0.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -96,8 +96,8 @@ Every feature listed below is free. No upgrades needed.
 
 **Compliance & Legal:**
 
-* Skill-testing question system with configurable question pool (text and multiple choice).
-* Free entry route with "Paid Entry" / "Free Entry" tab interface for jurisdictions requiring "no purchase necessary" alternatives.
+* Skill-testing question system with configurable question pool (text and multiple choice). Global pool questions are pinned per product for consistency.
+* Free entry route with "Paid Entry" / "Free Entry" tab interface for jurisdictions requiring "no purchase necessary" alternatives. Includes the skill-testing question so postal entrants know what to answer.
 * Per-product compliance overrides to enable or disable skill questions and free entry on individual raffles.
 * Store address auto-replacement in free entry instructions using the `[Your Address]` placeholder.
 
@@ -275,6 +275,17 @@ The free entry option adds a "Paid Entry" / "Free Entry" tab interface on the ra
 16. Pirze claimed.
 
 == Changelog ==
+
+= 1.0.7 =
+Released February 2026.
+
+**Improvements:**
+
+* Improvement: Global pool skill-testing questions are now pinned per product. When a raffle uses the global question pool, a question is randomly assigned once on first page view and persists permanently — ensuring postal (free entry) participants always see the same question. Previously, a random question was selected on every page load.
+* Improvement: New searchable "Pinned question" dropdown on the raffle product edit screen lets admins browse and select a specific question from the global pool, or leave it on auto-assign for automatic selection on first customer visit.
+* Improvement: The free entry (postal) tab on the product page now displays the skill-testing question text so postal entrants know which question to answer in their mail entry.
+* Improvement: New "Frontend Accent Color" setting under Display lets store owners customize the accent color for all raffle UI elements (countdown, progress bar, prize badges, tabs, buttons, etc.). All 20+ hardcoded color instances have been replaced with CSS custom properties for full flexibility.
+* Improvement: The postal address in the free entry instructions is now automatically highlighted with bold text and a subtle green background tint for better visibility.
 
 = 1.0.6 =
 Released February 2026.

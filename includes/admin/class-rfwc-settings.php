@@ -447,6 +447,27 @@ class RFWC_Settings {
 				'type' => 'sectionend',
 				'id'   => 'rfwc_display_options',
 			),
+
+			array(
+				'title' => __( 'Accent Color', 'raffle-for-woocommerce' ),
+				'type'  => 'title',
+				'desc'  => __( 'Customize the accent color used across raffle elements on the frontend — countdown timer, progress bar, prize badges, compliance tabs, and more.', 'raffle-for-woocommerce' ),
+				'id'    => 'rfwc_accent_color_options',
+			),
+
+			array(
+				'title'    => __( 'Frontend Accent Color', 'raffle-for-woocommerce' ),
+				'desc'     => __( 'Primary accent color for all raffle UI elements on the storefront', 'raffle-for-woocommerce' ),
+				'id'       => 'rfwc_frontend_accent_color',
+				'default'  => '#7f54b3',
+				'type'     => 'color',
+				'desc_tip' => __( 'This color is used for countdown boxes, progress bar, prize tier badges, compliance tabs, skill question focus, gift toggle, and card buttons. Lighter and darker shades are generated automatically.', 'raffle-for-woocommerce' ),
+			),
+
+			array(
+				'type' => 'sectionend',
+				'id'   => 'rfwc_accent_color_options',
+			),
 		);
 	}
 
