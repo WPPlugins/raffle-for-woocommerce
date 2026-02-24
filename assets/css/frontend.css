@@ -183,11 +183,17 @@
 	color: #999;
 }
 
-/* Shop loop alignment */
+/* Shop loop alignment — keep compact pill on a single centered line */
 .woocommerce ul.products li.product .rfwc-countdown-compact {
-	display: flex;
-	justify-content: center;
-	margin: 0.5em auto;
+	display: inline-flex;
+	flex-wrap: nowrap;
+	margin: 0.5em 0;
+	font-size: 0.8em;
+	vertical-align: middle;
+}
+
+.woocommerce ul.products li.product .rfwc-countdown-compact > * {
+	flex-shrink: 0;
 }
 
 /* ==========================================================================
@@ -641,6 +647,46 @@ a.rfwc-card-button--ended:hover {
    Product Page Gift Toggle
    ========================================================================== */
 
+/* ==========================================================================
+   Quantity Selector
+   ========================================================================== */
+
+.rfwc-quantity-wrapper {
+	display: flex;
+	align-items: center;
+	gap: 0.75em;
+	margin: 1.25em 0;
+	padding: 0.85em 1em;
+	background: #f8f9fa;
+	border: 1px solid #e0e0e0;
+	border-radius: 6px;
+}
+
+.rfwc-quantity-label {
+	font-weight: 600;
+	font-size: 0.95em;
+	color: #333;
+	white-space: nowrap;
+	margin: 0 !important;
+}
+
+.rfwc-quantity-wrapper .quantity {
+	margin: 0 !important;
+}
+
+.rfwc-quantity-wrapper .quantity .qty {
+	width: 60px;
+	padding: 6px 8px;
+	text-align: center;
+	border: 1px solid #ccc;
+	border-radius: 4px;
+	font-size: 0.95em;
+}
+
+/* ==========================================================================
+   Gift Toggle
+   ========================================================================== */
+
 .rfwc-gift-toggle {
 	display: block;
 	clear: both;
@@ -1072,6 +1118,101 @@ a.rfwc-card-button--ended:hover {
 	font-size: 1.1em;
 	font-weight: 700;
 	color: #1a202c;
+}
+
+.rfwc-free-entry-skill-choices {
+	margin: 0.75em 0 0;
+	padding: 0;
+	list-style: none;
+	display: flex;
+	flex-direction: column;
+	gap: 0.4em;
+}
+
+.rfwc-free-entry-skill-choices li {
+	padding: 0.45em 0.75em;
+	background: #fff;
+	border: 1px solid #e2e8f0;
+	border-radius: 4px;
+	font-size: 0.95em;
+	color: #333;
+}
+
+/* ==========================================================================
+   Bulk Discount Tiers
+   ========================================================================== */
+
+.rfwc-bulk-tiers {
+	margin: 1em 0;
+	padding: 0.75em 1em;
+	background: var(--rfwc-accent-bg-light, rgba(124, 58, 237, 0.04));
+	border: 1px solid var(--rfwc-accent-border-solid, rgba(124, 58, 237, 0.15));
+	border-radius: 8px;
+}
+
+.rfwc-bulk-tiers-title {
+	margin: 0 0 0.5em;
+	font-weight: 600;
+	font-size: 0.95em;
+	color: var(--rfwc-accent, #7c3aed);
+}
+
+.rfwc-bulk-tiers-list {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5em;
+}
+
+.rfwc-bulk-tier-item {
+	display: flex;
+	align-items: center;
+	gap: 0.4em;
+	padding: 0.4em 0.7em;
+	background: #fff;
+	border: 1px solid #e2e8f0;
+	border-radius: 6px;
+	font-size: 0.88em;
+	transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.rfwc-bulk-tier-item.rfwc-bulk-tier-active {
+	border-color: var(--rfwc-accent, #7c3aed);
+	box-shadow: 0 0 0 1px var(--rfwc-accent, #7c3aed);
+}
+
+.rfwc-bulk-tier-qty {
+	font-weight: 600;
+}
+
+.rfwc-bulk-tier-discount {
+	color: #16a34a;
+	font-weight: 600;
+}
+
+.rfwc-bulk-tier-price {
+	color: #666;
+}
+
+.rfwc-bulk-price-preview {
+	margin-top: 0.6em;
+	padding: 0.5em 0.7em;
+	background: #fff;
+	border-radius: 6px;
+	font-size: 0.9em;
+}
+
+.rfwc-bulk-price-preview strong {
+	color: #111;
+}
+
+.rfwc-bulk-savings {
+	color: #16a34a;
+	font-weight: 600;
+}
+
+.rfwc-bulk-badge {
+	color: #16a34a;
+	font-weight: 600;
 }
 
 /* ==========================================================================

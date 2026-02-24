@@ -109,7 +109,7 @@ if ( ! class_exists( 'RFWC_Email_Admin_Draw_Failed' ) ) :
 			$this->raffle        = wc_get_product( $raffle_id );
 			$this->error_message = $error_message;
 
-			$this->placeholders['{raffle_name}']   = $this->raffle ? $this->raffle->get_name() : sprintf(
+			$this->placeholders['{raffle_name}'] = $this->raffle ? $this->raffle->get_name() : sprintf(
 				/* translators: %d: raffle product ID */
 				__( 'Raffle #%d', 'raffle-for-woocommerce' ),
 				$raffle_id

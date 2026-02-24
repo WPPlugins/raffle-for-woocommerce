@@ -189,3 +189,43 @@
 	width: 50% !important;
 	min-width: 250px;
 }
+
+/* Bulk discount tier fields */
+.rfwc-bulk-tier-fields {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.rfwc-bulk-tier-fields input.rfwc-bulk-min-qty {
+	width: 80px !important;
+}
+
+.rfwc-bulk-tier-fields input.rfwc-bulk-pct {
+	width: 70px !important;
+}
+
+.rfwc-bulk-tier-sep {
+	color: #666;
+	font-size: 13px;
+}
+
+.rfwc-bulk-remove-tier {
+	background: none;
+	border: 1px solid #ddd;
+	border-radius: 3px;
+	color: #a00;
+	cursor: pointer;
+	font-size: 16px;
+	line-height: 1;
+	padding: 2px 6px;
+}
+
+.rfwc-bulk-remove-tier:hover {
+	background: #fcf0f0;
+	border-color: #a00;
+}
+
+.rfwc-bulk-notice .description em {
+	color: #996800;
+}

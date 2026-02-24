@@ -94,12 +94,14 @@ class RFWC_Admin_Analytics {
 				'ajax_url' => admin_url( 'admin-ajax.php' ),
 				'nonce'    => wp_create_nonce( 'rfwc_analytics_nonce' ),
 				'i18n'     => array(
-					'tickets_sold'   => __( 'Tickets Sold', 'raffle-for-woocommerce' ),
-					'revenue'        => __( 'Revenue', 'raffle-for-woocommerce' ),
-					'gift_purchases' => __( 'Gift Purchases', 'raffle-for-woocommerce' ),
-					'self_purchases' => __( 'Self Purchases', 'raffle-for-woocommerce' ),
-					'loading'        => __( 'Loading...', 'raffle-for-woocommerce' ),
-					'no_data'        => __( 'No data available for this period.', 'raffle-for-woocommerce' ),
+					'tickets_sold'     => __( 'Tickets Sold', 'raffle-for-woocommerce' ),
+					'gift_purchases'   => __( 'Gift Purchases', 'raffle-for-woocommerce' ),
+					'loading'          => __( 'Loading...', 'raffle-for-woocommerce' ),
+					'no_data'          => __( 'No data available for this period.', 'raffle-for-woocommerce' ),
+					'status_active'    => __( 'Active', 'raffle-for-woocommerce' ),
+					'status_winner'    => __( 'Winners', 'raffle-for-woocommerce' ),
+					'status_cancelled' => __( 'Cancelled', 'raffle-for-woocommerce' ),
+					'status_refunded'  => __( 'Refunded', 'raffle-for-woocommerce' ),
 				),
 			)
 		);
@@ -186,8 +188,8 @@ class RFWC_Admin_Analytics {
 				</div>
 
 				<div class="rfwc-chart-container rfwc-chart-small">
-					<h3><?php esc_html_e( 'Gift vs Self Purchases', 'raffle-for-woocommerce' ); ?></h3>
-					<canvas id="gift-chart"></canvas>
+					<h3><?php esc_html_e( 'Ticket Status Distribution', 'raffle-for-woocommerce' ); ?></h3>
+					<canvas id="status-chart"></canvas>
 				</div>
 			</div>
 
@@ -272,6 +274,10 @@ class RFWC_Admin_Analytics {
 			'notification_resent'      => __( 'Notification Resent', 'raffle-for-woocommerce' ),
 			'auto_draw_success'        => __( 'Auto Draw Success', 'raffle-for-woocommerce' ),
 			'auto_draw_error'          => __( 'Auto Draw Failed', 'raffle-for-woocommerce' ),
+			'raffle_failed'            => __( 'Raffle Failed', 'raffle-for-woocommerce' ),
+			'raffle_cancelled'         => __( 'Raffle Cancelled', 'raffle-for-woocommerce' ),
+			'mass_refund'              => __( 'Mass Refund', 'raffle-for-woocommerce' ),
+			'selective_refund'         => __( 'Selective Refund', 'raffle-for-woocommerce' ),
 			'ticket_validated'         => __( 'Ticket Validated', 'raffle-for-woocommerce' ),
 			'ticket_checkin'           => __( 'Ticket Checked In', 'raffle-for-woocommerce' ),
 			'ticket_validation_failed' => __( 'Validation Failed', 'raffle-for-woocommerce' ),
@@ -286,6 +292,10 @@ class RFWC_Admin_Analytics {
 			'notification_resent'      => 'dashicons-email-alt',
 			'auto_draw_success'        => 'dashicons-yes-alt',
 			'auto_draw_error'          => 'dashicons-warning',
+			'raffle_failed'            => 'dashicons-warning',
+			'raffle_cancelled'         => 'dashicons-dismiss',
+			'mass_refund'              => 'dashicons-money-alt',
+			'selective_refund'         => 'dashicons-money-alt',
 			'ticket_validated'         => 'dashicons-yes',
 			'ticket_checkin'           => 'dashicons-location',
 			'ticket_validation_failed' => 'dashicons-shield',
@@ -304,12 +314,12 @@ class RFWC_Admin_Analytics {
 			<tbody>
 				<?php foreach ( $logs as $log ) : ?>
 					<?php
-					$action_label  = isset( $action_labels[ $log->action ] ) ? $action_labels[ $log->action ] : ucwords( str_replace( '_', ' ', $log->action ) );
-					$action_icon   = isset( $action_icons[ $log->action ] ) ? $action_icons[ $log->action ] : 'dashicons-info';
-					$is_error      = in_array( $log->action, array( 'auto_draw_error', 'ticket_validation_failed' ), true );
-					$raffle_name   = $log->raffle_name ? $log->raffle_name : sprintf( '#%d', $log->raffle_id );
-					$details_text  = $this->format_log_details( $log->action, $log->details );
-					$user_display  = '';
+					$action_label = isset( $action_labels[ $log->action ] ) ? $action_labels[ $log->action ] : ucwords( str_replace( '_', ' ', $log->action ) );
+					$action_icon  = isset( $action_icons[ $log->action ] ) ? $action_icons[ $log->action ] : 'dashicons-info';
+					$is_error     = in_array( $log->action, array( 'auto_draw_error', 'ticket_validation_failed', 'raffle_failed', 'raffle_cancelled' ), true );
+					$raffle_name  = $log->raffle_name ? $log->raffle_name : sprintf( '#%d', $log->raffle_id );
+					$details_text = $this->format_log_details( $log->action, $log->details );
+					$user_display = '';
 
 					// Resolve user: check table column first, fall back to JSON details for legacy records.
 					$resolved_user_id = (int) $log->user_id;
@@ -321,7 +331,7 @@ class RFWC_Admin_Analytics {
 					}
 
 					if ( $resolved_user_id > 0 ) {
-						$user = get_userdata( $resolved_user_id );
+						$user         = get_userdata( $resolved_user_id );
 						$user_display = $user ? $user->display_name : sprintf( '#%d', $resolved_user_id );
 					} else {
 						$user_display = __( 'System', 'raffle-for-woocommerce' );
@@ -376,22 +386,23 @@ class RFWC_Admin_Analytics {
 	 */
 	private function format_log_details( $action, $details ) {
 		if ( empty( $details ) ) {
-			return '—';
+			return '-';
 		}
 
 		// Try to decode as JSON.
 		$data = json_decode( $details, true );
 
-		// If not valid JSON, return the plain text as-is (already human-readable).
+		// If not valid JSON, strip any leftover HTML (e.g. wc_price() tags from
+		// older log entries) and return plain text.
 		if ( ! is_array( $data ) ) {
-			return $details;
+			return wp_strip_all_tags( $details );
 		}
 
 		// Format based on action type.
 		switch ( $action ) {
 			case 'ticket_validated':
-				$ticket = isset( $data['ticket_number'] ) ? $data['ticket_number'] : '';
-				$source = isset( $data['source'] ) ? $data['source'] : '';
+				$ticket       = isset( $data['ticket_number'] ) ? $data['ticket_number'] : '';
+				$source       = isset( $data['source'] ) ? $data['source'] : '';
 				$source_label = 'admin_scan' === $source
 					? __( 'admin scanner', 'raffle-for-woocommerce' )
 					: __( 'public QR scan', 'raffle-for-woocommerce' );
@@ -410,9 +421,9 @@ class RFWC_Admin_Analytics {
 					: $details;
 
 			case 'ticket_validation_failed':
-				$ticket = isset( $data['ticket_number'] ) ? $data['ticket_number'] : '';
-				$source = isset( $data['source'] ) ? $data['source'] : '';
-				$ip     = isset( $data['ip_address'] ) ? $data['ip_address'] : '';
+				$ticket       = isset( $data['ticket_number'] ) ? $data['ticket_number'] : '';
+				$source       = isset( $data['source'] ) ? $data['source'] : '';
+				$ip           = isset( $data['ip_address'] ) ? $data['ip_address'] : '';
 				$source_label = 'admin_scan' === $source
 					? __( 'admin scanner', 'raffle-for-woocommerce' )
 					: __( 'public QR scan', 'raffle-for-woocommerce' );
@@ -436,7 +447,7 @@ class RFWC_Admin_Analytics {
 					if ( is_array( $value ) || is_object( $value ) ) {
 						continue;
 					}
-					$label = ucwords( str_replace( '_', ' ', $key ) );
+					$label   = ucwords( str_replace( '_', ' ', $key ) );
 					$parts[] = sprintf( '%s: %s', $label, $value );
 				}
 
@@ -492,12 +503,16 @@ class RFWC_Admin_Analytics {
 		// Get top purchasers.
 		$top_purchasers = $this->get_top_purchasers( $raffle_id, $start_date, $end_date );
 
+		// Get ticket status distribution.
+		$status_distribution = $this->get_status_distribution( $raffle_id, $start_date, $end_date );
+
 		wp_send_json_success(
 			array(
-				'stats'          => $stats,
-				'chart_data'     => $chart_data,
-				'top_raffles'    => $top_raffles,
-				'top_purchasers' => $top_purchasers,
+				'stats'               => $stats,
+				'chart_data'          => $chart_data,
+				'top_raffles'         => $top_raffles,
+				'top_purchasers'      => $top_purchasers,
+				'status_distribution' => $status_distribution,
 			)
 		);
 	}
@@ -721,6 +736,60 @@ class RFWC_Admin_Analytics {
 	}
 
 	/**
+	 * Get ticket status distribution counts.
+	 *
+	 * @since 1.0.9
+	 *
+	 * @param int    $raffle_id  Optional raffle ID filter.
+	 * @param string $start_date Start date.
+	 * @param string $end_date   End date.
+	 * @return array Associative array of status => count.
+	 */
+	private function get_status_distribution( $raffle_id, $start_date, $end_date ) {
+		global $wpdb;
+		$table_name       = esc_sql( $wpdb->prefix . 'rfwc_tickets' );
+		$start_date_clean = sanitize_text_field( $start_date );
+		$end_date_clean   = sanitize_text_field( $end_date );
+		$raffle_id_clean  = absint( $raffle_id );
+
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		if ( $raffle_id_clean ) {
+			$results = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT status, COUNT(*) as count FROM {$table_name} WHERE DATE(created_at) BETWEEN %s AND %s AND raffle_id = %d GROUP BY status",
+					$start_date_clean,
+					$end_date_clean,
+					$raffle_id_clean
+				)
+			);
+		} else {
+			$results = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT status, COUNT(*) as count FROM {$table_name} WHERE DATE(created_at) BETWEEN %s AND %s GROUP BY status",
+					$start_date_clean,
+					$end_date_clean
+				)
+			);
+		}
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+		$distribution = array(
+			'active'    => 0,
+			'winner'    => 0,
+			'cancelled' => 0,
+			'refunded'  => 0,
+		);
+
+		foreach ( $results as $row ) {
+			if ( isset( $distribution[ $row->status ] ) ) {
+				$distribution[ $row->status ] = (int) $row->count;
+			}
+		}
+
+		return $distribution;
+	}
+
+	/**
 	 * Get top raffles by ticket sales.
 	 *
 	 * @since 1.0.0
@@ -786,8 +855,19 @@ class RFWC_Admin_Analytics {
 		$start     = $raffle->get_start_timestamp();
 		$end       = $raffle->get_end_timestamp();
 		$has_ended = $end && $end < $now;
+		$status    = $raffle->get_meta( '_rfwc_status', true );
 
-		if ( $raffle->has_winners() ) {
+		if ( 'cancelled' === $status ) {
+			return array(
+				'label' => __( 'Cancelled', 'raffle-for-woocommerce' ),
+				'class' => 'status-cancelled',
+			);
+		} elseif ( 'failed' === $status ) {
+			return array(
+				'label' => __( 'Failed', 'raffle-for-woocommerce' ),
+				'class' => 'status-failed',
+			);
+		} elseif ( $raffle->has_winners() || 'completed' === $status ) {
 			return array(
 				'label' => __( 'Completed', 'raffle-for-woocommerce' ),
 				'class' => 'status-completed',

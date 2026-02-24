@@ -88,6 +88,7 @@ $has_tickets = ! empty( $all_tickets );
 							'winner'    => __( 'Winner!', 'raffle-for-woocommerce' ),
 							'cancelled' => __( 'Cancelled', 'raffle-for-woocommerce' ),
 							'expired'   => __( 'Expired', 'raffle-for-woocommerce' ),
+							'refunded'  => __( 'Refunded', 'raffle-for-woocommerce' ),
 						);
 						echo esc_html( isset( $frontend_status_labels[ $ticket_status ] ) ? $frontend_status_labels[ $ticket_status ] : ucfirst( $ticket_status ) );
 						?>

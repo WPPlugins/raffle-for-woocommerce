@@ -600,7 +600,7 @@ class RFWC_Winner {
 			'claimed'   => '',
 			'limit'     => 200,
 		);
-		$args = wp_parse_args( $args, $defaults );
+		$args     = wp_parse_args( $args, $defaults );
 
 		$table  = esc_sql( $wpdb->prefix . 'rfwc_winners' );
 		$where  = array();
@@ -624,7 +624,7 @@ class RFWC_Winner {
 			$base_sql .= ' WHERE ' . implode( ' AND ', $where ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- All clauses use %d placeholders.
 		}
 		$base_sql .= ' ORDER BY created_at DESC LIMIT %d';
-		$values[] = absint( $args['limit'] );
+		$values[]  = absint( $args['limit'] );
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- SQL built from esc_sql() table and %d placeholders only.
 		$rows = $wpdb->get_results( $wpdb->prepare( $base_sql, $values ) );
@@ -671,7 +671,7 @@ class RFWC_Winner {
 		);
 
 		foreach ( $rows as $row ) {
-			$count = (int) $row->cnt;
+			$count          = (int) $row->cnt;
 			$counts['all'] += $count;
 			if ( (int) $row->claimed ) {
 				$counts['claimed'] = $count;

@@ -483,7 +483,7 @@ class RFWC_Ticket {
 	 * @param string $status Status.
 	 */
 	public function set_status( $status ) {
-		$valid_statuses = array( 'active', 'cancelled', 'winner', 'expired' );
+		$valid_statuses = array( 'active', 'cancelled', 'winner', 'expired', 'refunded' );
 		if ( in_array( $status, $valid_statuses, true ) ) {
 			$this->data['status'] = $status;
 		}
@@ -910,6 +910,64 @@ class RFWC_Ticket {
 		);
 
 		return $exists > 0;
+	}
+
+	/**
+	 * Get distinct order IDs that have active tickets for a raffle.
+	 *
+	 * Used by the mass refund system to discover which orders need refunding.
+	 *
+	 * @since 1.0.8
+	 *
+	 * @param int $raffle_id Raffle product ID.
+	 * @return int[] Array of order IDs.
+	 */
+	public static function get_order_ids_for_raffle( $raffle_id ) {
+		global $wpdb;
+
+		$table = esc_sql( $wpdb->prefix . 'rfwc_tickets' );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$results = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT DISTINCT order_id FROM {$table} WHERE raffle_id = %d AND status = 'active'", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				absint( $raffle_id )
+			)
+		);
+
+		return array_map( 'absint', $results );
+	}
+
+	/**
+	 * Update ticket status by raffle and order.
+	 *
+	 * Bulk-updates all tickets for a given raffle + order combination.
+	 *
+	 * @since 1.0.8
+	 *
+	 * @param int    $raffle_id  Raffle product ID.
+	 * @param int    $order_id   WooCommerce order ID.
+	 * @param string $new_status New status to set.
+	 * @param string $old_status Only update tickets with this current status.
+	 * @return int Number of rows updated.
+	 */
+	public static function update_status_by_raffle_order( $raffle_id, $order_id, $new_status, $old_status = 'active' ) {
+		global $wpdb;
+
+		$table = esc_sql( $wpdb->prefix . 'rfwc_tickets' );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$updated = $wpdb->query(
+			$wpdb->prepare(
+				"UPDATE {$table} SET status = %s WHERE raffle_id = %d AND order_id = %d AND status = %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				sanitize_text_field( $new_status ),
+				absint( $raffle_id ),
+				absint( $order_id ),
+				sanitize_text_field( $old_status )
+			)
+		);
+
+		return absint( $updated );
 	}
 
 	/**

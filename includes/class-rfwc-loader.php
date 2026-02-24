@@ -46,11 +46,20 @@ class RFWC_Loader {
 		add_filter( 'woocommerce_cart_item_quantity', array( $this, 'enforce_cart_item_quantity_display' ), 10, 3 );
 		add_action( 'woocommerce_after_cart_item_quantity_update', array( $this, 'enforce_cart_item_quantity_limit' ), 10, 4 );
 
-		// Store gift flag in cart item data from product page checkbox.
+		// Store gift flag and skill question audit trail in cart item data.
 		add_filter( 'woocommerce_add_cart_item_data', array( $this, 'add_gift_cart_item_data' ), 10, 2 );
+		add_filter( 'woocommerce_add_cart_item_data', array( $this, 'add_skill_question_cart_item_data' ), 10, 2 );
 
 		// Display gift badge in cart / mini-cart.
 		add_filter( 'woocommerce_get_item_data', array( $this, 'display_gift_cart_item_data' ), 10, 2 );
+
+		// Bulk ticket pricing: adjust line item prices based on quantity tiers.
+		add_action( 'woocommerce_before_calculate_totals', array( $this, 'apply_bulk_ticket_pricing' ), 20 );
+		add_filter( 'woocommerce_cart_item_price', array( $this, 'display_bulk_cart_item_price' ), 10, 3 );
+
+		// Save skill question audit trail and bulk discount info to order item meta.
+		add_action( 'woocommerce_checkout_create_order_line_item', array( $this, 'save_skill_question_order_item_meta' ), 10, 4 );
+		add_action( 'woocommerce_checkout_create_order_line_item', array( $this, 'save_bulk_discount_order_item_meta' ), 10, 4 );
 
 		// Check for database updates.
 		add_action( 'admin_init', array( 'RFWC_Install', 'maybe_update_db' ) );
@@ -132,6 +141,108 @@ class RFWC_Loader {
 	}
 
 	/**
+	 * Store skill question audit data in cart item data.
+	 *
+	 * When a skill question was rendered and the customer answered it correctly
+	 * (validated in validate_add_to_cart), capture a lightweight audit record:
+	 * the question text, answer type, and timestamp. The actual answer is NOT
+	 * stored for privacy — only the fact that the gate was passed.
+	 *
+	 * @since 1.0.9
+	 *
+	 * @param array $cart_item_data Cart item data.
+	 * @param int   $product_id    Product ID.
+	 * @return array Modified cart item data.
+	 */
+	public function add_skill_question_cart_item_data( $cart_item_data, $product_id ) {
+		$product = wc_get_product( $product_id );
+
+		if ( ! $product || 'raffle' !== $product->get_type() ) {
+			return $cart_item_data;
+		}
+
+		// Only record when a skill question was actually shown and answered.
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Add-to-cart form does not use a nonce.
+		if ( ! $product->is_skill_question_enabled() || empty( $_POST['rfwc_skill_expected'] ) ) {
+			return $cart_item_data;
+		}
+
+		$question_data = $product->get_skill_question_data();
+
+		if ( ! $question_data ) {
+			return $cart_item_data;
+		}
+
+		$cart_item_data['rfwc_skill_audit'] = array(
+			'question'  => $question_data['question'],
+			'type'      => isset( $question_data['type'] ) ? $question_data['type'] : 'text',
+			'passed'    => true,
+			'timestamp' => current_time( 'mysql' ),
+		);
+
+		return $cart_item_data;
+	}
+
+	/**
+	 * Save skill question audit trail to WooCommerce order line item meta.
+	 *
+	 * Transfers the audit data captured during add-to-cart into permanent order
+	 * item meta so it persists as part of the order record.
+	 *
+	 * @since 1.0.9
+	 *
+	 * @param WC_Order_Item_Product $item          Order line item.
+	 * @param string                $cart_item_key Cart item key.
+	 * @param array                 $values        Cart item values.
+	 * @param WC_Order              $order         Order object.
+	 */
+	public function save_skill_question_order_item_meta( $item, $cart_item_key, $values, $order ) {
+		if ( empty( $values['rfwc_skill_audit'] ) || ! is_array( $values['rfwc_skill_audit'] ) ) {
+			return;
+		}
+
+		$item->add_meta_data( '_rfwc_skill_question_audit', $values['rfwc_skill_audit'], true );
+	}
+
+	/**
+	 * Save bulk discount details as order line item meta.
+	 *
+	 * Stores admin-only hidden meta (original price, percentage) and a
+	 * customer-visible "Bulk savings" line that appears in order emails,
+	 * My Account order details, and the thank-you page.
+	 *
+	 * @since 1.0.8
+	 *
+	 * @param WC_Order_Item_Product $item          Order line item.
+	 * @param string                $cart_item_key Cart item key.
+	 * @param array                 $values        Cart item values.
+	 * @param WC_Order              $order         Order object.
+	 */
+	public function save_bulk_discount_order_item_meta( $item, $cart_item_key, $values, $order ) {
+		if ( empty( $values['rfwc_bulk_discount'] ) || ! is_array( $values['rfwc_bulk_discount'] ) ) {
+			return;
+		}
+
+		$data = $values['rfwc_bulk_discount'];
+
+		$item->add_meta_data( '_rfwc_bulk_original_price', $data['original_price'], true );
+		$item->add_meta_data( '_rfwc_bulk_discount_pct', $data['discount_pct'], true );
+
+		$total_savings = $data['savings_per'] * $item->get_quantity();
+
+		$item->add_meta_data(
+			__( 'Bulk savings', 'raffle-for-woocommerce' ),
+			sprintf(
+				/* translators: 1: discount percentage, 2: formatted total savings amount */
+				__( '%1$s%% off - you saved %2$s', 'raffle-for-woocommerce' ),
+				$data['discount_pct'],
+				wc_price( $total_savings )
+			),
+			true
+		);
+	}
+
+	/**
 	 * Validate raffle product before adding to cart.
 	 *
 	 * Enforces server-side checks that the frontend HTML attributes alone cannot guarantee:
@@ -161,7 +272,7 @@ class RFWC_Loader {
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Add-to-cart form does not use a nonce.
 		if ( $product->is_skill_question_enabled() && ! empty( $_POST['rfwc_skill_expected'] ) ) {
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing
-		$submitted = isset( $_POST['rfwc_skill_answer'] ) ? sanitize_text_field( wp_unslash( $_POST['rfwc_skill_answer'] ) ) : '';
+			$submitted = isset( $_POST['rfwc_skill_answer'] ) ? sanitize_text_field( wp_unslash( $_POST['rfwc_skill_answer'] ) ) : '';
 			// phpcs:ignore WordPress.Security.NonceVerification.Missing
 			$expected = sanitize_text_field( wp_unslash( $_POST['rfwc_skill_expected'] ) );
 
@@ -241,8 +352,7 @@ class RFWC_Loader {
 							'error'
 						);
 					}
-				} else {
-					if ( $gift_enabled ) {
+				} elseif ( $gift_enabled ) {
 						wc_add_notice(
 							sprintf(
 								/* translators: %d: number of tickets the customer can still buy */
@@ -251,16 +361,15 @@ class RFWC_Loader {
 							),
 							'error'
 						);
-					} else {
-						wc_add_notice(
-							sprintf(
-								/* translators: %d: number of tickets the customer can still buy */
-								__( 'You can only purchase %d more ticket(s) for this raffle.', 'raffle-for-woocommerce' ),
-								$remaining
-							),
-							'error'
-						);
-					}
+				} else {
+					wc_add_notice(
+						sprintf(
+							/* translators: %d: number of tickets the customer can still buy */
+							__( 'You can only purchase %d more ticket(s) for this raffle.', 'raffle-for-woocommerce' ),
+							$remaining
+						),
+						'error'
+					);
 				}
 				return false;
 			}
@@ -406,17 +515,19 @@ class RFWC_Loader {
 			}
 		}
 
-		$max_per_customer = $product->get_max_tickets_per_customer();
+		// Show editable input when per-customer max > 1 or when bulk discounts
+		// are configured (customer needs to adjust qty to reach tiers).
+		// Otherwise show fixed non-editable qty.
+		$max_per = $product->get_max_tickets_per_customer();
 
-		if ( $max_per_customer > 0 ) {
-			// Show the current quantity as read-only text.
-			return sprintf(
-				'<span class="rfwc-cart-quantity-fixed">%d</span>',
-				absint( $cart_item['quantity'] )
-			);
+		if ( $max_per > 1 || $product->has_bulk_discounts() ) {
+			return $product_quantity;
 		}
 
-		return $product_quantity;
+		return sprintf(
+			'<span class="rfwc-cart-quantity-fixed">%d</span>',
+			absint( $cart_item['quantity'] )
+		);
 	}
 
 	/**
@@ -461,21 +572,164 @@ class RFWC_Loader {
 			}
 		}
 
-		$max_per_customer = $product->get_max_tickets_per_customer();
+		// Non-gift raffle items are limited to the per-customer max.
+		// When max is not set and bulk discounts exist, no per-customer cap
+		// applies — ticket availability is the only limit (handled elsewhere).
+		$max_per = $product->get_max_tickets_per_customer();
 
-		if ( $max_per_customer > 0 && $quantity > $max_per_customer ) {
-			// Directly correct the quantity without triggering this hook again.
-			$cart->cart_contents[ $cart_item_key ]['quantity'] = $max_per_customer;
+		if ( $max_per > 0 ) {
+			if ( $quantity > $max_per ) {
+				$cart->cart_contents[ $cart_item_key ]['quantity'] = $max_per;
 
-			wc_add_notice(
-				sprintf(
-					/* translators: %d: max tickets per customer */
-					__( 'You can only purchase %d ticket(s) per person for this raffle.', 'raffle-for-woocommerce' ),
-					$max_per_customer
-				),
-				'error'
+				wc_add_notice(
+					sprintf(
+						/* translators: %d: max tickets per customer */
+						__( 'You can purchase a maximum of %d tickets per person for this raffle.', 'raffle-for-woocommerce' ),
+						$max_per
+					),
+					'error'
+				);
+			}
+		} elseif ( ! $product->has_bulk_discounts() ) {
+			// No per-customer limit and no bulk discounts: default to 1.
+			if ( $quantity > 1 ) {
+				$cart->cart_contents[ $cart_item_key ]['quantity'] = 1;
+
+				wc_add_notice(
+					__( 'Raffle tickets are limited to 1 per person. To buy tickets for others, select the gift option.', 'raffle-for-woocommerce' ),
+					'error'
+				);
+			}
+		}
+	}
+
+	/**
+	 * Apply bulk ticket pricing to raffle cart items.
+	 *
+	 * Sums the total quantity of tickets for each raffle in the cart, finds
+	 * the highest applicable discount tier, and sets the discounted unit price
+	 * on every matching line item.
+	 *
+	 * @since 1.0.8
+	 *
+	 * @param WC_Cart $cart Cart object.
+	 */
+	public function apply_bulk_ticket_pricing( $cart ) {
+		if ( is_admin() && ! defined( 'DOING_AJAX' ) ) {
+			return;
+		}
+
+		if ( did_action( 'woocommerce_before_calculate_totals' ) >= 2 ) {
+			return;
+		}
+
+		// First pass: sum quantities per raffle product.
+		$raffle_qtys = array();
+		foreach ( $cart->get_cart() as $cart_item ) {
+			$product_id = $cart_item['product_id'];
+			$product    = wc_get_product( $product_id );
+
+			if ( ! $product || 'raffle' !== $product->get_type() || ! $product->has_bulk_discounts() ) {
+				continue;
+			}
+
+			if ( ! isset( $raffle_qtys[ $product_id ] ) ) {
+				$raffle_qtys[ $product_id ] = 0;
+			}
+			$raffle_qtys[ $product_id ] += $cart_item['quantity'];
+		}
+
+		if ( empty( $raffle_qtys ) ) {
+			return;
+		}
+
+		// Second pass: set discounted prices and tag cart items with discount info.
+		foreach ( $cart->get_cart() as $cart_item_key => $cart_item ) {
+			$product_id = $cart_item['product_id'];
+
+			if ( ! isset( $raffle_qtys[ $product_id ] ) ) {
+				continue;
+			}
+
+			$product          = wc_get_product( $product_id );
+			$original_price   = (float) $product->get_price();
+			$total_qty        = $raffle_qtys[ $product_id ];
+			$discounted_price = $product->get_bulk_discount_price( $total_qty );
+
+			if ( $discounted_price < $original_price ) {
+				$cart_item['data']->set_price( $discounted_price );
+
+				$tiers    = $product->get_bulk_discounts();
+				$tier_pct = 0;
+				foreach ( $tiers as $tier ) {
+					if ( $total_qty >= $tier['min_qty'] ) {
+						$tier_pct = $tier['discount_pct'];
+					}
+				}
+
+				$cart->cart_contents[ $cart_item_key ]['rfwc_bulk_discount'] = array(
+					'original_price' => $original_price,
+					'discount_pct'   => $tier_pct,
+					'savings_per'    => round( $original_price - $discounted_price, wc_get_price_decimals() ),
+				);
+			} else {
+				unset( $cart->cart_contents[ $cart_item_key ]['rfwc_bulk_discount'] );
+			}
+		}
+	}
+
+	/**
+	 * Display the discounted unit price in the cart when a bulk tier is active.
+	 *
+	 * Shows the original price struck-through with the discounted price and
+	 * percentage badge, e.g.: "<del>£10.00</del> £9.00 (10% off)".
+	 *
+	 * @since 1.0.8
+	 *
+	 * @param string $price         HTML price string.
+	 * @param array  $cart_item     Cart item data.
+	 * @param string $cart_item_key Cart item key.
+	 *
+	 * @return string Modified price HTML.
+	 */
+	public function display_bulk_cart_item_price( $price, $cart_item, $cart_item_key ) {
+		$product_id = $cart_item['product_id'];
+		$product    = wc_get_product( $product_id );
+
+		if ( ! $product || 'raffle' !== $product->get_type() || ! $product->has_bulk_discounts() ) {
+			return $price;
+		}
+
+		// Sum total qty for this raffle across all cart items.
+		$total_qty = 0;
+		foreach ( WC()->cart->get_cart() as $item ) {
+			if ( (int) $item['product_id'] === (int) $product_id ) {
+				$total_qty += $item['quantity'];
+			}
+		}
+
+		$original_price   = (float) $product->get_price();
+		$discounted_price = $product->get_bulk_discount_price( $total_qty );
+
+		if ( $discounted_price < $original_price ) {
+			$tiers    = $product->get_bulk_discounts();
+			$pct_used = 0;
+			foreach ( $tiers as $tier ) {
+				if ( $total_qty >= $tier['min_qty'] ) {
+					$pct_used = $tier['discount_pct'];
+				}
+			}
+
+			return sprintf(
+				'<del>%s</del> %s <small class="rfwc-bulk-badge">(%s%% %s)</small>',
+				wc_price( $original_price ),
+				wc_price( $discounted_price ),
+				esc_html( $pct_used ),
+				esc_html__( 'off', 'raffle-for-woocommerce' )
 			);
 		}
+
+		return $price;
 	}
 
 	/**
@@ -500,7 +754,7 @@ class RFWC_Loader {
 		$email = $customer->get_billing_email();
 
 		if ( ! $email ) {
-			$user = wp_get_current_user();
+			$user  = wp_get_current_user();
 			$email = $user->ID ? $user->user_email : '';
 		}
 

@@ -201,20 +201,20 @@ class RFWC_QR_Validator {
 	 */
 	private function get_scanner_js() {
 		$i18n = array(
-			'cameraNotSupported'  => __( 'Camera not supported on this device.', 'raffle-for-woocommerce' ),
-			'cameraAccessError'   => __( 'Could not access camera. Please check permissions.', 'raffle-for-woocommerce' ),
-			'validating'          => __( 'Validating...', 'raffle-for-woocommerce' ),
-			'validationFailed'    => __( 'Validation failed. Please try again.', 'raffle-for-woocommerce' ),
-			'ticketNumber'        => __( 'Ticket Number:', 'raffle-for-woocommerce' ),
-			'status'              => __( 'Status:', 'raffle-for-woocommerce' ),
-			'raffle'              => __( 'Raffle:', 'raffle-for-woocommerce' ),
-			'holder'              => __( 'Holder:', 'raffle-for-woocommerce' ),
-			'checkInTicket'       => __( 'Check In Ticket', 'raffle-for-woocommerce' ),
-			'checkedIn'           => __( 'Checked In:', 'raffle-for-woocommerce' ),
-			'checkingIn'          => __( 'Checking in...', 'raffle-for-woocommerce' ),
-			'invalidTicket'       => __( 'Invalid Ticket', 'raffle-for-woocommerce' ),
-			'validateNonce'       => wp_create_nonce( 'rfwc_validate_ticket' ),
-			'checkinNonce'        => wp_create_nonce( 'rfwc_checkin_ticket' ),
+			'cameraNotSupported' => __( 'Camera not supported on this device.', 'raffle-for-woocommerce' ),
+			'cameraAccessError'  => __( 'Could not access camera. Please check permissions.', 'raffle-for-woocommerce' ),
+			'validating'         => __( 'Validating...', 'raffle-for-woocommerce' ),
+			'validationFailed'   => __( 'Validation failed. Please try again.', 'raffle-for-woocommerce' ),
+			'ticketNumber'       => __( 'Ticket Number:', 'raffle-for-woocommerce' ),
+			'status'             => __( 'Status:', 'raffle-for-woocommerce' ),
+			'raffle'             => __( 'Raffle:', 'raffle-for-woocommerce' ),
+			'holder'             => __( 'Holder:', 'raffle-for-woocommerce' ),
+			'checkInTicket'      => __( 'Check In Ticket', 'raffle-for-woocommerce' ),
+			'checkedIn'          => __( 'Checked In:', 'raffle-for-woocommerce' ),
+			'checkingIn'         => __( 'Checking in...', 'raffle-for-woocommerce' ),
+			'invalidTicket'      => __( 'Invalid Ticket', 'raffle-for-woocommerce' ),
+			'validateNonce'      => wp_create_nonce( 'rfwc_validate_ticket' ),
+			'checkinNonce'       => wp_create_nonce( 'rfwc_checkin_ticket' ),
 		);
 
 		return '
@@ -343,7 +343,9 @@ class RFWC_QR_Validator {
 			}
 
 			function displayResult(data) {
-				var cardClass = data.status === "active" ? "valid" : (data.status === "winner" ? "winner" : "invalid");
+				var cardClass = "invalid";
+				if (data.status === "active") { cardClass = "valid"; }
+				else if (data.status === "winner") { cardClass = "winner"; }
 				var html = "<div class=\"rfwc-validation-result-card " + cardClass + "\">";
 				html += "<p><strong>" + escHtml(rfwI18n.ticketNumber) + "</strong><br>";
 				html += "<span class=\"rfwc-ticket-number-large\">" + escHtml(data.ticket_number) + "</span></p>";
@@ -351,7 +353,7 @@ class RFWC_QR_Validator {
 				html += "<p><strong>" + escHtml(rfwI18n.raffle) + "</strong> " + escHtml(data.raffle_name) + "</p>";
 				html += "<p><strong>" + escHtml(rfwI18n.holder) + "</strong> " + escHtml(data.holder_name) + "</p>";
 
-				if (data.status === "active" && !data.checked_in) {
+				if ((data.status === "active" || data.status === "winner") && !data.checked_in) {
 					html += "<button type=\"button\" class=\"button button-primary rfwc-checkin-btn\" data-ticket-id=\"" + escHtml(data.ticket_id) + "\">";
 					html += escHtml(rfwI18n.checkInTicket) + "</button>";
 				} else if (data.checked_in) {
@@ -386,7 +388,7 @@ class RFWC_QR_Validator {
 					},
 					success: function(response) {
 						if (response.success) {
-							$btn.replaceWith("<p><strong>" + rfwI18n.checkedIn + "</strong> " + response.data.checkin_time + "</p>");
+							$btn.replaceWith("<p><strong>" + escHtml(rfwI18n.checkedIn) + "</strong> " + escHtml(response.data.checkin_time) + "</p>");
 							location.reload();
 						} else {
 							$btn.prop("disabled", false).text(rfwI18n.checkInTicket);
@@ -463,7 +465,7 @@ class RFWC_QR_Validator {
 
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 
-		// Try exact match first.
+		// 1. Try exact match on raw ticket_number column.
 		$ticket_id = $wpdb->get_var(
 			$wpdb->prepare(
 				"SELECT id FROM {$table} WHERE ticket_number = %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
@@ -471,7 +473,7 @@ class RFWC_QR_Validator {
 			)
 		);
 
-		// If not found, try removing common prefixes (e.g., "RFL-", "RAFFLE-").
+		// 2. Try removing dash-separated prefixes (e.g., "RFL-0002", "RAFFLE-0002").
 		if ( ! $ticket_id && preg_match( '/^[A-Za-z]+-(.+)$/', $ticket_number, $matches ) ) {
 			$ticket_id = $wpdb->get_var(
 				$wpdb->prepare(
@@ -481,18 +483,24 @@ class RFWC_QR_Validator {
 			);
 		}
 
-		// If still not found, try numeric part only (zero-padded exact match).
+		// 3. Try matching by formatted ticket number (prefix + raw number).
+		// Handles non-dash prefixes like "RFW" where "RFW0YT6U7E2" = prefix "RFW" + raw "0YT6U7E2".
+		if ( ! $ticket_id ) {
+			$ticket_id = $this->find_ticket_by_formatted_number( $ticket_number );
+		}
+
+		// 4. Fallback: numeric part only (zero-padded exact match for sequential tickets).
 		if ( ! $ticket_id ) {
 			$numeric_part = preg_replace( '/^0+/', '', preg_replace( '/[^0-9]/', '', $ticket_number ) );
 			if ( $numeric_part ) {
-			// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name is escaped above via esc_sql().
-			$ticket_id = $wpdb->get_var(
-				$wpdb->prepare(
-					"SELECT id FROM {$table} WHERE ticket_number = %s LIMIT 1",
-					str_pad( absint( $numeric_part ), 4, '0', STR_PAD_LEFT )
-				)
-			);
-			// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name is escaped above via esc_sql().
+				$ticket_id = $wpdb->get_var(
+					$wpdb->prepare(
+						"SELECT id FROM {$table} WHERE ticket_number = %s LIMIT 1",
+						str_pad( absint( $numeric_part ), 4, '0', STR_PAD_LEFT )
+					)
+				);
+				// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			}
 		}
 
@@ -503,6 +511,71 @@ class RFWC_QR_Validator {
 		}
 
 		return RFWC_Ticket::get_by_id( $ticket_id );
+	}
+
+	/**
+	 * Find a ticket by its formatted number (prefix + raw number).
+	 *
+	 * Collects all known ticket prefixes (global + per-raffle) and tries
+	 * stripping each from the input to match the raw ticket_number in the DB.
+	 *
+	 * @since 1.0.8
+	 *
+	 * @param string $input The user-entered ticket number (possibly with prefix).
+	 * @return int|null Ticket ID or null if not found.
+	 */
+	private function find_ticket_by_formatted_number( $input ) {
+		global $wpdb;
+		$table = esc_sql( $wpdb->prefix . 'rfwc_tickets' );
+		$input = strtoupper( trim( $input ) );
+
+		// Collect all known prefixes (global setting + per-raffle overrides).
+		$prefixes = array();
+
+		$global_prefix = get_option( 'rfwc_ticket_prefix', '' );
+		if ( '' !== $global_prefix ) {
+			$prefixes[] = strtoupper( $global_prefix );
+		}
+
+			// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name via $wpdb->postmeta.
+		$raffle_prefixes = $wpdb->get_col(
+			"SELECT DISTINCT meta_value FROM {$wpdb->postmeta} WHERE meta_key = '_rfwc_ticket_prefix' AND meta_value != ''"
+		);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		foreach ( $raffle_prefixes as $rp ) {
+			$prefixes[] = strtoupper( $rp );
+		}
+
+		$prefixes = array_unique( $prefixes );
+
+		// Sort longest first to avoid partial-prefix false positives.
+		usort(
+			$prefixes,
+			function ( $a, $b ) {
+				return strlen( $b ) - strlen( $a );
+			}
+		);
+
+		foreach ( $prefixes as $prefix ) {
+			if ( 0 === strpos( $input, $prefix ) && strlen( $input ) > strlen( $prefix ) ) {
+				$raw = substr( $input, strlen( $prefix ) );
+
+				// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name is escaped above via esc_sql().
+				$ticket_id = $wpdb->get_var(
+					$wpdb->prepare(
+						"SELECT id FROM {$table} WHERE UPPER(ticket_number) = %s LIMIT 1",
+						$raw
+					)
+				);
+				// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+				if ( $ticket_id ) {
+					return (int) $ticket_id;
+				}
+			}
+		}
+
+		return null;
 	}
 
 	/**
@@ -523,10 +596,10 @@ class RFWC_QR_Validator {
 	 *
 	 * @since 1.0.0
 	 *
-	 * @param bool            $valid   Whether ticket is valid.
-	 * @param string          $message Error message if invalid.
+	 * @param bool             $valid   Whether ticket is valid.
+	 * @param string           $message Error message if invalid.
 	 * @param RFWC_Ticket|null $ticket  The ticket object.
-	 * @param WC_Product|null $raffle  The raffle product.
+	 * @param WC_Product|null  $raffle  The raffle product.
 	 */
 	private function display_validation_result( $valid, $message = '', $ticket = null, $raffle = null ) {
 		// Get header.
@@ -535,8 +608,20 @@ class RFWC_QR_Validator {
 		echo '<div class="rfwc-validation-result" style="max-width: 600px; margin: 50px auto; padding: 30px; text-align: center; font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', Roboto, Oxygen-Sans, Ubuntu, Cantarell, \'Helvetica Neue\', sans-serif;">';
 
 		if ( $valid && $ticket && $raffle ) {
-			$status_color = 'active' === $ticket->get_status() ? '#4caf50' : '#f44336';
-			$status_text  = 'active' === $ticket->get_status() ? __( 'VALID', 'raffle-for-woocommerce' ) : strtoupper( $ticket->get_status() );
+			$t_status = $ticket->get_status();
+			if ( 'active' === $t_status ) {
+				$status_color = '#4caf50';
+				$status_text  = __( 'VALID', 'raffle-for-woocommerce' );
+			} elseif ( 'winner' === $t_status ) {
+				$status_color = '#daa520';
+				$status_text  = __( 'WINNER', 'raffle-for-woocommerce' );
+			} elseif ( 'refunded' === $t_status ) {
+				$status_color = '#e91e63';
+				$status_text  = __( 'REFUNDED', 'raffle-for-woocommerce' );
+			} else {
+				$status_color = '#f44336';
+				$status_text  = strtoupper( $t_status );
+			}
 
 			echo '<div style="background: ' . esc_attr( $status_color ) . '; color: #fff; padding: 20px; border-radius: 8px; margin-bottom: 20px;">';
 			echo '<h1 style="margin: 0; font-size: 24px;">' . esc_html( $status_text ) . '</h1>';
@@ -717,6 +802,7 @@ class RFWC_QR_Validator {
 			'winner'    => __( 'Winner', 'raffle-for-woocommerce' ),
 			'cancelled' => __( 'Cancelled', 'raffle-for-woocommerce' ),
 			'expired'   => __( 'Expired', 'raffle-for-woocommerce' ),
+			'refunded'  => __( 'Refunded', 'raffle-for-woocommerce' ),
 		);
 
 		wp_send_json_success(
@@ -790,13 +876,13 @@ class RFWC_QR_Validator {
 	 * @since 1.0.0
 	 *
 	 * @param RFWC_Ticket $ticket The ticket.
-	 * @param string     $source The validation source.
+	 * @param string      $source The validation source.
 	 */
 	private function log_validation( $ticket, $source ) {
 		global $wpdb;
 		$table = esc_sql( $wpdb->prefix . 'rfwc_log' );
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Logging to custom table.
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Write-only logging to custom table.
 		$wpdb->insert(
 			$table,
 			array(
@@ -815,6 +901,7 @@ class RFWC_QR_Validator {
 			),
 			array( '%d', '%s', '%s', '%d', '%s' )
 		);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 	}
 
 	/**
@@ -828,7 +915,7 @@ class RFWC_QR_Validator {
 		global $wpdb;
 		$table = esc_sql( $wpdb->prefix . 'rfwc_log' );
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Logging to custom table.
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Write-only logging to custom table.
 		$wpdb->insert(
 			$table,
 			array(
@@ -845,6 +932,7 @@ class RFWC_QR_Validator {
 			),
 			array( '%d', '%s', '%s', '%d', '%s' )
 		);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 	}
 
 	/**
@@ -859,7 +947,7 @@ class RFWC_QR_Validator {
 		global $wpdb;
 		$table = esc_sql( $wpdb->prefix . 'rfwc_log' );
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Logging to custom table.
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Write-only logging to custom table.
 		$wpdb->insert(
 			$table,
 			array(
@@ -870,14 +958,15 @@ class RFWC_QR_Validator {
 						'ticket_number' => $ticket_number,
 						'source'        => $source,
 						'ip_address'    => $this->get_client_ip(),
-					'reason'        => 'not_found',
-				)
-			),
+						'reason'        => 'not_found',
+					)
+				),
 				'user_id'    => get_current_user_id(),
 				'created_at' => current_time( 'mysql' ),
 			),
 			array( '%d', '%s', '%s', '%d', '%s' )
 		);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 	}
 
 	/**
@@ -908,14 +997,14 @@ class RFWC_QR_Validator {
 		global $wpdb;
 		$table = esc_sql( $wpdb->prefix . 'rfwc_log' );
 
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name is escaped above via esc_sql().
 		$validations = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT * FROM {$table} WHERE action IN ('ticket_validated', 'ticket_checkin', 'ticket_validation_failed') ORDER BY created_at DESC LIMIT %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				"SELECT * FROM {$table} WHERE action IN ('ticket_validated', 'ticket_checkin', 'ticket_validation_failed') ORDER BY created_at DESC LIMIT %d",
 				20
 			)
 		);
-		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 		if ( empty( $validations ) ) {
 			echo '<p class="description">' . esc_html__( 'No recent validations.', 'raffle-for-woocommerce' ) . '</p>';
@@ -1002,7 +1091,7 @@ class RFWC_QR_Validator {
 	 *
 	 * Converts "John Doe" to "J*** D**".
 	 *
-	 * @since 1.5.7
+	 * @since 1.0.3
 	 *
 	 * @param string $name Full name.
 	 * @return string Masked name.

@@ -119,7 +119,7 @@ class RFWC_Shortcodes {
 			}
 			// If no active raffle found, query more.
 			$args['limit'] = 20;
-			$products       = wc_get_products( $args );
+			$products      = wc_get_products( $args );
 			foreach ( $products as $product ) {
 				if ( $product->is_active() ) {
 					return $product;
@@ -237,7 +237,7 @@ class RFWC_Shortcodes {
 		// Map orderby parameter.
 		switch ( $atts['orderby'] ) {
 			case 'price':
-				$args['orderby'] = 'meta_value_num';
+				$args['orderby']  = 'meta_value_num';
 				$args['meta_key'] = '_price'; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
 				break;
 			case 'title':
@@ -308,15 +308,15 @@ class RFWC_Shortcodes {
 	 * @return bool
 	 */
 	private function product_matches_status( $product, $status ) {
-		$rfwc_status  = $product->get_meta( '_rfwc_status', true );
-		$is_completed = in_array( $rfwc_status, array( 'completed', 'failed' ), true );
+		$rfwc_status = $product->get_meta( '_rfwc_status', true );
+		$is_terminal = in_array( $rfwc_status, array( 'completed', 'failed', 'cancelled' ), true );
 
 		switch ( $status ) {
 			case 'active':
-				return ! $product->has_ended() && ! $is_completed;
+				return ! $product->has_ended() && ! $is_terminal;
 			case 'ended':
 			case 'completed':
-				return $product->has_ended() || $is_completed;
+				return $product->has_ended() || $is_terminal;
 			default:
 				return true;
 		}
@@ -333,12 +333,12 @@ class RFWC_Shortcodes {
 	 * @return string Card HTML.
 	 */
 	private function render_single_card( $product ) {
-		$status       = $product->get_meta( '_rfwc_status', true );
-		$is_completed = in_array( $status, array( 'completed', 'failed' ), true );
-		$has_ended    = $product->has_ended() || $is_completed;
-		$permalink    = get_permalink( $product->get_id() );
-		$image        = $product->get_image( 'woocommerce_thumbnail' );
-		$prize_desc   = $product->get_prize_description();
+		$status      = $product->get_meta( '_rfwc_status', true );
+		$is_terminal = in_array( $status, array( 'completed', 'failed', 'cancelled' ), true );
+		$has_ended   = $product->has_ended() || $is_terminal;
+		$permalink   = get_permalink( $product->get_id() );
+		$image       = $product->get_image( 'woocommerce_thumbnail' );
+		$prize_desc  = $product->get_prize_description();
 
 		ob_start();
 		?>
@@ -520,10 +520,15 @@ class RFWC_Shortcodes {
 			return '';
 		}
 
-		$status       = $product->get_meta( '_rfwc_status', true );
-		$is_completed = in_array( $status, array( 'completed', 'failed' ), true );
+		$status = $product->get_meta( '_rfwc_status', true );
 
-		if ( $is_completed ) {
+		if ( 'cancelled' === $status ) {
+			$label = __( 'Cancelled', 'raffle-for-woocommerce' );
+			$class = 'rfwc-countdown-compact--ended';
+		} elseif ( 'failed' === $status ) {
+			$label = __( 'Failed', 'raffle-for-woocommerce' );
+			$class = 'rfwc-countdown-compact--ended';
+		} elseif ( 'completed' === $status ) {
 			$label = __( 'Winner Selected', 'raffle-for-woocommerce' );
 			$class = 'rfwc-countdown-compact--completed';
 		} elseif ( $product->has_ended() ) {

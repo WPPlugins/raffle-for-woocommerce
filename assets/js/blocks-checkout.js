@@ -71,9 +71,6 @@
 		// Header with recipient number and remove button.
 		html += '<div class="rfwc-gift-recipient-header">';
 		html += '<span class="rfwc-recipient-number">' + escapeHTML( recipientLabel( index ) ) + '</span>';
-		html += '<button type="button" class="rfwc-remove-recipient" data-cart-key="' + escapeHTML( cartKey ) + '" data-index="' + index + '"';
-		if ( ! showRemove ) html += ' style="display:none"';
-		html += '>' + escapeHTML( i18n.remove || 'Remove' ) + '</button>';
 		html += '</div>';
 
 		// Name row (first + last name).
@@ -128,10 +125,6 @@
 			html += buildRecipientSetHTML( item.cartKey, i, count );
 		}
 		html += '</div>';
-
-		html += '<button type="button" class="rfwc-add-recipient" data-cart-key="' + escapeHTML( item.cartKey ) + '">';
-		html += escapeHTML( i18n.addRecipient || '+ Add another recipient' );
-		html += '</button>';
 
 		html += '</div>';
 		return html;
@@ -283,21 +276,7 @@
 		block.addEventListener( 'click', function( e ) {
 			var target = e.target;
 
-			// Add recipient button.
-			if ( target.classList.contains( 'rfwc-add-recipient' ) || target.closest( '.rfwc-add-recipient' ) ) {
-				e.preventDefault();
-				if ( isUpdatingCart ) return;
-				var btn = target.classList.contains( 'rfwc-add-recipient' ) ? target : target.closest( '.rfwc-add-recipient' );
-				handleAddRecipient( btn );
-			}
-
-			// Remove recipient button.
-			if ( target.classList.contains( 'rfwc-remove-recipient' ) || target.closest( '.rfwc-remove-recipient' ) ) {
-				e.preventDefault();
-				if ( isUpdatingCart ) return;
-				var removeBtn = target.classList.contains( 'rfwc-remove-recipient' ) ? target : target.closest( '.rfwc-remove-recipient' );
-				handleRemoveRecipient( removeBtn );
-			}
+			// (Add/remove recipient buttons removed — quantity is managed in the cart.)
 		} );
 
 		// Input changes (delegated).
@@ -332,210 +311,9 @@
 		} );
 	}
 
-	/**
-	 * Handle adding a new recipient to an item group.
-	 * Also increases the cart quantity to match.
-	 */
-	function handleAddRecipient( button ) {
-		var cartKey = button.getAttribute( 'data-cart-key' );
-		var group = button.closest( '.rfwc-gift-item-group' );
-		var list = group.querySelector( '.rfwc-gift-recipients-list' );
-		if ( ! list || ! recipientsData[ cartKey ] ) return;
-
-		// Add new entry to data.
-		var newIndex = recipientsData[ cartKey ].length;
-		recipientsData[ cartKey ].push( {
-			firstName: '',
-			lastName: '',
-			email: '',
-			message: '',
-		} );
-
-		// Build and append new set.
-		var temp = document.createElement( 'div' );
-		temp.innerHTML = buildRecipientSetHTML( cartKey, newIndex, newIndex + 1 );
-		var newSet = temp.firstElementChild;
-		list.appendChild( newSet );
-
-		// Show all remove buttons now.
-		updateRemoveButtons( group );
-
-		// Focus first input of new set.
-		var firstInput = newSet.querySelector( 'input' );
-		if ( firstInput ) firstInput.focus();
-
-		// Sync gift data to server FIRST so the gift flag is set on the
-		// cart item before the quantity update arrives.  This prevents the
-		// per-customer enforcement hook from blocking the increase.
-		updateServerData().then( function() {
-			updateCartQuantity( cartKey, newIndex + 1 );
-		} );
-	}
-
-	/**
-	 * Handle removing a recipient from an item group.
-	 * Also decreases the cart quantity to match.
-	 */
-	function handleRemoveRecipient( button ) {
-		var cartKey = button.getAttribute( 'data-cart-key' );
-		var set = button.closest( '.rfwc-gift-recipient-set' );
-		var group = button.closest( '.rfwc-gift-item-group' );
-		var list = group.querySelector( '.rfwc-gift-recipients-list' );
-		if ( ! list || ! set || ! recipientsData[ cartKey ] ) return;
-
-		var sets = list.querySelectorAll( '.rfwc-gift-recipient-set' );
-		if ( sets.length <= 1 ) return;
-
-		var index = parseInt( set.getAttribute( 'data-index' ), 10 );
-
-		// Remove from data.
-		recipientsData[ cartKey ].splice( index, 1 );
-
-		// Remove from DOM.
-		set.remove();
-
-		// Re-index remaining sets.
-		reindexRecipients( group, cartKey );
-
-		// Update remove buttons.
-		updateRemoveButtons( group );
-
-		// Sync gift data to server first, then update cart quantity.
-		var newCount = recipientsData[ cartKey ].length;
-		updateServerData().then( function() {
-			updateCartQuantity( cartKey, newCount );
-		} );
-	}
-
-	/**
-	 * Update the cart item quantity via the WooCommerce Store API.
-	 * This syncs the order summary price and quantity automatically.
-	 */
-	function updateCartQuantity( cartKey, newQuantity ) {
-		if ( newQuantity < 1 ) return;
-
-		isUpdatingCart = true;
-		setButtonsLoading( true );
-
-		// Use wp.data store (preferred, triggers React re-render of order summary).
-		if ( window.wp && window.wp.data ) {
-			var dispatch = window.wp.data.dispatch( 'wc/store/cart' );
-			if ( dispatch && typeof dispatch.changeCartItemQuantity === 'function' ) {
-				var result = dispatch.changeCartItemQuantity( cartKey, newQuantity );
-				// changeCartItemQuantity returns a promise (thunk).
-				if ( result && typeof result.then === 'function' ) {
-					result.then( function() {
-						isUpdatingCart = false;
-						setButtonsLoading( false );
-					} ).catch( function() {
-						isUpdatingCart = false;
-						setButtonsLoading( false );
-					} );
-				} else {
-					// If no promise, just reset after a short delay.
-					setTimeout( function() {
-						isUpdatingCart = false;
-						setButtonsLoading( false );
-					}, 1000 );
-				}
-				return;
-			}
-		}
-
-		// Fallback: direct Store API call.
-		var nonce = '';
-		if ( window.wcBlocksMiddlewareConfig && window.wcBlocksMiddlewareConfig.storeApiNonce ) {
-			nonce = window.wcBlocksMiddlewareConfig.storeApiNonce;
-		}
-
-		fetch( '/wp-json/wc/store/v1/cart/update-item', {
-			method: 'POST',
-			headers: {
-				'Content-Type': 'application/json',
-				'Nonce': nonce,
-			},
-			credentials: 'same-origin',
-			body: JSON.stringify( { key: cartKey, quantity: newQuantity } ),
-		} ).then( function() {
-			isUpdatingCart = false;
-			setButtonsLoading( false );
-		} ).catch( function() {
-			isUpdatingCart = false;
-			setButtonsLoading( false );
-		} );
-	}
-
-	/**
-	 * Toggle loading state on add/remove buttons.
-	 */
-	function setButtonsLoading( loading ) {
-		var block = document.getElementById( 'rfwc-gift-checkout-block' );
-		if ( ! block ) return;
-
-		var buttons = block.querySelectorAll( '.rfwc-add-recipient, .rfwc-remove-recipient' );
-		buttons.forEach( function( btn ) {
-			btn.disabled = loading;
-			btn.style.opacity = loading ? '0.5' : '';
-			btn.style.pointerEvents = loading ? 'none' : '';
-		} );
-	}
-
-	/**
-	 * Re-index recipient sets after removal.
-	 */
-	function reindexRecipients( group, cartKey ) {
-		var sets = group.querySelectorAll( '.rfwc-gift-recipient-set' );
-		sets.forEach( function( set, index ) {
-			set.setAttribute( 'data-index', index );
-
-			// Update recipient number label.
-			var numberEl = set.querySelector( '.rfwc-recipient-number' );
-			if ( numberEl ) {
-				numberEl.textContent = recipientLabel( index );
-			}
-
-			// Update remove button data-index.
-			var removeBtn = set.querySelector( '.rfwc-remove-recipient' );
-			if ( removeBtn ) {
-				removeBtn.setAttribute( 'data-index', index );
-			}
-
-			// Update input/textarea IDs.
-			var idPrefix = 'rfwc-block-' + cartKey + '-' + index;
-			set.querySelectorAll( 'input, textarea' ).forEach( function( input ) {
-				var field = input.getAttribute( 'data-field' );
-				if ( field ) {
-					var suffix = field.replace( /([A-Z])/g, '-$1' ).toLowerCase();
-					input.id = idPrefix + '-' + suffix;
-				}
-			} );
-
-			// Update labels.
-			set.querySelectorAll( 'label' ).forEach( function( label ) {
-				var forAttr = label.getAttribute( 'for' );
-				if ( forAttr && forAttr.indexOf( 'rfwc-block-' ) === 0 ) {
-					var fieldSuffix = forAttr.substring( forAttr.indexOf( cartKey ) + cartKey.length + 1 );
-					var dashPos = fieldSuffix.indexOf( '-' );
-					if ( dashPos > -1 ) {
-						fieldSuffix = fieldSuffix.substring( dashPos );
-					}
-					label.setAttribute( 'for', 'rfwc-block-' + cartKey + '-' + index + fieldSuffix );
-				}
-			} );
-		} );
-	}
-
-	/**
-	 * Show/hide remove buttons based on count.
-	 */
-	function updateRemoveButtons( group ) {
-		var sets = group.querySelectorAll( '.rfwc-gift-recipient-set' );
-		var buttons = group.querySelectorAll( '.rfwc-remove-recipient' );
-
-		buttons.forEach( function( btn ) {
-			btn.style.display = sets.length > 1 ? '' : 'none';
-		} );
-	}
+	// Note: add/remove recipient buttons were removed. Ticket quantity is
+	// managed entirely in the cart. Checkout only shows recipient fields for
+	// the number of tickets already in the cart.
 
 	/**
 	 * Validate a single field.

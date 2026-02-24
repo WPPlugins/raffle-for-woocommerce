@@ -451,7 +451,7 @@ class RFWC_Settings {
 			array(
 				'title' => __( 'Accent Color', 'raffle-for-woocommerce' ),
 				'type'  => 'title',
-				'desc'  => __( 'Customize the accent color used across raffle elements on the frontend — countdown timer, progress bar, prize badges, compliance tabs, and more.', 'raffle-for-woocommerce' ),
+				'desc'  => __( 'Customize the accent color used across raffle elements on the frontend: countdown timer, progress bar, prize badges, compliance tabs, and more.', 'raffle-for-woocommerce' ),
 				'id'    => 'rfwc_accent_color_options',
 			),
 
@@ -577,7 +577,7 @@ class RFWC_Settings {
 
 			array(
 				'title'    => __( 'Free Entry Instructions', 'raffle-for-woocommerce' ),
-				'desc'     => __( 'Default instructions shown to customers for the free entry route. Use [Your Address] as a placeholder — it will be replaced with your WooCommerce store address automatically. Basic HTML is allowed.', 'raffle-for-woocommerce' ),
+				'desc'     => __( 'Default instructions shown to customers for the free entry route. Use [Your Address] as a placeholder. It will be replaced with your WooCommerce store address automatically. Basic HTML is allowed.', 'raffle-for-woocommerce' ),
 				'id'       => 'rfwc_free_entry_text',
 				'default'  => __( 'To enter for free, send a postcard with your name, email address, and the raffle name to: [Your Address]. One entry per person. Entries must be received before the raffle end date.', 'raffle-for-woocommerce' ),
 				'type'     => 'textarea',

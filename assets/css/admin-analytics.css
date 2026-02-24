@@ -156,6 +156,16 @@
 	color: #996800;
 }
 
+.status-failed {
+	background: #fcf0f1;
+	color: #d63638;
+}
+
+.status-cancelled {
+	background: #fef0e5;
+	color: #b05e14;
+}
+
 /* Loading state */
 .rfwc-loading {
 	text-align: center;

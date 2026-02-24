@@ -5,7 +5,7 @@ Tags: raffle, lottery, woocommerce, giveaway, tickets
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.0.7
+Stable tag: 1.0.8
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -51,22 +51,22 @@ Every feature listed below is free. No upgrades needed.
 **Winner Selection & Management:**
 
 * Winner selection through manual picks, automatic draws, or Random.org verified selection.
-* **Winner management tabs:** All Tickets, Winners, and Claimed — for cross-raffle overview.
+* **Winner management tabs:** All Tickets, Winners, and Claimed for cross-raffle overview.
 * Quick "Mark Claimed" and "Resend Notification" buttons with bulk claim action.
 * Prize claimed confirmation email to winners when their prize is marked as claimed.
 
 **Shortcodes:**
 
-* `[raffle_card id="123"]` — Full product card with image, countdown, prize, and buy button.
-* `[raffle_cards]` — Multiple raffle cards in a responsive grid:
-  * `[raffle_cards ids="123,456,789"]` — Display specific raffles by ID.
-  * `[raffle_cards category="prizes" limit="4"]` — Display raffles from a product category.
-  * `[raffle_cards status="active" limit="6" columns="3"]` — All active raffles in a 3-column grid.
-  * `[raffle_cards status="all" orderby="random" limit="8"]` — All raffles in random order.
-* `[raffle_countdown id="123"]` — Live countdown timer (compact or full format).
-* `[raffle_progress id="123"]` — Ticket sales progress bar.
-* `[raffle_prize id="123"]` — Prize information display.
-* `[raffle_status id="123"]` — Status badge (Active / Ended / Winner Selected / Coming Soon / Sold Out).
+* `[raffle_card id="123"]` - Full product card with image, countdown, prize, and buy button.
+* `[raffle_cards]` - Multiple raffle cards in a responsive grid:
+  * `[raffle_cards ids="123,456,789"]` - Display specific raffles by ID.
+  * `[raffle_cards category="prizes" limit="4"]` - Display raffles from a product category.
+  * `[raffle_cards status="active" limit="6" columns="3"]` - All active raffles in a 3-column grid.
+  * `[raffle_cards status="all" orderby="random" limit="8"]` - All raffles in random order.
+* `[raffle_countdown id="123"]` - Live countdown timer (compact or full format).
+* `[raffle_progress id="123"]` - Ticket sales progress bar.
+* `[raffle_prize id="123"]` - Prize information display.
+* `[raffle_status id="123"]` - Status badge (Active / Ended / Winner Selected / Cancelled / Failed / Coming Soon / Sold Out).
 * All shortcodes support `id="latest"` and `id="active"` keywords to auto-pick raffles.
 
 **Tickets & Validation:**
@@ -91,7 +91,7 @@ Every feature listed below is free. No upgrades needed.
 
 * Compact countdown badge on shop and archive pages (optional setting).
 * Urgency color shift when less than 3 days remain.
-* "Winner Selected" and "Ended" status badges on archive pages.
+* Status badges on archive pages: Winner Selected, Ended, Cancelled, and Failed.
 * Customizable primary color, badge text, and footer for printable tickets.
 
 **Compliance & Legal:**
@@ -110,7 +110,7 @@ Every feature listed below is free. No upgrades needed.
 
 **Technical:**
 
-* Works with WooCommerce High Performance Order Storag (HPOS).
+* Works with WooCommerce High Performance Order Storage (HPOS).
 * Works with WooCommerce Block Checkout.
 * REST API available for custom integrations.
 * Translation ready for any language.
@@ -138,9 +138,9 @@ Every feature listed below is free. No upgrades needed.
 
 = Embed Raffles Anywhere with Shortcodes =
 
-Use shortcodes to display raffle information on any page, post, or landing page — not just WooCommerce product pages.
+Use shortcodes to display raffle information on any page, post, or landing page, not just WooCommerce product pages.
 
-The `[raffle_card]` shortcode gives you a complete, self-contained raffle preview with image, countdown, prize, and buy button. Perfect for homepages, blog posts, and landing pages. Use `[raffle_cards]` to display multiple raffles in a responsive grid — filter by IDs, category, or status with customizable columns.
+The `[raffle_card]` shortcode gives you a complete, self-contained raffle preview with image, countdown, prize, and buy button. Perfect for homepages, blog posts, and landing pages. Use `[raffle_cards]` to display multiple raffles in a responsive grid. Filter by IDs, category, or status with customizable columns.
 
 All shortcodes accept a product ID or use `id="latest"` / `id="active"` to automatically pick the most relevant running raffle. See the [full documentation](https://themology.com/docs/raffle-for-woocommerce) for examples.
 
@@ -157,7 +157,7 @@ All shortcodes accept a product ID or use `id="latest"` / `id="active"` to autom
 
 * Read the [documentation](https://themology.com/products/raffle-for-woocommerce) at Themology.
 * Ask questions in the [WordPress.org support forum](https://wordpress.org/support/plugin/raffle-for-woocommerce/).
-* Visit [Themology.com](https://themology.com/support) for bug reports or feature requsts.
+* Visit [Themology.com](https://themology.com/support) for bug reports or feature requests.
 
 == Installation ==
 
@@ -272,16 +272,50 @@ The free entry option adds a "Paid Entry" / "Free Entry" tab interface on the ra
 13. Ticket management list
 14. QR code scanner for event check in.
 15. Analytics dashboard with sales data.
-16. Pirze claimed.
+16. Prize claimed.
 
 == Changelog ==
+
+= 1.0.8 =
+Released February 2026.
+
+**New Features:**
+
+* New: Mass refund system for failed and cancelled raffles. Select a raffle from the Refunded tab, and all ticket orders are refunded in batch with a live progress bar and confirmation dialog showing order count and total amount.
+* New: "Cancelled" raffle status. Admins can now cancel an active raffle at any time, which stops ticket sales and makes the raffle eligible for mass refund.
+* New: Admin UI to manually fail or cancel a raffle from the product edit screen or via quick action on the Tickets page.
+* New: Selective refund from the ticket list. Select individual tickets and refund only those, with automatic partial refund amount calculation per line item.
+* New: Smart Refund Mode. Gateway-aware mass and selective refunds. A "Refund via payment gateway" checkbox in the refund modal attempts automated refunds for Stripe, PayPal, etc., and gracefully falls back to manual refund records for offline gateways (BACS, COD, check).
+* New: Manual Refund Tracker. After processing refunds, orders paid via offline gateways are listed in a warning table with clickable order links, amounts, and payment methods. Includes a "Copy List" button for exporting to spreadsheets.
+* New: Persistent refund tracking on the Refunded tab. Each order stores its refund method and displays color-coded badges: "Gateway Refunded" (green), "Manual - Action Required" (amber), or "Manual - Done" (teal).
+* New: "Mark Done" button on manual refund rows. Admins click it after sending money offline. Updates the badge and adds a WooCommerce order note for audit trail.
+* New: Refund method filter on the Refunded tab. Filter by "Gateway Refunded", "Manual - Action Required", or "Manual - Done" to quickly find orders needing attention.
+* New: Ticket Status Distribution doughnut chart on the Analytics page showing Active, Winners, Cancelled, and Refunded ticket counts.
+* New: Skill question compliance audit trail. The question text, answer type, pass result, and timestamp are saved as order item meta and displayed in the admin order Raffle Information metabox.
+* New: Bulk/Tiered Ticket Pricing. Define up to 5 percentage-based volume discount tiers per raffle (e.g., "5+ tickets = 10% off"). Discounts are calculated from the total ticket quantity in the cart and applied automatically at checkout with a live price preview on the product page.
+
+**Bug Fixes:**
+
+* Fixed shop archive and shortcodes showing "Winner Selected" for cancelled and failed raffles. Cancelled raffles now show "Cancelled" and failed raffles show "Failed" on archive badges and the `[raffle_status]` shortcode.
+* Fixed single product page showing no message for cancelled or failed raffles. Previously, these raffles silently hid the add-to-cart form with no explanation. Now shows "This raffle has been cancelled." or "This raffle did not reach its goal and has ended."
+* Fixed ticket scanner manual entry not finding tickets when the ticket prefix has no dash separator. Entering a formatted number like "RFW0YT6U7E2" returned "Ticket not found" because the lookup only handled dash-separated prefixes (e.g., "RFL-0002"). The scanner now collects all known ticket prefixes and strips them to match the raw ticket number.
+* Fixed free entry tab not showing skill question answer choices. The Paid Entry tab displayed multiple-choice options correctly, but the Free Entry tab only showed the question text. Postal entrants could not see the possible answers.
+* Fixed compact countdown timers wrapping to a second line in product grid cards and not loading on the homepage. The pill badges had a CSS display issue causing full-width rendering, and JS/CSS were not enqueued on `is_front_page()` pages.
+* Fixed "Max per customer" setting not being enforced consistently. The product page allowed quantities up to the configured limit, but the cart (both classic and block) would reset non-gift quantities to 1 regardless of the setting. All code paths now respect the admin-configured limit.
+
+**Improvements:**
+
+* Improvement: Failed and cancelled raffles now appear in the Analytics dashboard activity log with dedicated event types and icons.
+* Improvement: Payment and Refund Status columns added to the Refunded tab table for better admin visibility and money tracking.
+* Improvement: Replaced the "Gift vs Self Purchases" doughnut chart with the more useful "Ticket Status Distribution" chart. Gift data is already shown in the stat cards and the line chart.
+* Improvement: Cart quantity display now renders an editable input when max per customer is greater than 1 or bulk discounts are configured, instead of always showing a fixed "1" span.
 
 = 1.0.7 =
 Released February 2026.
 
 **Improvements:**
 
-* Improvement: Global pool skill-testing questions are now pinned per product. When a raffle uses the global question pool, a question is randomly assigned once on first page view and persists permanently — ensuring postal (free entry) participants always see the same question. Previously, a random question was selected on every page load.
+* Improvement: Global pool skill-testing questions are now pinned per product. When a raffle uses the global question pool, a question is randomly assigned once on first page view and persists permanently, ensuring postal (free entry) participants always see the same question. Previously, a random question was selected on every page load.
 * Improvement: New searchable "Pinned question" dropdown on the raffle product edit screen lets admins browse and select a specific question from the global pool, or leave it on auto-assign for automatic selection on first customer visit.
 * Improvement: The free entry (postal) tab on the product page now displays the skill-testing question text so postal entrants know which question to answer in their mail entry.
 * Improvement: New "Frontend Accent Color" setting under Display lets store owners customize the accent color for all raffle UI elements (countdown, progress bar, prize badges, tabs, buttons, etc.). All 20+ hardcoded color instances have been replaced with CSS custom properties for full flexibility.
@@ -299,11 +333,11 @@ Released February 2026.
 
 **Bug Fixes:**
 
-* Fixed cart quantity enforcement when switching from regular purchase to gift at checkout — per-customer limits are now correctly bypassed for gift items.
+* Fixed cart quantity enforcement when switching from regular purchase to gift at checkout. Per-customer limits are now correctly bypassed for gift items.
 * Fixed `get_max_purchase_quantity()` to skip per-customer limit when cart items are flagged as gift, preventing quantity cap from blocking multiple gift recipients.
 * Fixed race condition in Block Checkout where `updateCartQuantity()` could fire before `updateServerData()` completed, causing the gift flag to be missing when the server enforced limits.
-* Fixed gift flag propagation — `handle_gift_data_update()` now sets the `rfwc_is_gift` flag directly on cart item data, not just in the WC session.
-* Fixed classic checkout AJAX handler — gift items are now explicitly flagged before cart quantity update to prevent enforcement hooks from blocking the change.
+* Fixed gift flag propagation. `handle_gift_data_update()` now sets the `rfwc_is_gift` flag directly on cart item data, not just in the WC session.
+* Fixed classic checkout AJAX handler. Gift items are now explicitly flagged before cart quantity update to prevent enforcement hooks from blocking the change.
 * Fixed cart quantity enforcement hooks (`enforce_cart_item_quantity_limit` and `enforce_cart_item_quantity_display`) with WC session fallback for gift data, guarding against race conditions between async API requests.
 * Fixed PHPCS compliance: explicit `esc_attr()` at output point in settings page, collapsed multi-line ternary for proper nonce verification ignore coverage.
 
@@ -319,7 +353,7 @@ Released February 2026.
 
 * Fixed gift checkout race condition where recipient data could be lost with Block Checkout due to async session sync timing.
 * Fixed gift data now embedded directly in checkout request body as a reliable alternative to session-based sync.
-* Fixed "Other Tickets" label showing on admin order page for non-gift purchases — now shows "Raffle Tickets".
+* Fixed "Other Tickets" label showing on admin order page for non-gift purchases. Now shows "Raffle Tickets".
 * Fixed empty Gift Details rows appearing on Order Received / My Account when recipient data was missing.
 * Fixed ticket generation fallback so partial recipient data still marks tickets as gifts using order-level data.
 * Fixed cart quantity enforcement for non-gift purchases.
@@ -327,15 +361,15 @@ Released February 2026.
 **Improvements:**
 
 * Added three-layer data reliability for Block Checkout gift purchases (blocking sync, extension data, and server-side patching).
-* Analytics page now gracefully handles Chart.js load failures — stats and tables still display when charts cannot render.
+* Analytics page now gracefully handles Chart.js load failures. Stats and tables still display when charts cannot render.
 * Analytics AJAX now shows clear error messages instead of staying on "Loading..." forever when data fetch fails.
 
 **New Features:**
 
 * New: `[raffle_cards]` multi-card shortcode for displaying multiple raffle cards in a responsive grid.
-  * `[raffle_cards ids="123,456,789"]` — Display specific raffles by ID.
-  * `[raffle_cards category="prizes" limit="4"]` — Display raffles from a product category.
-  * `[raffle_cards status="active" limit="6" columns="3"]` — Display active raffles in a 3-column grid.
+  * `[raffle_cards ids="123,456,789"]` - Display specific raffles by ID.
+  * `[raffle_cards category="prizes" limit="4"]` - Display raffles from a product category.
+  * `[raffle_cards status="active" limit="6" columns="3"]` - Display active raffles in a 3-column grid.
   * Supports `orderby` (date, price, title, random), `order` (ASC/DESC), `columns` (1-4), and `limit` parameters.
   * Responsive grid automatically collapses to fewer columns on smaller screens.
 
@@ -351,13 +385,13 @@ Released February 2026.
 
 * New: Compact countdown badge on shop/archive pages. Enable in WooCommerce > Settings > Raffle > Display > "Show Countdown on Shop Pages." Displays a slim inline "Ends in: 18d 4h 26m" pill under the price for raffle products.
 * New: Five shortcodes for embedding raffle data on any page or post:
-  * `[raffle_card id="123"]` — Full product card with image, countdown, prize, and CTA button.
-  * `[raffle_countdown id="123"]` — Live countdown timer (compact or `format="full"`).
-  * `[raffle_progress id="123"]` — Ticket sales progress bar.
-  * `[raffle_prize id="123"]` — Prize information display.
-  * `[raffle_status id="123"]` — Status badge (Active / Ended / Winner Selected / Coming Soon / Sold Out).
+  * `[raffle_card id="123"]` - Full product card with image, countdown, prize, and CTA button.
+  * `[raffle_countdown id="123"]` - Live countdown timer (compact or `format="full"`).
+  * `[raffle_progress id="123"]` - Ticket sales progress bar.
+  * `[raffle_prize id="123"]` - Prize information display.
+  * `[raffle_status id="123"]` - Status badge (Active / Ended / Winner Selected / Cancelled / Failed / Coming Soon / Sold Out).
   * All shortcodes support `id="latest"` and `id="active"` keywords.
-* New: Winner management tabs on the Raffle Tickets page. Three tabs — All Tickets, Winners, Claimed — give a cross-raffle overview without navigating to individual product pages. Includes quick "Mark Claimed" and "Resend Notification" buttons, bulk claim action, and raffle filter.
+* New: Winner management tabs on the Raffle Tickets page. Three tabs (All Tickets, Winners, Claimed) give a cross-raffle overview without navigating to individual product pages. Includes quick "Mark Claimed" and "Resend Notification" buttons, bulk claim action, and raffle filter.
 * New: Prize Claimed Confirmation email. When an admin marks a winner's prize as claimed, the winner receives a confirmation email. Configurable in WooCommerce > Settings > Raffle > Emails and customizable in WooCommerce > Settings > Emails.
 * New: All mark-claimed actions (single, bulk, and product metabox) are logged to the activity trail and trigger the prize claimed email notification.
 

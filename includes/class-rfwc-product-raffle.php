@@ -73,7 +73,7 @@ class RFWC_Product_Raffle extends WC_Product {
 		// A raffle that has been drawn (completed) or failed is no longer active,
 		// even if the scheduled end date hasn't passed yet.
 		$status = $this->get_meta( '_rfwc_status', true );
-		if ( in_array( $status, array( 'completed', 'failed' ), true ) ) {
+		if ( in_array( $status, array( 'completed', 'failed', 'cancelled' ), true ) ) {
 			return false;
 		}
 
@@ -313,9 +313,12 @@ class RFWC_Product_Raffle extends WC_Product {
 	 * max. The per-customer limit is included here because the Block Cart and
 	 * Block Checkout read this value to set the quantity input controls — the
 	 * classic `woocommerce_update_cart_validation` filter does not fire in the
-	 * blocks-based cart. Gift purchases use separate cart items, so they each
-	 * get their own quantity capped at this same value, which is correct
-	 * (1 ticket per recipient).
+	 * blocks-based cart.
+	 *
+	 * For non-gift purchases, the limit is the admin-configured max per
+	 * customer (defaults to 1 when not set). For gift purchases, only the
+	 * ticket availability cap applies since each ticket goes to a different
+	 * recipient.
 	 *
 	 * @since 1.0.5
 	 *
@@ -358,11 +361,17 @@ class RFWC_Product_Raffle extends WC_Product {
 			}
 		}
 
-		// Per-customer max cap (skip for gift items).
+		// Non-gift: respect the admin-configured per-customer limit.
+		// When max_per_customer is set, use that value.
+		// When not set (0/unlimited) and bulk discounts exist, let ticket
+		// availability be the only constraint so customers can reach the tiers.
+		// When not set and no bulk discounts, default to 1 (original behavior).
 		if ( ! $is_gift_in_cart ) {
-			$max_per_customer = $this->get_max_tickets_per_customer();
-			if ( $max_per_customer > 0 ) {
-				$limits[] = $max_per_customer;
+			$max_per = $this->get_max_tickets_per_customer();
+			if ( $max_per > 0 ) {
+				$limits[] = $max_per;
+			} elseif ( ! $this->has_bulk_discounts() ) {
+				$limits[] = 1;
 			}
 		}
 
@@ -371,6 +380,93 @@ class RFWC_Product_Raffle extends WC_Product {
 		}
 
 		return -1;
+	}
+
+	/**
+	 * Get bulk discount tiers for this raffle.
+	 *
+	 * Returns an array of tiers sorted by min_qty ascending, e.g.:
+	 * [ ['min_qty' => 5, 'discount_pct' => 10], ['min_qty' => 10, 'discount_pct' => 20] ]
+	 *
+	 * @since 1.0.8
+	 *
+	 * @return array Sorted discount tiers.
+	 */
+	public function get_bulk_discounts() {
+		$tiers = $this->get_meta( '_rfwc_bulk_discounts', true );
+
+		if ( ! is_array( $tiers ) || empty( $tiers ) ) {
+			return array();
+		}
+
+		// Filter out invalid entries and ensure correct types.
+		$valid = array();
+		foreach ( $tiers as $tier ) {
+			$min_qty      = isset( $tier['min_qty'] ) ? absint( $tier['min_qty'] ) : 0;
+			$discount_pct = isset( $tier['discount_pct'] ) ? floatval( $tier['discount_pct'] ) : 0;
+
+			if ( $min_qty >= 2 && $discount_pct > 0 && $discount_pct < 100 ) {
+				$valid[] = array(
+					'min_qty'      => $min_qty,
+					'discount_pct' => $discount_pct,
+				);
+			}
+		}
+
+		// Sort by min_qty ascending so highest applicable tier can be found with a simple loop.
+		usort(
+			$valid,
+			function ( $a, $b ) {
+				return $a['min_qty'] - $b['min_qty'];
+			}
+		);
+
+		return $valid;
+	}
+
+	/**
+	 * Whether this raffle has any bulk discount tiers configured.
+	 *
+	 * @since 1.0.8
+	 *
+	 * @return bool
+	 */
+	public function has_bulk_discounts() {
+		return ! empty( $this->get_bulk_discounts() );
+	}
+
+	/**
+	 * Get the unit price after applying the highest applicable bulk tier.
+	 *
+	 * Uses the current active price (sale price if set, otherwise regular).
+	 *
+	 * @since 1.0.8
+	 *
+	 * @param int $quantity Total ticket quantity for this raffle in the cart.
+	 *
+	 * @return float Discounted unit price, or the original price if no tier matches.
+	 */
+	public function get_bulk_discount_price( $quantity ) {
+		$base_price = (float) $this->get_price();
+		$tiers      = $this->get_bulk_discounts();
+
+		if ( empty( $tiers ) || $quantity < 1 ) {
+			return $base_price;
+		}
+
+		$applicable_discount = 0;
+
+		foreach ( $tiers as $tier ) {
+			if ( $quantity >= $tier['min_qty'] ) {
+				$applicable_discount = $tier['discount_pct'];
+			}
+		}
+
+		if ( $applicable_discount > 0 ) {
+			return round( $base_price * ( 1 - $applicable_discount / 100 ), wc_get_price_decimals() );
+		}
+
+		return $base_price;
 	}
 
 	/**
@@ -881,9 +977,9 @@ class RFWC_Product_Raffle extends WC_Product {
 
 			return array(
 				'question' => $question,
-				'type'     => $this->get_meta( '_rfwc_skill_question_type', true ) ?: 'text',
+				'type'     => $this->get_meta( '_rfwc_skill_question_type', true ) ? $this->get_meta( '_rfwc_skill_question_type', true ) : 'text',
 				'answer'   => $answer,
-				'choices'  => $this->get_meta( '_rfwc_skill_choices', true ) ?: '',
+				'choices'  => $this->get_meta( '_rfwc_skill_choices', true ) ? $this->get_meta( '_rfwc_skill_choices', true ) : '',
 			);
 		}
 

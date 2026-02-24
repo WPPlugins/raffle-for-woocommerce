@@ -55,21 +55,7 @@
 				} );
 			}
 
-			// Add recipient button.
-			this.$giftSection.on( 'click', '.rfwc-add-recipient', function( e ) {
-				e.preventDefault();
-				if ( ! self.isUpdatingCart ) {
-					self.addRecipient( $( this ) );
-				}
-			} );
-
-			// Remove recipient button.
-			this.$giftSection.on( 'click', '.rfwc-remove-recipient', function( e ) {
-				e.preventDefault();
-				if ( ! self.isUpdatingCart ) {
-					self.removeRecipient( $( this ) );
-				}
-			} );
+			// Note: add/remove recipient buttons removed. Quantity is managed in the cart.
 		},
 
 		/**
@@ -311,7 +297,6 @@
 
 			html += '<div class="rfwc-gift-recipient-header">';
 			html += '<span class="rfwc-recipient-number">' + recipientLabel + '</span>';
-			html += '<button type="button" class="rfwc-remove-recipient" data-cart-key="' + cartKey + '" data-index="' + index + '">' + ( i18n.remove || 'Remove' ) + '</button>';
 			html += '</div>';
 
 			html += '<div class="rfwc-recipient-fields-row">';

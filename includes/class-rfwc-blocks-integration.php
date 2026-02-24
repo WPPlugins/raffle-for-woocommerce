@@ -349,10 +349,17 @@ class RFWC_Blocks_Integration {
 			$item->add_meta_data( '_rfwc_gift_recipients', $item_recipients );
 
 			// If recipient count exceeds line item quantity (async cart quantity
-			// update didn't complete), correct the quantity now so the order
-			// totals and ticket generation are correct.
+			// update didn't complete), correct the quantity and line item
+			// totals now so the order total is charged correctly.
 			if ( count( $item_recipients ) > $item->get_quantity() ) {
-				$item->set_quantity( count( $item_recipients ) );
+				$old_qty       = max( 1, $item->get_quantity() );
+				$new_qty       = count( $item_recipients );
+				$unit_price    = (float) $item->get_subtotal() / $old_qty;
+				$unit_price_ex = (float) $item->get_total() / $old_qty;
+
+				$item->set_quantity( $new_qty );
+				$item->set_subtotal( round( $unit_price * $new_qty, 2 ) );
+				$item->set_total( round( $unit_price_ex * $new_qty, 2 ) );
 			}
 		}
 	}
@@ -379,8 +386,8 @@ class RFWC_Blocks_Integration {
 	 *
 	 * @since 1.0.5
 	 *
-	 * @param WC_Order         $order   Order object.
-	 * @param WP_REST_Request  $request Checkout request.
+	 * @param WC_Order        $order   Order object.
+	 * @param WP_REST_Request $request Checkout request.
 	 */
 	public function patch_gift_data_from_request( $order, $request ) {
 		// Read gift data from the checkout request body extensions.
@@ -473,16 +480,18 @@ class RFWC_Blocks_Integration {
 			// Check if recipients are already complete.
 			// Compare against the REQUEST count (not line item quantity, which
 			// may be wrong due to the Block Checkout async quantity issue).
+			// Only skip if EVERY recipient has data. If even one is empty
+			// (session race condition), re-save from the request body.
 			if ( is_array( $existing ) && count( $existing ) >= max( $item->get_quantity(), $request_count ) ) {
-				$has_data = false;
+				$all_complete = true;
 				foreach ( $existing as $r ) {
-					if ( ! empty( $r['email'] ) || ! empty( $r['first_name'] ) ) {
-						$has_data = true;
+					if ( empty( $r['email'] ) && empty( $r['first_name'] ) ) {
+						$all_complete = false;
 						break;
 					}
 				}
-				if ( $has_data ) {
-					continue; // Already has valid data, skip.
+				if ( $all_complete ) {
+					continue;
 				}
 			}
 
@@ -510,9 +519,19 @@ class RFWC_Blocks_Integration {
 
 				// Critical: if the recipient count exceeds the line item quantity
 				// (Block Checkout's async changeCartItemQuantity failed), correct
-				// the quantity to match. The recipient list is the source of truth.
+				// the quantity and line item totals. The recipient list is the
+				// source of truth for gift purchases.
 				if ( count( $sanitized ) > $item->get_quantity() ) {
-					$item->set_quantity( count( $sanitized ) );
+					$old_qty       = max( 1, $item->get_quantity() );
+					$new_qty       = count( $sanitized );
+					$unit_subtotal = (float) $item->get_subtotal() / $old_qty;
+					$unit_total    = (float) $item->get_total() / $old_qty;
+
+					$item->set_quantity( $new_qty );
+					$item->set_subtotal( round( $unit_subtotal * $new_qty, 2 ) );
+					$item->set_total( round( $unit_total * $new_qty, 2 ) );
+					$item->save();
+
 					$order->calculate_totals( false );
 				}
 
@@ -599,10 +618,10 @@ class RFWC_Blocks_Integration {
 					'lastNameRequired'     => __( 'Please enter the recipient\'s last name.', 'raffle-for-woocommerce' ),
 					'emailRequired'        => __( 'Please enter the recipient\'s email address.', 'raffle-for-woocommerce' ),
 					'emailInvalid'         => __( 'Please enter a valid email address.', 'raffle-for-woocommerce' ),
-				/* translators: %d: recipient number */
-				'recipientLabel'       => __( 'Recipient %d', 'raffle-for-woocommerce' ),
-				/* translators: 1: product name, 2: ticket count */
-				'ticketCount'          => __( '%1$s (%2$d ticket(s))', 'raffle-for-woocommerce' ),
+					/* translators: %d: recipient number */
+					'recipientLabel'       => __( 'Recipient %d', 'raffle-for-woocommerce' ),
+					/* translators: 1: product name, 2: ticket count */
+					'ticketCount'          => __( '%1$s (%2$d ticket(s))', 'raffle-for-woocommerce' ),
 					'addRecipient'         => __( '+ Add another recipient', 'raffle-for-woocommerce' ),
 					'remove'               => __( 'Remove', 'raffle-for-woocommerce' ),
 				),

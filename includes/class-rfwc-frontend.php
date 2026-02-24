@@ -43,6 +43,7 @@ class RFWC_Frontend {
 		add_action( 'woocommerce_single_product_summary', array( $this, 'display_raffle_progress' ), 16 );
 		add_action( 'woocommerce_single_product_summary', array( $this, 'display_raffle_prize' ), 17 );
 		add_action( 'woocommerce_single_product_summary', array( $this, 'display_raffle_winners' ), 18 );
+		add_action( 'woocommerce_single_product_summary', array( $this, 'display_bulk_discount_tiers' ), 19 );
 
 		// Compact countdown on shop/archive pages.
 		if ( 'yes' === get_option( 'rfwc_show_shop_countdown', 'no' ) ) {
@@ -71,9 +72,9 @@ class RFWC_Frontend {
 	public function enqueue_scripts() {
 		$shop_countdown = 'yes' === get_option( 'rfwc_show_shop_countdown', 'no' );
 
-		// Load CSS on WooCommerce pages and shop/archive when shop countdown is enabled.
+		// Load CSS on WooCommerce pages and shop/archive/front page when shop countdown is enabled.
 		$load_css = is_product() || is_cart() || is_checkout() || is_account_page();
-		if ( $shop_countdown && ( is_shop() || is_product_taxonomy() ) ) {
+		if ( $shop_countdown && ( is_shop() || is_product_taxonomy() || is_front_page() ) ) {
 			$load_css = true;
 		}
 
@@ -88,9 +89,9 @@ class RFWC_Frontend {
 			$this->maybe_add_accent_color_css();
 		}
 
-		// Load JS on product pages and shop/archive when shop countdown is enabled.
+		// Load JS on product pages and shop/archive/front page when shop countdown is enabled.
 		$load_js = is_product();
-		if ( $shop_countdown && ( is_shop() || is_product_taxonomy() ) ) {
+		if ( $shop_countdown && ( is_shop() || is_product_taxonomy() || is_front_page() ) ) {
 			$load_js = true;
 		}
 
@@ -135,15 +136,17 @@ class RFWC_Frontend {
 			'rfwc-frontend',
 			'rfwc_params',
 			array(
-				'ajax_url' => admin_url( 'admin-ajax.php' ),
-				'nonce'    => wp_create_nonce( 'rfwc-frontend-nonce' ),
-				'i18n'     => array(
-					'days'    => __( 'Days', 'raffle-for-woocommerce' ),
-					'hours'   => __( 'Hours', 'raffle-for-woocommerce' ),
-					'minutes' => __( 'Minutes', 'raffle-for-woocommerce' ),
-					'seconds' => __( 'Seconds', 'raffle-for-woocommerce' ),
-					'ended'   => __( 'Ended', 'raffle-for-woocommerce' ),
-					'started' => __( 'Raffle has started', 'raffle-for-woocommerce' ),
+				'ajax_url'        => admin_url( 'admin-ajax.php' ),
+				'nonce'           => wp_create_nonce( 'rfwc-frontend-nonce' ),
+				'currency_symbol' => html_entity_decode( get_woocommerce_currency_symbol() ),
+				'i18n'            => array(
+					'days'     => __( 'Days', 'raffle-for-woocommerce' ),
+					'hours'    => __( 'Hours', 'raffle-for-woocommerce' ),
+					'minutes'  => __( 'Minutes', 'raffle-for-woocommerce' ),
+					'seconds'  => __( 'Seconds', 'raffle-for-woocommerce' ),
+					'ended'    => __( 'Ended', 'raffle-for-woocommerce' ),
+					'started'  => __( 'Raffle has started', 'raffle-for-woocommerce' ),
+					'you_save' => __( 'You save', 'raffle-for-woocommerce' ),
 				),
 			)
 		);
@@ -172,12 +175,12 @@ class RFWC_Frontend {
 		$has_started     = $product->has_started();
 		$has_ended       = $product->has_ended();
 
-		// Also treat the raffle as ended if winners have been drawn early
-		// (before the scheduled end date). The _rfwc_status meta is set to
-		// 'completed' or 'failed' by the winner selector / scheduler.
+		// Also treat the raffle as ended if it was completed, failed, or cancelled
+		// (before the scheduled end date). The _rfwc_status meta is set by the
+		// winner selector, scheduler, or admin manual actions.
 		if ( ! $has_ended ) {
 			$status = $product->get_meta( '_rfwc_status', true );
-			if ( in_array( $status, array( 'completed', 'failed' ), true ) ) {
+			if ( in_array( $status, array( 'completed', 'failed', 'cancelled' ), true ) ) {
 				$has_ended = true;
 			}
 		}
@@ -201,6 +204,8 @@ class RFWC_Frontend {
 	 * Display compact countdown timer on shop/archive pages.
 	 *
 	 * Renders a slim inline countdown badge for raffle products in the shop loop.
+	 * Also ensures the countdown JS is enqueued — the hook can fire on pages
+	 * (homepage, custom pages) where enqueue_scripts() didn't preload assets.
 	 *
 	 * @since 1.0.4
 	 */
@@ -211,6 +216,7 @@ class RFWC_Frontend {
 			return;
 		}
 
+		$this->enqueue_countdown_script();
 		$this->render_compact_countdown( $product );
 	}
 
@@ -229,10 +235,10 @@ class RFWC_Frontend {
 		$has_started     = $product->has_started();
 		$has_ended       = $product->has_ended();
 
-		// Check for completed/failed status (winners drawn early).
+		// Check for completed/failed/cancelled status.
 		if ( ! $has_ended ) {
 			$status = $product->get_meta( '_rfwc_status', true );
-			if ( in_array( $status, array( 'completed', 'failed' ), true ) ) {
+			if ( in_array( $status, array( 'completed', 'failed', 'cancelled' ), true ) ) {
 				$has_ended = true;
 			}
 		}
@@ -266,12 +272,12 @@ class RFWC_Frontend {
 		$has_started     = $product->has_started();
 		$has_ended       = $product->has_ended();
 
-		// Check for completed/failed status (winners drawn early).
-		$status       = $product->get_meta( '_rfwc_status', true );
-		$is_completed = in_array( $status, array( 'completed', 'failed' ), true );
+		$rfwc_status  = $product->get_meta( '_rfwc_status', true );
+		$is_completed = 'completed' === $rfwc_status;
+		$is_terminal  = in_array( $rfwc_status, array( 'completed', 'failed', 'cancelled' ), true );
 
-		if ( ! $is_completed && ! $has_ended ) {
-			$has_ended = false;
+		if ( $is_terminal && ! $has_ended ) {
+			$has_ended = true;
 		}
 
 		wc_get_template(
@@ -283,6 +289,7 @@ class RFWC_Frontend {
 				'has_started'     => $has_started,
 				'has_ended'       => $has_ended,
 				'is_completed'    => $is_completed,
+				'rfwc_status'     => $rfwc_status,
 			),
 			'',
 			RFWC_PLUGIN_PATH . 'templates/'
@@ -433,6 +440,72 @@ class RFWC_Frontend {
 	}
 
 	/**
+	 * Display bulk discount tiers on the product page.
+	 *
+	 * Shows a compact pricing table so customers see the volume incentive
+	 * before choosing a quantity. Also outputs a data attribute used by
+	 * the frontend JS for dynamic price previews.
+	 *
+	 * @since 1.0.8
+	 */
+	public function display_bulk_discount_tiers() {
+		global $product;
+
+		if ( ! $product || 'raffle' !== $product->get_type() ) {
+			return;
+		}
+
+		if ( ! $product->is_active() ) {
+			return;
+		}
+
+		$tiers = $product->get_bulk_discounts();
+
+		if ( empty( $tiers ) ) {
+			return;
+		}
+
+		$base_price     = (float) $product->get_price();
+		$currency       = get_woocommerce_currency_symbol();
+		$tiers_json     = wp_json_encode( $tiers );
+		$price_decimals = wc_get_price_decimals();
+		?>
+		<div class="rfwc-bulk-tiers" data-tiers="<?php echo esc_attr( $tiers_json ); ?>" data-base-price="<?php echo esc_attr( $base_price ); ?>" data-decimals="<?php echo esc_attr( $price_decimals ); ?>">
+			<p class="rfwc-bulk-tiers-title"><?php esc_html_e( 'Buy more, save more!', 'raffle-for-woocommerce' ); ?></p>
+			<div class="rfwc-bulk-tiers-list">
+				<?php
+				foreach ( $tiers as $tier ) :
+					$discounted = round( $base_price * ( 1 - $tier['discount_pct'] / 100 ), $price_decimals );
+					?>
+					<div class="rfwc-bulk-tier-item" data-min="<?php echo esc_attr( $tier['min_qty'] ); ?>">
+						<span class="rfwc-bulk-tier-qty">
+							<?php
+							printf(
+								/* translators: %d: minimum quantity for the tier */
+								esc_html__( '%d+ tickets', 'raffle-for-woocommerce' ),
+								absint( $tier['min_qty'] )
+							);
+							?>
+						</span>
+						<span class="rfwc-bulk-tier-discount">
+							<?php
+							printf(
+								/* translators: %s: discount percentage */
+								esc_html__( '%s%% off', 'raffle-for-woocommerce' ),
+								esc_html( $tier['discount_pct'] )
+							);
+							?>
+						</span>
+						<span class="rfwc-bulk-tier-price"><?php echo wp_kses_post( wc_price( $discounted ) ); ?> <?php esc_html_e( 'each', 'raffle-for-woocommerce' ); ?></span>
+					</div>
+				<?php endforeach; ?>
+			</div>
+			<div class="rfwc-bulk-price-preview rfwc-hidden"></div>
+		</div>
+		<?php
+	}
+
+	/**
 	 * Output the add to cart template for raffle products.
 	 *
 	 * This is hooked to woocommerce_raffle_add_to_cart action.
@@ -490,7 +563,15 @@ class RFWC_Frontend {
 			if ( $product && 'raffle' === $product->get_type() ) {
 				$classes[] = 'rfwc-raffle-product';
 
-				if ( $product->has_ended() ) {
+				$rfwc_status = $product->get_meta( '_rfwc_status', true );
+
+				if ( 'cancelled' === $rfwc_status ) {
+					$classes[] = 'rfwc-raffle-ended';
+					$classes[] = 'rfwc-raffle-cancelled';
+				} elseif ( 'failed' === $rfwc_status ) {
+					$classes[] = 'rfwc-raffle-ended';
+					$classes[] = 'rfwc-raffle-failed';
+				} elseif ( $product->has_ended() || 'completed' === $rfwc_status ) {
 					$classes[] = 'rfwc-raffle-ended';
 				} elseif ( ! $product->has_started() ) {
 					$classes[] = 'rfwc-raffle-not-started';

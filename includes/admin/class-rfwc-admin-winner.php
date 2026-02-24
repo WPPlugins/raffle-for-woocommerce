@@ -44,6 +44,8 @@ class RFWC_Admin_Winner {
 		add_action( 'wp_ajax_rfwc_clear_winners', array( $this, 'ajax_clear_winners' ) );
 		add_action( 'wp_ajax_rfwc_resend_winner_notification', array( $this, 'ajax_resend_notification' ) );
 		add_action( 'wp_ajax_rfwc_mark_prize_claimed', array( $this, 'ajax_mark_claimed' ) );
+		add_action( 'wp_ajax_rfwc_mark_raffle_failed', array( $this, 'ajax_mark_raffle_failed' ) );
+		add_action( 'wp_ajax_rfwc_cancel_raffle', array( $this, 'ajax_cancel_raffle' ) );
 
 		// Enqueue scripts.
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_scripts' ) );
@@ -93,6 +95,7 @@ class RFWC_Admin_Winner {
 		$num_winners    = absint( $product->get_meta( '_rfwc_number_of_winners' ) );
 		$num_winners    = $num_winners > 0 ? $num_winners : 1;
 		$has_winners    = ! empty( $winners );
+		$raffle_status  = $product->get_meta( '_rfwc_status', true );
 
 		wp_nonce_field( 'rfwc_winner_nonce', 'rfwc_winner_nonce' );
 		?>
@@ -111,6 +114,63 @@ class RFWC_Admin_Winner {
 					<span class="rfwc-stat-label"><?php esc_html_e( 'Winners', 'raffle-for-woocommerce' ); ?></span>
 				</div>
 			</div>
+
+			<?php if ( 'failed' === $raffle_status ) : ?>
+				<div class="rfwc-raffle-status-notice rfwc-status-failed-notice">
+					<span class="dashicons dashicons-warning"></span>
+					<div>
+						<strong><?php esc_html_e( 'Raffle Failed', 'raffle-for-woocommerce' ); ?></strong>
+						<p><?php esc_html_e( 'This raffle has been marked as failed. You can process refunds from the Raffle Tickets > Refunded tab.', 'raffle-for-woocommerce' ); ?></p>
+					</div>
+				</div>
+			<?php elseif ( 'cancelled' === $raffle_status ) : ?>
+				<div class="rfwc-raffle-status-notice rfwc-status-cancelled-notice">
+					<span class="dashicons dashicons-dismiss"></span>
+					<div>
+						<strong><?php esc_html_e( 'Raffle Cancelled', 'raffle-for-woocommerce' ); ?></strong>
+						<p><?php esc_html_e( 'This raffle has been cancelled. You can process refunds from the Raffle Tickets > Refunded tab.', 'raffle-for-woocommerce' ); ?></p>
+					</div>
+				</div>
+			<?php elseif ( ! $has_winners && 'completed' !== $raffle_status ) : ?>
+				<?php $active_ticket_count = RFWC_Ticket::count_by_raffle( $raffle_id, 'active' ); ?>
+				<div class="rfwc-raffle-status-actions">
+					<div class="rfwc-status-action-group">
+						<button type="button" class="button rfwc-mark-raffle-failed" data-raffle-id="<?php echo esc_attr( $raffle_id ); ?>">
+							<?php esc_html_e( 'Mark as Failed', 'raffle-for-woocommerce' ); ?>
+						</button>
+						<p class="description">
+							<?php esc_html_e( 'The raffle didn\'t reach its goal. Not enough entries, prize unavailable, or something went wrong. Tickets stay active until you process a mass refund.', 'raffle-for-woocommerce' ); ?>
+						</p>
+					</div>
+					<div class="rfwc-status-action-group">
+						<button type="button" class="button rfwc-cancel-raffle" data-raffle-id="<?php echo esc_attr( $raffle_id ); ?>">
+							<?php esc_html_e( 'Cancel Raffle', 'raffle-for-woocommerce' ); ?>
+						</button>
+						<p class="description">
+							<?php esc_html_e( 'You\'ve decided not to run this raffle. Changed plans, compliance issue, or other admin decision. Tickets stay active until you process a mass refund.', 'raffle-for-woocommerce' ); ?>
+						</p>
+					</div>
+					<?php if ( $active_ticket_count > 0 ) : ?>
+						<p class="rfwc-refund-note">
+							<span class="dashicons dashicons-info-outline"></span>
+							<?php
+							printf(
+								esc_html(
+									/* translators: %d: number of active tickets that become refund-eligible. */
+									_n(
+										'%d active ticket will become eligible for mass refund after changing status.',
+										'%d active tickets will become eligible for mass refund after changing status.',
+										$active_ticket_count,
+										'raffle-for-woocommerce'
+									)
+								),
+								(int) $active_ticket_count
+							);
+							?>
+						</p>
+					<?php endif; ?>
+				</div>
+			<?php endif; ?>
 
 			<?php if ( $has_winners ) : ?>
 				<div class="rfwc-winners-list">
@@ -315,6 +375,8 @@ class RFWC_Admin_Winner {
 				'confirmDraw'   => __( 'Are you sure you want to draw winners? This action cannot be undone.', 'raffle-for-woocommerce' ),
 				'confirmClear'  => __( 'Are you sure you want to clear all winners? Tickets will be restored to active status.', 'raffle-for-woocommerce' ),
 				'confirmManual' => __( 'Are you sure you want to select this ticket as a winner?', 'raffle-for-woocommerce' ),
+				'confirmFailed' => __( "Mark this raffle as failed?\n\nUse this when the raffle didn't reach its goal or something went wrong. You'll be able to process mass refunds afterward. This cannot be undone.", 'raffle-for-woocommerce' ),
+				'confirmCancel' => __( "Cancel this raffle?\n\nUse this when you've decided not to run the raffle. You'll be able to process mass refunds afterward. This cannot be undone.", 'raffle-for-woocommerce' ),
 				'drawing'       => __( 'Drawing winners...', 'raffle-for-woocommerce' ),
 				'success'       => __( 'Success!', 'raffle-for-woocommerce' ),
 				'error'         => __( 'Error:', 'raffle-for-woocommerce' ),
@@ -539,6 +601,112 @@ class RFWC_Admin_Winner {
 		wp_send_json_success(
 			array(
 				'message' => __( 'Prize marked as claimed!', 'raffle-for-woocommerce' ),
+				'reload'  => true,
+			)
+		);
+	}
+
+	/**
+	 * AJAX handler for marking a raffle as failed.
+	 *
+	 * @since 1.0.8
+	 */
+	public function ajax_mark_raffle_failed() {
+		check_ajax_referer( 'rfwc_winner_nonce', 'nonce' );
+
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Permission denied.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		$raffle_id = isset( $_POST['raffle_id'] ) ? absint( $_POST['raffle_id'] ) : 0;
+		if ( ! $raffle_id ) {
+			wp_send_json_error( array( 'message' => __( 'Invalid raffle ID.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		$product = wc_get_product( $raffle_id );
+		if ( ! $product || 'raffle' !== $product->get_type() ) {
+			wp_send_json_error( array( 'message' => __( 'Raffle product not found.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		$current_status = $product->get_meta( '_rfwc_status', true );
+		if ( in_array( $current_status, array( 'completed', 'failed', 'cancelled' ), true ) ) {
+			wp_send_json_error( array( 'message' => __( 'This raffle already has a terminal status and cannot be changed.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		if ( $product->has_winners() ) {
+			wp_send_json_error( array( 'message' => __( 'Cannot mark as failed. Raffle has winners. Clear winners first.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		$product->update_meta_data( '_rfwc_status', 'failed' );
+		$product->save();
+
+		$this->log_activity(
+			$raffle_id,
+			'raffle_failed',
+			sprintf(
+				/* translators: %s: raffle product name */
+				__( 'Raffle "%s" manually marked as failed.', 'raffle-for-woocommerce' ),
+				$product->get_name()
+			)
+		);
+
+		wp_send_json_success(
+			array(
+				'message' => __( 'Raffle marked as failed. You can now process refunds from the Raffle Tickets > Refunded tab.', 'raffle-for-woocommerce' ),
+				'reload'  => true,
+			)
+		);
+	}
+
+	/**
+	 * AJAX handler for cancelling a raffle.
+	 *
+	 * Cancels the raffle and marks all active tickets as cancelled.
+	 *
+	 * @since 1.0.8
+	 */
+	public function ajax_cancel_raffle() {
+		check_ajax_referer( 'rfwc_winner_nonce', 'nonce' );
+
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Permission denied.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		$raffle_id = isset( $_POST['raffle_id'] ) ? absint( $_POST['raffle_id'] ) : 0;
+		if ( ! $raffle_id ) {
+			wp_send_json_error( array( 'message' => __( 'Invalid raffle ID.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		$product = wc_get_product( $raffle_id );
+		if ( ! $product || 'raffle' !== $product->get_type() ) {
+			wp_send_json_error( array( 'message' => __( 'Raffle product not found.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		$current_status = $product->get_meta( '_rfwc_status', true );
+		if ( in_array( $current_status, array( 'completed', 'failed', 'cancelled' ), true ) ) {
+			wp_send_json_error( array( 'message' => __( 'This raffle already has a terminal status and cannot be changed.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		if ( $product->has_winners() ) {
+			wp_send_json_error( array( 'message' => __( 'Cannot cancel. Raffle has winners. Clear winners first.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		$product->update_meta_data( '_rfwc_status', 'cancelled' );
+		$product->save();
+
+		$this->log_activity(
+			$raffle_id,
+			'raffle_cancelled',
+			sprintf(
+				/* translators: %s: raffle product name */
+				__( 'Raffle "%s" cancelled by admin.', 'raffle-for-woocommerce' ),
+				$product->get_name()
+			)
+		);
+
+		wp_send_json_success(
+			array(
+				'message' => __( 'Raffle cancelled. You can now process refunds from the Raffle Tickets > Refunded tab.', 'raffle-for-woocommerce' ),
 				'reload'  => true,
 			)
 		);

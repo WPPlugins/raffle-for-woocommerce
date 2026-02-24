@@ -121,8 +121,8 @@ class RFWC_QR_Code {
 		return add_query_arg(
 			array(
 				'rfwc_validate' => 1,
-				'ticket'       => $ticket->get_formatted_ticket_number(),
-				'hash'         => $hash,
+				'ticket'        => $ticket->get_formatted_ticket_number(),
+				'hash'          => $hash,
 			),
 			home_url()
 		);
@@ -147,7 +147,7 @@ class RFWC_QR_Code {
 	 * @since 1.0.0
 	 *
 	 * @param RFWC_Ticket $ticket The ticket object.
-	 * @param int        $size   Size in pixels.
+	 * @param int         $size   Size in pixels.
 	 * @return string QR code image URL.
 	 */
 	public static function get_ticket_qr_url( $ticket, $size = self::DEFAULT_SIZE ) {
@@ -161,8 +161,8 @@ class RFWC_QR_Code {
 	 * @since 1.0.0
 	 *
 	 * @param RFWC_Ticket $ticket The ticket object.
-	 * @param int        $size   Size in pixels.
-	 * @param array      $attrs  Additional HTML attributes.
+	 * @param int         $size   Size in pixels.
+	 * @param array       $attrs  Additional HTML attributes.
 	 * @return string HTML img tag.
 	 */
 	public static function get_ticket_qr_img( $ticket, $size = self::DEFAULT_SIZE, $attrs = array() ) {
@@ -197,7 +197,7 @@ class RFWC_QR_Code {
 	 * @since 1.0.0
 	 *
 	 * @param RFWC_Ticket $ticket The ticket object.
-	 * @param int        $size   Size in pixels.
+	 * @param int         $size   Size in pixels.
 	 * @return string HTML output.
 	 */
 	public static function render_with_info( $ticket, $size = self::DEFAULT_SIZE ) {
@@ -208,10 +208,10 @@ class RFWC_QR_Code {
 		?>
 		<div class="rfwc-qr-container">
 			<img src="<?php echo esc_url( $qr_url ); ?>" 
-				 alt="<?php esc_attr_e( 'Ticket QR Code', 'raffle-for-woocommerce' ); ?>" 
-				 width="<?php echo esc_attr( $size ); ?>" 
-				 height="<?php echo esc_attr( $size ); ?>" 
-				 class="rfwc-qr-code" />
+				alt="<?php esc_attr_e( 'Ticket QR Code', 'raffle-for-woocommerce' ); ?>" 
+				width="<?php echo esc_attr( $size ); ?>" 
+				height="<?php echo esc_attr( $size ); ?>" 
+				class="rfwc-qr-code" />
 			<p class="rfwc-qr-ticket-code">
 				<strong><?php esc_html_e( 'Ticket Number:', 'raffle-for-woocommerce' ); ?></strong>
 				<code><?php echo esc_html( $ticket_number ); ?></code>

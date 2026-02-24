@@ -180,11 +180,6 @@ class RFWC_Gift_Checkout {
 											);
 											?>
 										</span>
-										<?php if ( $quantity > 1 ) : ?>
-											<button type="button" class="rfwc-remove-recipient" data-cart-key="<?php echo esc_attr( $cart_item_key ); ?>" data-index="<?php echo absint( $i ); ?>">
-												<?php esc_html_e( 'Remove', 'raffle-for-woocommerce' ); ?>
-											</button>
-										<?php endif; ?>
 									</div>
 
 									<div class="rfwc-recipient-fields-row">
@@ -219,9 +214,6 @@ class RFWC_Gift_Checkout {
 							<?php endfor; ?>
 						</div>
 
-						<button type="button" class="rfwc-add-recipient button" data-cart-key="<?php echo esc_attr( $cart_item_key ); ?>" data-product-id="<?php echo absint( $product->get_id() ); ?>">
-							<?php esc_html_e( '+ Add another recipient', 'raffle-for-woocommerce' ); ?>
-						</button>
 					</div>
 				<?php endforeach; ?>
 			</div>
@@ -468,14 +460,14 @@ class RFWC_Gift_Checkout {
 				'nonce'    => wp_create_nonce( 'rfwc_update_cart_quantity' ),
 				'i18n'     => array(
 					/* translators: %d: recipient number */
-				'recipient'    => __( 'Recipient %d', 'raffle-for-woocommerce' ),
-					'remove'       => __( 'Remove', 'raffle-for-woocommerce' ),
-					'first_name'   => __( 'First name', 'raffle-for-woocommerce' ),
-					'last_name'    => __( 'Last name', 'raffle-for-woocommerce' ),
-					'email'        => __( 'Recipient email', 'raffle-for-woocommerce' ),
-					'email_ph'     => __( 'email@example.com', 'raffle-for-woocommerce' ),
-					'message'      => __( 'Gift message (optional)', 'raffle-for-woocommerce' ),
-					'message_ph'   => __( 'Add a personal message...', 'raffle-for-woocommerce' ),
+					'recipient'  => __( 'Recipient %d', 'raffle-for-woocommerce' ),
+					'remove'     => __( 'Remove', 'raffle-for-woocommerce' ),
+					'first_name' => __( 'First name', 'raffle-for-woocommerce' ),
+					'last_name'  => __( 'Last name', 'raffle-for-woocommerce' ),
+					'email'      => __( 'Recipient email', 'raffle-for-woocommerce' ),
+					'email_ph'   => __( 'email@example.com', 'raffle-for-woocommerce' ),
+					'message'    => __( 'Gift message (optional)', 'raffle-for-woocommerce' ),
+					'message_ph' => __( 'Add a personal message...', 'raffle-for-woocommerce' ),
 				),
 			)
 		);

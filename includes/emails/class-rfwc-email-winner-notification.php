@@ -95,7 +95,7 @@ if ( ! class_exists( 'RFWC_Email_Winner_Notification' ) ) :
 		 * @since 1.0.0
 		 *
 		 * @param RFWC_Ticket $ticket    Winning ticket object.
-		 * @param int        $raffle_id Raffle product ID.
+		 * @param int         $raffle_id Raffle product ID.
 		 */
 		public function trigger( $ticket, $raffle_id ) {
 			$this->setup_locale();

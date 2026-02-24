@@ -13,11 +13,32 @@
  * @var bool                $has_started     Whether the raffle has started.
  * @var bool                $has_ended       Whether the raffle has ended.
  * @var bool                $is_completed    Whether winners have been drawn.
+ * @var string              $rfwc_status     Raffle status (completed, failed, cancelled, or empty).
  */
 
 defined( 'ABSPATH' ) || exit;
 
 // phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variables.
+
+$rfwc_status = isset( $rfwc_status ) ? $rfwc_status : '';
+
+if ( 'cancelled' === $rfwc_status ) {
+	?>
+	<span class="rfwc-countdown-compact rfwc-countdown-compact--ended">
+		<span class="rfwc-countdown-compact-label"><?php esc_html_e( 'Cancelled', 'raffle-for-woocommerce' ); ?></span>
+	</span>
+	<?php
+	return;
+}
+
+if ( 'failed' === $rfwc_status ) {
+	?>
+	<span class="rfwc-countdown-compact rfwc-countdown-compact--ended">
+		<span class="rfwc-countdown-compact-label"><?php esc_html_e( 'Failed', 'raffle-for-woocommerce' ); ?></span>
+	</span>
+	<?php
+	return;
+}
 
 if ( $is_completed ) {
 	?>

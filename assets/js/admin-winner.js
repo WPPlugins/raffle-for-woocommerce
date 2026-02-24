@@ -27,6 +27,8 @@
 			$(document).on('click', '.rfwc-clear-winners', this.clearWinners.bind(this));
 			$(document).on('click', '.rfwc-resend-notification', this.resendNotification.bind(this));
 			$(document).on('click', '.rfwc-mark-claimed', this.markClaimed.bind(this));
+			$(document).on('click', '.rfwc-mark-raffle-failed', this.markRaffleFailed.bind(this));
+			$(document).on('click', '.rfwc-cancel-raffle', this.cancelRaffle.bind(this));
 		},
 
 		/**
@@ -249,6 +251,96 @@
 							setTimeout(function() {
 								location.reload();
 							}, 1000);
+						}
+					} else {
+						this.showMessage(rfwcWinner.error + ' ' + response.data.message, 'error');
+						$button.prop('disabled', false);
+					}
+				}.bind(this),
+				error: function() {
+					this.showMessage(rfwcWinner.error + ' Request failed.', 'error');
+					$button.prop('disabled', false);
+				}.bind(this)
+			});
+		},
+
+		/**
+		 * Mark raffle as failed.
+		 *
+		 * @param {Event} e Click event.
+		 */
+		markRaffleFailed: function(e) {
+			e.preventDefault();
+
+			if (!confirm(rfwcWinner.confirmFailed)) {
+				return;
+			}
+
+			var $button = $(e.currentTarget);
+			var raffleId = $button.data('raffle-id');
+
+			$button.prop('disabled', true);
+
+			$.ajax({
+				url: rfwcWinner.ajaxUrl,
+				type: 'POST',
+				data: {
+					action: 'rfwc_mark_raffle_failed',
+					nonce: rfwcWinner.nonce,
+					raffle_id: raffleId
+				},
+				success: function(response) {
+					if (response.success) {
+						this.showMessage(response.data.message, 'success');
+						if (response.data.reload) {
+							setTimeout(function() {
+								location.reload();
+							}, 1500);
+						}
+					} else {
+						this.showMessage(rfwcWinner.error + ' ' + response.data.message, 'error');
+						$button.prop('disabled', false);
+					}
+				}.bind(this),
+				error: function() {
+					this.showMessage(rfwcWinner.error + ' Request failed.', 'error');
+					$button.prop('disabled', false);
+				}.bind(this)
+			});
+		},
+
+		/**
+		 * Cancel raffle.
+		 *
+		 * @param {Event} e Click event.
+		 */
+		cancelRaffle: function(e) {
+			e.preventDefault();
+
+			if (!confirm(rfwcWinner.confirmCancel)) {
+				return;
+			}
+
+			var $button = $(e.currentTarget);
+			var raffleId = $button.data('raffle-id');
+
+			$button.prop('disabled', true);
+
+			$.ajax({
+				url: rfwcWinner.ajaxUrl,
+				type: 'POST',
+				data: {
+					action: 'rfwc_cancel_raffle',
+					nonce: rfwcWinner.nonce,
+					raffle_id: raffleId
+				},
+				success: function(response) {
+					if (response.success) {
+						this.showMessage(response.data.message, 'success');
+						if (response.data.reload) {
+							setTimeout(function() {
+								location.reload();
+							}, 1500);
 						}
 					} else {
 						this.showMessage(rfwcWinner.error + ' ' + response.data.message, 'error');

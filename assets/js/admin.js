@@ -277,8 +277,31 @@
 
   };
 
+  /**
+   * Bulk discount tier add/remove handlers.
+   */
+  function initBulkTierFields() {
+    $( '.rfwc-bulk-add-tier' ).on( 'click', function() {
+      var $hidden = $( '.rfwc-bulk-tier-row.rfwc-hidden' ).first();
+      if ( $hidden.length ) {
+        $hidden.removeClass( 'rfwc-hidden' );
+      }
+      if ( ! $( '.rfwc-bulk-tier-row.rfwc-hidden' ).length ) {
+        $( this ).prop( 'disabled', true );
+      }
+    });
+
+    $( document ).on( 'click', '.rfwc-bulk-remove-tier', function() {
+      var $row = $( this ).closest( '.rfwc-bulk-tier-row' );
+      $row.find( 'input' ).val( '' );
+      $row.addClass( 'rfwc-hidden' );
+      $( '.rfwc-bulk-add-tier' ).prop( 'disabled', false );
+    });
+  }
+
   $(document).ready(function () {
     RFWAdmin.init();
+    initBulkTierFields();
 
     // Handle welcome notice dismissal.
     $('.notice[data-notice="rfwc-welcome"]').on(

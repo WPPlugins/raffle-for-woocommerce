@@ -23,6 +23,7 @@
 		init: function() {
 			this.initCountdowns();
 			this.initComplianceTabs();
+			this.initBulkPricing();
 		},
 
 		/**
@@ -108,6 +109,71 @@
 			$countdown.find( '.rfwc-countdown-seconds' ).text( this.pad( seconds ) );
 
 			return false;
+		},
+
+		/**
+		 * Initialize bulk pricing dynamic preview.
+		 */
+		initBulkPricing: function() {
+			var $tiers = $( '.rfwc-bulk-tiers' );
+
+			if ( ! $tiers.length ) {
+				return;
+			}
+
+			var tiers     = $tiers.data( 'tiers' );
+			var basePrice = parseFloat( $tiers.data( 'base-price' ) );
+			var decimals  = parseInt( $tiers.data( 'decimals' ), 10 ) || 2;
+			var $preview  = $tiers.find( '.rfwc-bulk-price-preview' );
+			var $items    = $tiers.find( '.rfwc-bulk-tier-item' );
+			var currency  = ( typeof rfwc_params !== 'undefined' && rfwc_params.currency_symbol ) ? rfwc_params.currency_symbol : '';
+
+			if ( ! tiers || ! tiers.length || ! basePrice ) {
+				return;
+			}
+
+			function formatPrice( amount ) {
+				return currency + amount.toFixed( decimals );
+			}
+
+			function update( qty ) {
+				var discount = 0;
+
+				$items.removeClass( 'rfwc-bulk-tier-active' );
+
+				for ( var i = 0; i < tiers.length; i++ ) {
+					if ( qty >= tiers[ i ].min_qty ) {
+						discount = tiers[ i ].discount_pct;
+						$items.eq( i ).addClass( 'rfwc-bulk-tier-active' );
+					}
+				}
+
+				if ( discount > 0 && qty > 1 ) {
+					var unitPrice = Math.round( basePrice * ( 1 - discount / 100 ) * Math.pow( 10, decimals ) ) / Math.pow( 10, decimals );
+					var total     = unitPrice * qty;
+					var savings   = ( basePrice * qty ) - total;
+
+					$preview.html(
+						'<strong>' + qty + ' &times; ' + formatPrice( unitPrice ) + ' = ' + formatPrice( total ) + '</strong>' +
+						' <span class="rfwc-bulk-savings">' +
+						( ( typeof rfwc_params !== 'undefined' && rfwc_params.i18n && rfwc_params.i18n.you_save ) ? rfwc_params.i18n.you_save : 'You save' ) +
+						' ' + formatPrice( savings ) +
+						'</span>'
+					).removeClass( 'rfwc-hidden' );
+				} else {
+					$preview.addClass( 'rfwc-hidden' );
+				}
+			}
+
+			$( document ).on( 'change input', '.cart .qty, .rfwc-compliance-panel .qty', function() {
+				update( parseInt( $( this ).val(), 10 ) || 1 );
+			} );
+
+			// Run once on load in case qty is pre-set.
+			var $qty = $( '.cart .qty, .rfwc-compliance-panel .qty' ).first();
+			if ( $qty.length ) {
+				update( parseInt( $qty.val(), 10 ) || 1 );
+			}
 		},
 
 		/**

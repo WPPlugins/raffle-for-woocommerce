@@ -507,10 +507,10 @@ class RFWC_Winner_Selector {
 	 *
 	 * @since 1.0.0
 	 *
-	 * @param int        $raffle_id Raffle ID.
+	 * @param int         $raffle_id Raffle ID.
 	 * @param RFWC_Ticket $ticket    Winning ticket.
 	 * @param RFWC_Winner $winner    Winner object.
-	 * @param string     $method    Selection method.
+	 * @param string      $method    Selection method.
 	 */
 	private static function log_winner_selection( $raffle_id, $ticket, $winner, $method ) {
 		global $wpdb;

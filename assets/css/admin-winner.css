@@ -42,6 +42,127 @@
 	margin-top: 4px;
 }
 
+/* Raffle status notices */
+.rfwc-raffle-status-notice {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+	padding: 12px 14px;
+	border-radius: 4px;
+	margin-bottom: 16px;
+}
+
+.rfwc-raffle-status-notice .dashicons {
+	font-size: 20px;
+	width: 20px;
+	height: 20px;
+	flex-shrink: 0;
+	margin-top: 1px;
+}
+
+.rfwc-raffle-status-notice strong {
+	display: block;
+	margin-bottom: 2px;
+}
+
+.rfwc-raffle-status-notice p {
+	margin: 0;
+	font-size: 12px;
+}
+
+.rfwc-status-failed-notice {
+	background: #fcf0f1;
+	border: 1px solid #f0c7c9;
+	color: #8a1f1f;
+}
+
+.rfwc-status-failed-notice .dashicons {
+	color: #d63638;
+}
+
+.rfwc-status-cancelled-notice {
+	background: #fef0e5;
+	border: 1px solid #f0d3b8;
+	color: #7a4109;
+}
+
+.rfwc-status-cancelled-notice .dashicons {
+	color: #b05e14;
+}
+
+/* Raffle status actions */
+.rfwc-raffle-status-actions {
+	display: flex;
+	gap: 12px;
+	flex-wrap: wrap;
+	margin-bottom: 16px;
+	padding: 14px;
+	background: #f8f9fa;
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+}
+
+.rfwc-raffle-status-actions .button {
+	flex-shrink: 0;
+}
+
+.rfwc-raffle-status-actions .button.rfwc-mark-raffle-failed {
+	color: #d63638;
+	border-color: #d63638;
+}
+
+.rfwc-raffle-status-actions .button.rfwc-mark-raffle-failed:hover {
+	background: #d63638;
+	color: #fff;
+}
+
+.rfwc-raffle-status-actions .button.rfwc-cancel-raffle {
+	color: #b05e14;
+	border-color: #b05e14;
+}
+
+.rfwc-raffle-status-actions .button.rfwc-cancel-raffle:hover {
+	background: #b05e14;
+	color: #fff;
+}
+
+.rfwc-status-action-group {
+	flex: 1;
+	min-width: 200px;
+	padding: 12px;
+	background: #fff;
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+}
+
+.rfwc-status-action-group .button {
+	margin-bottom: 8px;
+}
+
+.rfwc-raffle-status-actions .description {
+	color: #646970;
+	font-style: normal;
+	font-size: 12px;
+	margin: 0;
+}
+
+.rfwc-refund-note {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	width: 100%;
+	margin: 4px 0 0;
+	color: #646970;
+	font-size: 12px;
+}
+
+.rfwc-refund-note .dashicons {
+	font-size: 16px;
+	width: 16px;
+	height: 16px;
+	color: #2271b1;
+}
+
 /* Winners list */
 .rfwc-winners-list {
 	margin-top: 16px;

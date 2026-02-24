@@ -180,15 +180,15 @@ class RFWC_PDF_Ticket {
 <head>
 	<meta charset="<?php bloginfo( 'charset' ); ?>">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-	<?php /* translators: %s: ticket number */ ?>
+			<?php /* translators: %s: ticket number */ ?>
 	<title><?php echo esc_html( sprintf( __( 'Raffle Ticket - %s', 'raffle-for-woocommerce' ), $ticket_number ) ); ?></title>
-	<?php
-	// Output CSS using wp_add_inline_style approach for the print page.
-	// The CSS is plugin-controlled with only a validated hex color variable.
-	// Using wp_strip_all_tags() is appropriate for CSS as esc_html() would break the CSS.
-	?>
+			<?php
+			// Output CSS using wp_add_inline_style approach for the print page.
+			// The CSS is plugin-controlled with only a validated hex color variable.
+			// Using wp_strip_all_tags() is appropriate for CSS as esc_html() would break the CSS.
+			?>
 	<style id="rfwc-ticket-styles">
-		<?php echo wp_strip_all_tags( $this->get_ticket_css() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CSS content is sanitized by wp_strip_all_tags and color is validated. ?>
+			<?php echo wp_strip_all_tags( $this->get_ticket_css() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CSS content is sanitized by wp_strip_all_tags and color is validated. ?>
 	</style>
 </head>
 <body>
@@ -640,7 +640,7 @@ body {
 			add_query_arg(
 				array(
 					'rfwc_download_ticket' => 1,
-					'ticket_id'           => $ticket->get_id(),
+					'ticket_id'            => $ticket->get_id(),
 				),
 				home_url()
 			),
@@ -661,7 +661,7 @@ body {
 			add_query_arg(
 				array(
 					'rfwc_print_tickets' => 1,
-					'ticket_ids'        => implode( ',', array_map( 'absint', $ticket_ids ) ),
+					'ticket_ids'         => implode( ',', array_map( 'absint', $ticket_ids ) ),
 				),
 				admin_url( 'admin.php?page=rfwc-tickets' )
 			),

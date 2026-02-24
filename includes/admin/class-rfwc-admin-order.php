@@ -157,7 +157,7 @@ class RFWC_Admin_Order {
 								<td><code class="rfwc-ticket-code"><?php echo esc_html( $ticket->get_formatted_ticket_number() ); ?></code></td>
 								<td><?php echo esc_html( $ticket->get_holder_name() ); ?></td>
 								<td><a href="mailto:<?php echo esc_attr( $ticket->get_recipient_email() ); ?>"><?php echo esc_html( $ticket->get_recipient_email() ); ?></a></td>
-								<td><?php echo ! empty( $ticket->get_gift_message() ) ? '<em>' . esc_html( $ticket->get_gift_message() ) . '</em>' : '&mdash;'; ?></td>
+								<td><?php echo ! empty( $ticket->get_gift_message() ) ? '<em>' . esc_html( $ticket->get_gift_message() ) . '</em>' : '-'; ?></td>
 							</tr>
 						<?php endforeach; ?>
 					</tbody>
@@ -207,6 +207,80 @@ class RFWC_Admin_Order {
 					</tr>
 				</table>
 			<?php endif; ?>
+
+			<?php $this->display_skill_question_audit( $order ); ?>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Display skill question audit trail for raffle line items.
+	 *
+	 * Shows a compact compliance record proving the customer answered a skill
+	 * question before purchasing. Only renders when audit data exists on the
+	 * order item meta.
+	 *
+	 * @since 1.0.9
+	 *
+	 * @param WC_Order $order Order object.
+	 */
+	private function display_skill_question_audit( $order ) {
+		$audit_items = array();
+
+		foreach ( $order->get_items() as $item ) {
+			$product = $item->get_product();
+			if ( ! $product || 'raffle' !== $product->get_type() ) {
+				continue;
+			}
+
+			$audit = $item->get_meta( '_rfwc_skill_question_audit', true );
+			if ( ! empty( $audit ) && is_array( $audit ) ) {
+				$audit['product_name'] = $item->get_name();
+				$audit_items[]         = $audit;
+			}
+		}
+
+		if ( empty( $audit_items ) ) {
+			return;
+		}
+		?>
+		<div class="rfwc-skill-audit" style="margin-top: 12px; padding: 10px 12px; background: #f0f7f0; border-left: 3px solid #46b450; border-radius: 3px;">
+			<strong style="display: block; margin-bottom: 6px;">
+				<span class="dashicons dashicons-yes-alt" style="color: #46b450; font-size: 16px; width: 16px; height: 16px; vertical-align: text-bottom;"></span>
+				<?php esc_html_e( 'Skill Question Compliance', 'raffle-for-woocommerce' ); ?>
+			</strong>
+			<?php foreach ( $audit_items as $audit ) : ?>
+				<table class="rfwc-info-table" style="margin-top: 4px;">
+					<?php if ( count( $audit_items ) > 1 ) : ?>
+						<tr>
+							<th><?php esc_html_e( 'Product', 'raffle-for-woocommerce' ); ?></th>
+							<td><?php echo esc_html( $audit['product_name'] ); ?></td>
+						</tr>
+					<?php endif; ?>
+					<tr>
+						<th><?php esc_html_e( 'Question', 'raffle-for-woocommerce' ); ?></th>
+						<td><?php echo esc_html( $audit['question'] ); ?></td>
+					</tr>
+					<tr>
+						<th><?php esc_html_e( 'Type', 'raffle-for-woocommerce' ); ?></th>
+						<td>
+							<?php
+							echo 'multiple_choice' === $audit['type']
+								? esc_html__( 'Multiple choice', 'raffle-for-woocommerce' )
+								: esc_html__( 'Text answer', 'raffle-for-woocommerce' );
+							?>
+						</td>
+					</tr>
+					<tr>
+						<th><?php esc_html_e( 'Result', 'raffle-for-woocommerce' ); ?></th>
+						<td><span style="color: #46b450; font-weight: 600;"><?php esc_html_e( 'Passed', 'raffle-for-woocommerce' ); ?> &#10003;</span></td>
+					</tr>
+					<tr>
+						<th><?php esc_html_e( 'Answered', 'raffle-for-woocommerce' ); ?></th>
+						<td><?php echo esc_html( $audit['timestamp'] ); ?></td>
+					</tr>
+				</table>
+			<?php endforeach; ?>
 		</div>
 		<?php
 	}
@@ -232,8 +306,8 @@ class RFWC_Admin_Order {
 
 			if ( is_array( $item_recipients ) && ! empty( $item_recipients ) ) {
 				foreach ( $item_recipients as $recipient ) {
-					$first = isset( $recipient['first_name'] ) ? $recipient['first_name'] : '';
-					$last  = isset( $recipient['last_name'] ) ? $recipient['last_name'] : '';
+					$first     = isset( $recipient['first_name'] ) ? $recipient['first_name'] : '';
+					$last      = isset( $recipient['last_name'] ) ? $recipient['last_name'] : '';
 					$entries[] = array(
 						'name'  => trim( $first . ' ' . $last ),
 						'email' => isset( $recipient['email'] ) ? $recipient['email'] : '',
@@ -322,14 +396,14 @@ class RFWC_Admin_Order {
 	 */
 	private function render_gift_column( $order ) {
 		if ( ! $order ) {
-			echo '—';
+			echo '-';
 			return;
 		}
 
 		$is_gift = $order->get_meta( '_rfwc_is_gift' );
 
 		if ( 'yes' !== $is_gift ) {
-			echo '—';
+			echo '-';
 			return;
 		}
 
@@ -358,7 +432,7 @@ class RFWC_Admin_Order {
 					absint( $count )
 				)
 			);
-		} elseif ( $count === 1 ) {
+		} elseif ( 1 === $count ) {
 			printf(
 				'<span class="dashicons dashicons-heart rfwc-gift-icon" title="%s"></span> %s',
 				esc_attr__( 'Gift Purchase', 'raffle-for-woocommerce' ),
@@ -370,7 +444,7 @@ class RFWC_Admin_Order {
 			printf(
 				'<span class="dashicons dashicons-heart rfwc-gift-icon" title="%s"></span> %s',
 				esc_attr__( 'Gift Purchase', 'raffle-for-woocommerce' ),
-				esc_html( $recipient_name ?: __( 'Gift', 'raffle-for-woocommerce' ) )
+				esc_html( $recipient_name ? $recipient_name : __( 'Gift', 'raffle-for-woocommerce' ) )
 			);
 		}
 	}

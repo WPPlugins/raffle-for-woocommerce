@@ -43,6 +43,17 @@ class RFWC_Admin_Tickets {
 		add_action( 'wp_ajax_rfwc_tickets_mark_claimed', array( $this, 'ajax_mark_claimed' ) );
 		add_action( 'wp_ajax_rfwc_tickets_bulk_claim', array( $this, 'ajax_bulk_claim' ) );
 		add_action( 'wp_ajax_rfwc_tickets_resend_notification', array( $this, 'ajax_resend_notification' ) );
+
+		// AJAX handlers for mass refund.
+		add_action( 'wp_ajax_rfwc_mass_refund_info', array( $this, 'ajax_mass_refund_info' ) );
+		add_action( 'wp_ajax_rfwc_mass_refund_process', array( $this, 'ajax_mass_refund_process' ) );
+
+		// AJAX handlers for selective refund.
+		add_action( 'wp_ajax_rfwc_selective_refund_info', array( $this, 'ajax_selective_refund_info' ) );
+		add_action( 'wp_ajax_rfwc_selective_refund_process', array( $this, 'ajax_selective_refund_process' ) );
+
+		// AJAX handler for marking manual refunds as done.
+		add_action( 'wp_ajax_rfwc_mark_refund_done', array( $this, 'ajax_mark_refund_done' ) );
 	}
 
 	/**
@@ -165,8 +176,9 @@ class RFWC_Admin_Tickets {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Admin page routing.
 		$current_view = isset( $_GET['view'] ) ? sanitize_text_field( wp_unslash( $_GET['view'] ) ) : 'tickets';
 
-		$base_url      = admin_url( 'admin.php?page=rfwc-tickets' );
-		$winner_counts = RFWC_Winner::get_claim_counts();
+		$base_url       = admin_url( 'admin.php?page=rfwc-tickets' );
+		$winner_counts  = RFWC_Winner::get_claim_counts();
+		$refunded_count = $this->get_refunded_ticket_count();
 
 		?>
 		<div class="wrap woocommerce">
@@ -189,6 +201,12 @@ class RFWC_Admin_Tickets {
 						<span class="count">(<?php echo esc_html( $winner_counts['claimed'] ); ?>)</span>
 					<?php endif; ?>
 				</a>
+				<a href="<?php echo esc_url( add_query_arg( 'view', 'refunded', $base_url ) ); ?>" class="nav-tab <?php echo 'refunded' === $current_view ? 'nav-tab-active' : ''; ?>">
+					<?php esc_html_e( 'Refunded', 'raffle-for-woocommerce' ); ?>
+					<?php if ( $refunded_count > 0 ) : ?>
+						<span class="count">(<?php echo esc_html( $refunded_count ); ?>)</span>
+					<?php endif; ?>
+				</a>
 			</nav>
 		</div>
 
@@ -200,6 +218,10 @@ class RFWC_Admin_Tickets {
 
 			case 'claimed':
 				$this->render_winners_view( 'yes' );
+				break;
+
+			case 'refunded':
+				$this->render_refunded_view();
 				break;
 
 			default:
@@ -239,29 +261,21 @@ class RFWC_Admin_Tickets {
 		// Clicking a tab gives a clean view -- strip any active search.
 		$tab_url = remove_query_arg( 's', $base_url );
 		?>
+		<?php
+		$export_csv_url = ! empty( $tickets ) ? wp_nonce_url(
+			add_query_arg(
+				array(
+					'rfwc_export' => 1,
+					'raffle_id'   => $current_raffle ? $current_raffle : 'all',
+					'status'      => $query_status,
+					's'           => $search_query,
+				),
+				$base_url
+			),
+			'rfwc_export_tickets'
+		) : '';
+		?>
 		<div class="wrap woocommerce rfwc-tickets-wrap">
-			<?php if ( ! empty( $tickets ) ) : ?>
-				<a href="
-				<?php
-				echo esc_url(
-					wp_nonce_url(
-						add_query_arg(
-							array(
-								'rfwc_export' => 1,
-								'raffle_id'  => $current_raffle ? $current_raffle : 'all',
-								'status'     => $query_status,
-								's'          => $search_query,
-							),
-							$base_url
-						),
-						'rfwc_export_tickets'
-					)
-				);
-				?>
-							" class="page-title-action" style="float:right">
-					<?php esc_html_e( 'Export CSV', 'raffle-for-woocommerce' ); ?>
-				</a>
-			<?php endif; ?>
 
 			<?php if ( $search_query && ! empty( $tickets ) ) : ?>
 				<span class="subtitle">
@@ -270,6 +284,7 @@ class RFWC_Admin_Tickets {
 						'active'    => __( 'Active', 'raffle-for-woocommerce' ),
 						'cancelled' => __( 'Cancelled', 'raffle-for-woocommerce' ),
 						'winner'    => __( 'Winners', 'raffle-for-woocommerce' ),
+						'refunded'  => __( 'Refunded', 'raffle-for-woocommerce' ),
 					);
 
 					if ( $current_status && isset( $status_labels[ $current_status ] ) ) {
@@ -289,6 +304,46 @@ class RFWC_Admin_Tickets {
 					?>
 				</span>
 			<?php endif; ?>
+
+			<?php // Selective refund modal (shared across All Tickets tab). ?>
+			<div id="rfwc-selective-refund-modal" class="rfwc-modal" style="display:none;">
+				<div class="rfwc-modal-backdrop"></div>
+				<div class="rfwc-modal-content">
+					<div class="rfwc-modal-header">
+						<h2><?php esc_html_e( 'Confirm Refund', 'raffle-for-woocommerce' ); ?></h2>
+						<button type="button" class="rfwc-modal-close rfwc-selective-modal-close" aria-label="<?php esc_attr_e( 'Close', 'raffle-for-woocommerce' ); ?>">&times;</button>
+					</div>
+					<div class="rfwc-modal-body">
+						<div id="rfwc-selective-refund-summary">
+							<p><?php esc_html_e( 'Loading refund details...', 'raffle-for-woocommerce' ); ?></p>
+						</div>
+						<div class="rfwc-refund-mode" id="rfwc-selective-refund-mode" style="display:none; margin: 12px 0; padding: 10px 12px; background: #f8f9fa; border: 1px solid #ddd; border-radius: 4px;">
+							<label style="display:flex; align-items:flex-start; gap:8px; cursor:pointer;">
+								<input type="checkbox" id="rfwc-selective-try-gateway" value="1" style="margin-top:3px;">
+								<span>
+									<strong><?php esc_html_e( 'Refund via payment gateway', 'raffle-for-woocommerce' ); ?></strong><br>
+									<span class="description" style="font-size:12px; color:#666;">
+										<?php esc_html_e( 'For orders paid via Stripe, PayPal, etc., money returns to the customer automatically. Orders paid via offline methods (bank transfer, COD, check) will receive refund records only.', 'raffle-for-woocommerce' ); ?>
+									</span>
+								</span>
+							</label>
+						</div>
+						<div id="rfwc-selective-refund-progress" style="display:none;">
+							<p id="rfwc-selective-progress-text"></p>
+							<div class="rfwc-refund-progress-bar-wrap">
+								<div class="rfwc-refund-progress-bar" id="rfwc-selective-progress-bar" style="width:0%;"></div>
+							</div>
+						</div>
+						<div id="rfwc-selective-refund-result" style="display:none;"></div>
+					</div>
+					<div class="rfwc-modal-footer" id="rfwc-selective-modal-footer">
+						<button type="button" class="button rfwc-selective-modal-close"><?php esc_html_e( 'Cancel', 'raffle-for-woocommerce' ); ?></button>
+						<button type="button" class="button button-primary" id="rfwc-selective-refund-confirm" disabled>
+							<?php esc_html_e( 'Confirm Refund', 'raffle-for-woocommerce' ); ?>
+						</button>
+					</div>
+				</div>
+			</div>
 
 			<?php if ( ! empty( $raffles ) ) : ?>
 				<ul class="subsubsub">
@@ -314,11 +369,26 @@ class RFWC_Admin_Tickets {
 						<a href="<?php echo esc_url( add_query_arg( 'status', 'winner', $tab_url ) ); ?>" <?php echo 'winner' === $current_status ? 'class="current"' : ''; ?>>
 							<?php esc_html_e( 'Winners', 'raffle-for-woocommerce' ); ?>
 							<span class="count">(<?php echo esc_html( $counts['winner'] ); ?>)</span>
+						</a> |
+					</li>
+					<li class="refunded">
+						<a href="<?php echo esc_url( add_query_arg( 'status', 'refunded', $tab_url ) ); ?>" <?php echo 'refunded' === $current_status ? 'class="current"' : ''; ?>>
+							<?php esc_html_e( 'Refunded', 'raffle-for-woocommerce' ); ?>
+							<span class="count">(<?php echo esc_html( $counts['refunded'] ); ?>)</span>
 						</a>
 					</li>
 				</ul>
 
 				<div class="tablenav top">
+					<div class="alignleft actions bulkactions">
+						<select id="rfwc-ticket-bulk-action">
+							<option value=""><?php esc_html_e( 'Bulk actions', 'raffle-for-woocommerce' ); ?></option>
+							<option value="refund"><?php esc_html_e( 'Refund Selected', 'raffle-for-woocommerce' ); ?></option>
+						</select>
+						<button type="button" class="button" id="rfwc-ticket-bulk-apply">
+							<?php esc_html_e( 'Apply', 'raffle-for-woocommerce' ); ?>
+						</button>
+					</div>
 					<div class="alignleft actions">
 						<form method="get" action="">
 							<input type="hidden" name="page" value="rfwc-tickets">
@@ -339,8 +409,19 @@ class RFWC_Admin_Tickets {
 							<input type="submit" class="button" value="<?php esc_attr_e( 'Filter', 'raffle-for-woocommerce' ); ?>">
 						</form>
 					</div>
-					<div class="alignright">
-						<form method="get" action="">
+					<div class="tablenav-pages">
+						<span class="displaying-num">
+							<?php
+							printf(
+								/* translators: %s: number of items */
+								esc_html( _n( '%s item', '%s items', count( $tickets ), 'raffle-for-woocommerce' ) ),
+								esc_html( number_format_i18n( count( $tickets ) ) )
+							);
+							?>
+						</span>
+					</div>
+					<div class="alignright actions rfwc-tablenav-right">
+						<form method="get" action="" class="rfwc-search-form">
 							<input type="hidden" name="page" value="rfwc-tickets">
 							<?php if ( $current_raffle ) : ?>
 								<input type="hidden" name="raffle_id" value="<?php echo esc_attr( $current_raffle ); ?>">
@@ -352,17 +433,9 @@ class RFWC_Admin_Tickets {
 							<input type="search" id="rfwc-ticket-search-input" name="s" value="<?php echo esc_attr( $search_query ); ?>" placeholder="<?php esc_attr_e( 'Search by ticket, name, or email...', 'raffle-for-woocommerce' ); ?>">
 							<input type="submit" id="search-submit" class="button" value="<?php esc_attr_e( 'Search', 'raffle-for-woocommerce' ); ?>">
 						</form>
-					</div>
-					<div class="tablenav-pages">
-						<span class="displaying-num">
-							<?php
-							printf(
-								/* translators: %s: number of items */
-								esc_html( _n( '%s item', '%s items', count( $tickets ), 'raffle-for-woocommerce' ) ),
-								esc_html( number_format_i18n( count( $tickets ) ) )
-							);
-							?>
-						</span>
+						<?php if ( $export_csv_url ) : ?>
+							<a href="<?php echo esc_url( $export_csv_url ); ?>" class="button rfwc-export-csv-btn"><?php esc_html_e( 'Export CSV', 'raffle-for-woocommerce' ); ?></a>
+						<?php endif; ?>
 					</div>
 					<br class="clear">
 				</div>
@@ -384,8 +457,9 @@ class RFWC_Admin_Tickets {
 								'active'    => __( 'active tickets', 'raffle-for-woocommerce' ),
 								'cancelled' => __( 'cancelled tickets', 'raffle-for-woocommerce' ),
 								'winner'    => __( 'winning tickets', 'raffle-for-woocommerce' ),
+								'refunded'  => __( 'refunded tickets', 'raffle-for-woocommerce' ),
 							);
-							$status_label_text = isset( $status_labels_empty[ $current_status ] ) ? $status_labels_empty[ $current_status ] : __( 'tickets', 'raffle-for-woocommerce' );
+							$status_label_text   = isset( $status_labels_empty[ $current_status ] ) ? $status_labels_empty[ $current_status ] : __( 'tickets', 'raffle-for-woocommerce' );
 							printf(
 								/* translators: 1: search term, 2: status context (e.g. "winning tickets") */
 								esc_html__( 'No %2$s found matching "%1$s".', 'raffle-for-woocommerce' ),
@@ -418,6 +492,9 @@ class RFWC_Admin_Tickets {
 					<?php elseif ( 'cancelled' === $current_status ) : ?>
 						<h2 class="woocommerce-BlankState-message"><?php esc_html_e( 'No cancelled tickets.', 'raffle-for-woocommerce' ); ?></h2>
 						<p><?php esc_html_e( 'Tickets are cancelled automatically when their order is cancelled or refunded.', 'raffle-for-woocommerce' ); ?></p>
+					<?php elseif ( 'refunded' === $current_status ) : ?>
+						<h2 class="woocommerce-BlankState-message"><?php esc_html_e( 'No refunded tickets.', 'raffle-for-woocommerce' ); ?></h2>
+						<p><?php esc_html_e( 'Tickets appear here when a failed raffle is mass-refunded.', 'raffle-for-woocommerce' ); ?></p>
 					<?php elseif ( empty( $raffles ) ) : ?>
 						<h2 class="woocommerce-BlankState-message"><?php esc_html_e( 'No raffle tickets yet.', 'raffle-for-woocommerce' ); ?></h2>
 						<p><?php esc_html_e( 'Tickets will appear here once customers purchase them from your raffle products.', 'raffle-for-woocommerce' ); ?></p>
@@ -429,6 +506,9 @@ class RFWC_Admin_Tickets {
 				<table class="wp-list-table widefat fixed striped posts rfwc-tickets-table">
 					<thead>
 						<tr>
+							<td class="manage-column column-cb check-column">
+								<input type="checkbox" id="rfwc-select-all-tickets">
+							</td>
 							<th scope="col" class="manage-column column-ticket"><?php esc_html_e( 'Ticket', 'raffle-for-woocommerce' ); ?></th>
 							<th scope="col" class="manage-column column-raffle"><?php esc_html_e( 'Raffle', 'raffle-for-woocommerce' ); ?></th>
 							<th scope="col" class="manage-column column-holder"><?php esc_html_e( 'Ticket Holder', 'raffle-for-woocommerce' ); ?></th>
@@ -437,17 +517,32 @@ class RFWC_Admin_Tickets {
 							<th scope="col" class="manage-column column-date"><?php esc_html_e( 'Date', 'raffle-for-woocommerce' ); ?></th>
 						</tr>
 					</thead>
-					<tbody id="the-list">
-						<?php foreach ( $tickets as $ticket ) : ?>
-							<?php
-							$raffle      = wc_get_product( $ticket->get_raffle_id() );
-							$raffle_name = $raffle ? $raffle->get_name() : __( 'Unknown', 'raffle-for-woocommerce' );
-							$order_id    = $ticket->get_order_id();
-							$order_url   = admin_url( 'admin.php?page=wc-orders&action=edit&id=' . $order_id );
-							$status      = $ticket->get_status();
-							$is_gift     = $ticket->is_gift();
-							?>
+				<tbody id="the-list">
+					<?php
+					$raffle_completed_cache = array();
+					?>
+					<?php foreach ( $tickets as $ticket ) : ?>
+						<?php
+						$raffle_id_loop = $ticket->get_raffle_id();
+						$raffle         = wc_get_product( $raffle_id_loop );
+						$raffle_name    = $raffle ? $raffle->get_name() : __( 'Unknown', 'raffle-for-woocommerce' );
+						$order_id       = $ticket->get_order_id();
+						$order_url      = admin_url( 'admin.php?page=wc-orders&action=edit&id=' . $order_id );
+						$status         = $ticket->get_status();
+						$is_gift        = $ticket->is_gift();
+
+						if ( ! isset( $raffle_completed_cache[ $raffle_id_loop ] ) ) {
+							$r_status                                  = $raffle ? $raffle->get_meta( '_rfwc_status', true ) : '';
+							$raffle_completed_cache[ $raffle_id_loop ] = $raffle && ( $raffle->has_winners() || 'completed' === $r_status );
+						}
+						$can_refund = 'active' === $status && ! $raffle_completed_cache[ $raffle_id_loop ];
+						?>
 							<tr>
+								<th scope="row" class="check-column">
+									<?php if ( $can_refund ) : ?>
+										<input type="checkbox" class="rfwc-ticket-cb" value="<?php echo esc_attr( $ticket->get_id() ); ?>" data-order-id="<?php echo esc_attr( $order_id ); ?>" data-raffle-id="<?php echo esc_attr( $ticket->get_raffle_id() ); ?>">
+									<?php endif; ?>
+								</th>
 								<td class="column-ticket">
 									<strong class="rfwc-ticket-number"><?php echo esc_html( $ticket->get_formatted_ticket_number() ); ?></strong>
 								<?php if ( 'active' === $status ) : ?>
@@ -458,7 +553,15 @@ class RFWC_Admin_Tickets {
 									<span class="rfwc-status-badge rfwc-status-cancelled"><?php esc_html_e( 'Cancelled', 'raffle-for-woocommerce' ); ?></span>
 								<?php elseif ( 'expired' === $status ) : ?>
 									<span class="rfwc-status-badge rfwc-status-cancelled"><?php esc_html_e( 'Expired', 'raffle-for-woocommerce' ); ?></span>
+								<?php elseif ( 'refunded' === $status ) : ?>
+									<span class="rfwc-status-badge rfwc-status-refunded"><?php esc_html_e( 'Refunded', 'raffle-for-woocommerce' ); ?></span>
 								<?php endif; ?>
+								<div class="row-actions">
+									<span class="view-order"><a href="<?php echo esc_url( $order_url ); ?>"><?php esc_html_e( 'View Order', 'raffle-for-woocommerce' ); ?></a></span>
+									<?php if ( $can_refund ) : ?>
+										| <span class="refund"><a href="#" class="rfwc-single-refund" data-ticket-id="<?php echo esc_attr( $ticket->get_id() ); ?>" data-order-id="<?php echo esc_attr( $order_id ); ?>" data-raffle-id="<?php echo esc_attr( $ticket->get_raffle_id() ); ?>"><?php esc_html_e( 'Refund', 'raffle-for-woocommerce' ); ?></a></span>
+									<?php endif; ?>
+								</div>
 								</td>
 								<td class="column-raffle">
 									<?php if ( $raffle ) : ?>
@@ -763,6 +866,7 @@ class RFWC_Admin_Tickets {
 			'cancelled' => 0,
 			'winner'    => 0,
 			'expired'   => 0,
+			'refunded'  => 0,
 		);
 
 		foreach ( $results as $row ) {
@@ -822,7 +926,7 @@ class RFWC_Admin_Tickets {
 				'purchaser_name LIKE %s',
 				'purchaser_email LIKE %s',
 			);
-			$search_values = array(
+			$search_values     = array(
 				$search_like,
 				$search_like,
 				$search_like,
@@ -884,13 +988,6 @@ class RFWC_Admin_Tickets {
 			RFWC_VERSION
 		);
 
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Checking tab context only.
-		$current_view = isset( $_GET['view'] ) ? sanitize_text_field( wp_unslash( $_GET['view'] ) ) : 'tickets';
-
-		if ( ! in_array( $current_view, array( 'winners', 'claimed' ), true ) ) {
-			return;
-		}
-
 		wp_enqueue_script(
 			'rfwc-admin-tickets',
 			RFWC_PLUGIN_URL . 'assets/js/admin-tickets.js',
@@ -903,14 +1000,28 @@ class RFWC_Admin_Tickets {
 			'rfwc-admin-tickets',
 			'rfwcTickets',
 			array(
-				'ajaxUrl'          => admin_url( 'admin-ajax.php' ),
-				'nonce'            => wp_create_nonce( 'rfwc_tickets_nonce' ),
-				'confirmClaim'     => __( 'Mark this winner\'s prize as claimed?', 'raffle-for-woocommerce' ),
-				'confirmBulkClaim' => __( 'Mark all selected winners as claimed?', 'raffle-for-woocommerce' ),
-				'sending'          => __( 'Sending...', 'raffle-for-woocommerce' ),
-				'sent'             => __( 'Sent!', 'raffle-for-woocommerce' ),
-				'resend'           => __( 'Resend', 'raffle-for-woocommerce' ),
-				'selectAtLeastOne' => __( 'Please select at least one winner.', 'raffle-for-woocommerce' ),
+				'ajaxUrl'                => admin_url( 'admin-ajax.php' ),
+				'nonce'                  => wp_create_nonce( 'rfwc_tickets_nonce' ),
+				'confirmClaim'           => __( 'Mark this winner\'s prize as claimed?', 'raffle-for-woocommerce' ),
+				'confirmBulkClaim'       => __( 'Mark all selected winners as claimed?', 'raffle-for-woocommerce' ),
+				'sending'                => __( 'Sending...', 'raffle-for-woocommerce' ),
+				'sent'                   => __( 'Sent!', 'raffle-for-woocommerce' ),
+				'resend'                 => __( 'Resend', 'raffle-for-woocommerce' ),
+				'selectAtLeastOne'       => __( 'Please select at least one winner.', 'raffle-for-woocommerce' ),
+				'selectAtLeastOneTicket' => __( 'Please select at least one ticket.', 'raffle-for-woocommerce' ),
+				'refundLoading'          => __( 'Loading refund details...', 'raffle-for-woocommerce' ),
+				'refundProcessing'       => __( 'Processing refunds...', 'raffle-for-woocommerce' ),
+				'refundComplete'         => __( 'Refund complete!', 'raffle-for-woocommerce' ),
+				'refundOf'               => __( 'of', 'raffle-for-woocommerce' ),
+				'refundOrders'           => __( 'orders processed', 'raffle-for-woocommerce' ),
+				'orderEditUrl'           => admin_url( 'admin.php?page=wc-orders&action=edit&id=' ),
+				'manualRefundNotice'     => __( 'The following orders require manual refund. The payment was collected offline or the gateway does not support automated refunds:', 'raffle-for-woocommerce' ),
+				'copiedToClipboard'      => __( 'Copied to clipboard!', 'raffle-for-woocommerce' ),
+				'copyManualRefunds'      => __( 'Copy List', 'raffle-for-woocommerce' ),
+				'confirmMarkDone'        => __( 'Confirm: You have manually sent the refund for this order?', 'raffle-for-woocommerce' ),
+				'processing'             => __( 'Processing...', 'raffle-for-woocommerce' ),
+				'markDoneLabel'          => __( 'Mark Done', 'raffle-for-woocommerce' ),
+				'manualDoneLabel'        => __( 'Manual - Done', 'raffle-for-woocommerce' ),
 			)
 		);
 	}
@@ -1064,6 +1175,964 @@ class RFWC_Admin_Tickets {
 		);
 
 		wp_send_json_success( array( 'message' => __( 'Notification sent!', 'raffle-for-woocommerce' ) ) );
+	}
+
+	/**
+	 * Get the total count of refunded tickets across all raffles.
+	 *
+	 * @since 1.0.8
+	 *
+	 * @return int Refunded ticket count.
+	 */
+	private function get_refunded_ticket_count() {
+		global $wpdb;
+
+		$table = esc_sql( $wpdb->prefix . 'rfwc_tickets' );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		return (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table} WHERE status = 'refunded'" );
+	}
+
+	/**
+	 * Render the Refunded tab view.
+	 *
+	 * Shows refunded tickets and provides the mass refund action for failed raffles.
+	 *
+	 * @since 1.0.8
+	 */
+	private function render_refunded_view() {
+		$failed_raffles = $this->get_failed_raffles_with_active_tickets();
+		$base_url       = admin_url( 'admin.php?page=rfwc-tickets&view=refunded' );
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Admin page filter.
+		$filter_raffle = isset( $_GET['raffle_id'] ) ? absint( $_GET['raffle_id'] ) : 0;
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Admin page filter.
+		$filter_refund_method = isset( $_GET['refund_method'] ) ? sanitize_text_field( wp_unslash( $_GET['refund_method'] ) ) : '';
+
+		$refunded_tickets = $this->get_filtered_tickets( $filter_raffle, 'refunded' );
+
+		if ( in_array( $filter_refund_method, array( 'gateway', 'manual', 'manual_done' ), true ) ) {
+			$refunded_tickets = array_filter(
+				$refunded_tickets,
+				function ( $ticket ) use ( $filter_refund_method ) {
+					$order  = wc_get_order( $ticket->get_order_id() );
+					$method = $order ? $order->get_meta( '_rfwc_refund_method', true ) : '';
+					return $method === $filter_refund_method;
+				}
+			);
+		}
+
+		$raffles_with_refunds = $this->get_raffles_with_refunded_tickets();
+		?>
+		<div class="wrap woocommerce rfwc-tickets-wrap">
+
+			<?php if ( ! empty( $failed_raffles ) ) : ?>
+				<div class="rfwc-mass-refund-box">
+				<h3><?php esc_html_e( 'Mass Refund for Failed / Cancelled Raffles', 'raffle-for-woocommerce' ); ?></h3>
+				<p class="description"><?php esc_html_e( 'Select a failed or cancelled raffle to refund all ticket purchases. This will issue WooCommerce refunds for each order and mark tickets as refunded.', 'raffle-for-woocommerce' ); ?></p>
+					<div class="rfwc-mass-refund-controls">
+						<select id="rfwc-mass-refund-raffle">
+							<option value=""><?php esc_html_e( 'Select a raffle...', 'raffle-for-woocommerce' ); ?></option>
+							<?php foreach ( $failed_raffles as $raffle ) : ?>
+								<option value="<?php echo esc_attr( $raffle['id'] ); ?>">
+									<?php echo esc_html( $raffle['name'] ); ?> (<?php echo esc_html( $raffle['ticket_count'] ); ?> <?php esc_html_e( 'tickets', 'raffle-for-woocommerce' ); ?>)
+								</option>
+							<?php endforeach; ?>
+						</select>
+						<button type="button" class="button" id="rfwc-mass-refund-btn" disabled>
+							<?php esc_html_e( 'Refund All Tickets', 'raffle-for-woocommerce' ); ?>
+						</button>
+					</div>
+				</div>
+			<?php endif; ?>
+
+			<?php // Confirmation modal (hidden, shown via JS). ?>
+			<div id="rfwc-refund-modal" class="rfwc-modal" style="display:none;">
+				<div class="rfwc-modal-backdrop"></div>
+				<div class="rfwc-modal-content">
+					<div class="rfwc-modal-header">
+						<h2><?php esc_html_e( 'Confirm Mass Refund', 'raffle-for-woocommerce' ); ?></h2>
+						<button type="button" class="rfwc-modal-close" aria-label="<?php esc_attr_e( 'Close', 'raffle-for-woocommerce' ); ?>">&times;</button>
+					</div>
+					<div class="rfwc-modal-body">
+						<div class="rfwc-refund-summary" id="rfwc-refund-summary">
+							<p class="rfwc-refund-loading"><?php esc_html_e( 'Loading refund details...', 'raffle-for-woocommerce' ); ?></p>
+						</div>
+						<div class="rfwc-refund-mode" id="rfwc-refund-mode" style="display:none; margin: 12px 0; padding: 10px 12px; background: #f8f9fa; border: 1px solid #ddd; border-radius: 4px;">
+							<label style="display:flex; align-items:flex-start; gap:8px; cursor:pointer;">
+								<input type="checkbox" id="rfwc-try-gateway" value="1" style="margin-top:3px;">
+								<span>
+									<strong><?php esc_html_e( 'Refund via payment gateway', 'raffle-for-woocommerce' ); ?></strong><br>
+									<span class="description" style="font-size:12px; color:#666;">
+										<?php esc_html_e( 'For orders paid via Stripe, PayPal, etc., money returns to the customer automatically. Orders paid via offline methods (bank transfer, COD, check) will receive refund records only.', 'raffle-for-woocommerce' ); ?>
+									</span>
+								</span>
+							</label>
+						</div>
+						<div class="rfwc-refund-progress" id="rfwc-refund-progress" style="display:none;">
+							<p class="rfwc-refund-progress-text" id="rfwc-refund-progress-text"></p>
+							<div class="rfwc-refund-progress-bar-wrap">
+								<div class="rfwc-refund-progress-bar" id="rfwc-refund-progress-bar" style="width:0%;"></div>
+							</div>
+						</div>
+						<div class="rfwc-refund-result" id="rfwc-refund-result" style="display:none;"></div>
+					</div>
+					<div class="rfwc-modal-footer" id="rfwc-modal-footer">
+						<button type="button" class="button" id="rfwc-refund-cancel"><?php esc_html_e( 'Cancel', 'raffle-for-woocommerce' ); ?></button>
+						<button type="button" class="button button-primary" id="rfwc-refund-confirm" disabled>
+							<?php esc_html_e( 'Confirm Refund', 'raffle-for-woocommerce' ); ?>
+						</button>
+					</div>
+				</div>
+			</div>
+
+			<?php if ( ! empty( $raffles_with_refunds ) ) : ?>
+				<div class="tablenav top">
+					<div class="alignleft actions">
+						<form method="get" action="">
+							<input type="hidden" name="page" value="rfwc-tickets">
+							<input type="hidden" name="view" value="refunded">
+							<select name="raffle_id">
+								<option value=""><?php esc_html_e( 'All raffles', 'raffle-for-woocommerce' ); ?></option>
+								<?php foreach ( $raffles_with_refunds as $raffle ) : ?>
+									<option value="<?php echo esc_attr( $raffle['id'] ); ?>" <?php selected( $filter_raffle, $raffle['id'] ); ?>>
+										<?php echo esc_html( $raffle['name'] ); ?> (<?php echo esc_html( $raffle['count'] ); ?>)
+									</option>
+								<?php endforeach; ?>
+							</select>
+							<select name="refund_method">
+								<option value=""><?php esc_html_e( 'All refund types', 'raffle-for-woocommerce' ); ?></option>
+								<option value="gateway" <?php selected( $filter_refund_method, 'gateway' ); ?>><?php esc_html_e( 'Gateway Refunded', 'raffle-for-woocommerce' ); ?></option>
+								<option value="manual" <?php selected( $filter_refund_method, 'manual' ); ?>><?php esc_html_e( 'Manual - Action Required', 'raffle-for-woocommerce' ); ?></option>
+								<option value="manual_done" <?php selected( $filter_refund_method, 'manual_done' ); ?>><?php esc_html_e( 'Manual - Done', 'raffle-for-woocommerce' ); ?></option>
+							</select>
+							<input type="submit" class="button" value="<?php esc_attr_e( 'Filter', 'raffle-for-woocommerce' ); ?>">
+						</form>
+					</div>
+					<div class="tablenav-pages">
+						<span class="displaying-num">
+							<?php
+							printf(
+								/* translators: %s: number of items */
+								esc_html( _n( '%s item', '%s items', count( $refunded_tickets ), 'raffle-for-woocommerce' ) ),
+								esc_html( number_format_i18n( count( $refunded_tickets ) ) )
+							);
+							?>
+						</span>
+					</div>
+					<br class="clear">
+				</div>
+			<?php endif; ?>
+
+			<?php if ( empty( $refunded_tickets ) && empty( $failed_raffles ) ) : ?>
+				<div class="woocommerce-BlankState">
+					<h2 class="woocommerce-BlankState-message"><?php esc_html_e( 'No refunded tickets.', 'raffle-for-woocommerce' ); ?></h2>
+					<p><?php esc_html_e( 'When a raffle fails and you process a mass refund, refunded tickets will appear here.', 'raffle-for-woocommerce' ); ?></p>
+				</div>
+			<?php elseif ( ! empty( $refunded_tickets ) ) : ?>
+				<table class="wp-list-table widefat fixed striped posts rfwc-tickets-table">
+					<thead>
+						<tr>
+							<th scope="col" class="manage-column column-ticket"><?php esc_html_e( 'Ticket', 'raffle-for-woocommerce' ); ?></th>
+							<th scope="col" class="manage-column column-raffle"><?php esc_html_e( 'Raffle', 'raffle-for-woocommerce' ); ?></th>
+							<th scope="col" class="manage-column column-holder"><?php esc_html_e( 'Ticket Holder', 'raffle-for-woocommerce' ); ?></th>
+							<th scope="col" class="manage-column column-order"><?php esc_html_e( 'Order', 'raffle-for-woocommerce' ); ?></th>
+							<th scope="col" class="manage-column column-payment"><?php esc_html_e( 'Payment', 'raffle-for-woocommerce' ); ?></th>
+							<th scope="col" class="manage-column column-refund-status"><?php esc_html_e( 'Refund Status', 'raffle-for-woocommerce' ); ?></th>
+							<th scope="col" class="manage-column column-date"><?php esc_html_e( 'Date', 'raffle-for-woocommerce' ); ?></th>
+						</tr>
+					</thead>
+					<tbody id="the-list">
+						<?php
+						$order_cache = array();
+						foreach ( $refunded_tickets as $ticket ) :
+							$raffle      = wc_get_product( $ticket->get_raffle_id() );
+							$raffle_name = $raffle ? $raffle->get_name() : __( 'Unknown', 'raffle-for-woocommerce' );
+							$order_id    = $ticket->get_order_id();
+							$order_url   = admin_url( 'admin.php?page=wc-orders&action=edit&id=' . $order_id );
+
+							if ( ! isset( $order_cache[ $order_id ] ) ) {
+								$order_obj                = wc_get_order( $order_id );
+								$order_cache[ $order_id ] = array(
+									'refund_method'        => $order_obj ? $order_obj->get_meta( '_rfwc_refund_method', true ) : '',
+									'payment_method_title' => $order_obj ? $order_obj->get_payment_method_title() : '-',
+								);
+							}
+
+							$refund_method        = $order_cache[ $order_id ]['refund_method'];
+							$payment_method_title = $order_cache[ $order_id ]['payment_method_title'];
+							?>
+							<tr>
+								<td class="column-ticket">
+									<strong class="rfwc-ticket-number"><?php echo esc_html( $ticket->get_formatted_ticket_number() ); ?></strong>
+								</td>
+								<td class="column-raffle">
+									<?php if ( $raffle ) : ?>
+										<a href="<?php echo esc_url( get_edit_post_link( $raffle->get_id() ) ); ?>"><strong><?php echo esc_html( $raffle_name ); ?></strong></a>
+									<?php else : ?>
+										<?php echo esc_html( $raffle_name ); ?>
+									<?php endif; ?>
+								</td>
+								<td class="column-holder">
+									<strong><?php echo esc_html( $ticket->get_holder_name() ); ?></strong>
+									<br><span class="rfwc-text-secondary"><?php echo esc_html( $ticket->get_holder_email() ); ?></span>
+								</td>
+								<td class="column-order">
+									<a href="<?php echo esc_url( $order_url ); ?>">#<?php echo esc_html( $order_id ); ?></a>
+								</td>
+								<td class="column-payment">
+									<?php echo esc_html( $payment_method_title ); ?>
+								</td>
+								<td class="column-refund-status">
+									<?php if ( 'gateway' === $refund_method ) : ?>
+										<span class="rfwc-refund-badge rfwc-refund-gateway"><?php esc_html_e( 'Gateway Refunded', 'raffle-for-woocommerce' ); ?></span>
+									<?php elseif ( 'manual' === $refund_method ) : ?>
+										<span class="rfwc-refund-badge rfwc-refund-manual"><?php esc_html_e( 'Manual - Action Required', 'raffle-for-woocommerce' ); ?></span>
+										<button type="button" class="button button-small rfwc-mark-refund-done" data-order-id="<?php echo esc_attr( $order_id ); ?>" style="margin-left:6px; vertical-align:middle;">
+											<?php esc_html_e( 'Mark Done', 'raffle-for-woocommerce' ); ?>
+										</button>
+									<?php elseif ( 'manual_done' === $refund_method ) : ?>
+										<span class="rfwc-refund-badge rfwc-refund-manual-done"><?php esc_html_e( 'Manual - Done', 'raffle-for-woocommerce' ); ?></span>
+									<?php else : ?>
+										<span class="rfwc-refund-badge rfwc-refund-unknown"><?php esc_html_e( 'Refunded', 'raffle-for-woocommerce' ); ?></span>
+									<?php endif; ?>
+								</td>
+								<td class="column-date">
+									<?php echo esc_html( wp_date( 'M j, Y', strtotime( $ticket->get_created_at() ) ) ); ?>
+									<br><span class="rfwc-text-secondary"><?php echo esc_html( wp_date( 'g:i a', strtotime( $ticket->get_created_at() ) ) ); ?></span>
+								</td>
+							</tr>
+						<?php endforeach; ?>
+					</tbody>
+				</table>
+			<?php endif; ?>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Get failed raffles that still have active tickets (eligible for mass refund).
+	 *
+	 * @since 1.0.8
+	 *
+	 * @return array Array of raffle data with id, name, ticket_count.
+	 */
+	private function get_failed_raffles_with_active_tickets() {
+		$raffle_products = wc_get_products(
+			array(
+				'type'   => 'raffle',
+				'limit'  => -1,
+				'return' => 'objects',
+				'status' => 'publish',
+			)
+		);
+
+		$failed = array();
+
+		foreach ( $raffle_products as $product ) {
+			$status = $product->get_meta( '_rfwc_status', true );
+
+			if ( ! in_array( $status, array( 'failed', 'cancelled' ), true ) ) {
+				continue;
+			}
+
+			$active_count = RFWC_Ticket::count_by_raffle( $product->get_id(), 'active' );
+
+			if ( $active_count > 0 ) {
+				$failed[] = array(
+					'id'           => $product->get_id(),
+					'name'         => $product->get_name(),
+					'ticket_count' => $active_count,
+				);
+			}
+		}
+
+		return $failed;
+	}
+
+	/**
+	 * Get raffles that have refunded tickets (for filter dropdown).
+	 *
+	 * @since 1.0.8
+	 *
+	 * @return array Array of raffle data with id, name, count.
+	 */
+	private function get_raffles_with_refunded_tickets() {
+		global $wpdb;
+
+		$table = esc_sql( $wpdb->prefix . 'rfwc_tickets' );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$results = $wpdb->get_results(
+			"SELECT raffle_id, COUNT(*) as count FROM {$table} WHERE status = 'refunded' GROUP BY raffle_id ORDER BY count DESC" // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		);
+
+		$raffles = array();
+		foreach ( $results as $row ) {
+			$product = wc_get_product( $row->raffle_id );
+			if ( $product ) {
+				$raffles[] = array(
+					'id'    => $row->raffle_id,
+					'name'  => $product->get_name(),
+					'count' => $row->count,
+				);
+			}
+		}
+
+		return $raffles;
+	}
+
+	/**
+	 * AJAX: Get refund summary info for a failed raffle.
+	 *
+	 * Returns order count, ticket count, and total refund amount.
+	 *
+	 * @since 1.0.8
+	 */
+	public function ajax_mass_refund_info() {
+		check_ajax_referer( 'rfwc_tickets_nonce', 'nonce' );
+
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Permission denied.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		$raffle_id = isset( $_POST['raffle_id'] ) ? absint( $_POST['raffle_id'] ) : 0;
+		if ( ! $raffle_id ) {
+			wp_send_json_error( array( 'message' => __( 'Invalid raffle ID.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		$product = wc_get_product( $raffle_id );
+		if ( ! $product || 'raffle' !== $product->get_type() ) {
+			wp_send_json_error( array( 'message' => __( 'Raffle product not found.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		$status = $product->get_meta( '_rfwc_status', true );
+		if ( ! in_array( $status, array( 'failed', 'cancelled' ), true ) ) {
+			wp_send_json_error( array( 'message' => __( 'Only failed or cancelled raffles can be mass-refunded.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		$order_ids    = RFWC_Ticket::get_order_ids_for_raffle( $raffle_id );
+		$ticket_count = RFWC_Ticket::count_by_raffle( $raffle_id, 'active' );
+
+		$total_amount = 0;
+		foreach ( $order_ids as $oid ) {
+			$order = wc_get_order( $oid );
+			if ( ! $order ) {
+				continue;
+			}
+			foreach ( $order->get_items() as $item ) {
+				if ( (int) $item->get_product_id() === $raffle_id ) {
+					$total_amount += (float) $item->get_total();
+				}
+			}
+		}
+
+		wp_send_json_success(
+			array(
+				'raffle_name'  => $product->get_name(),
+				'order_count'  => count( $order_ids ),
+				'ticket_count' => $ticket_count,
+				'total_amount' => wc_price( $total_amount ),
+				'order_ids'    => $order_ids,
+			)
+		);
+	}
+
+	/**
+	 * AJAX: Process a batch of refunds for a failed raffle.
+	 *
+	 * Processes one order at a time to avoid timeouts.
+	 *
+	 * @since 1.0.8
+	 */
+	public function ajax_mass_refund_process() {
+		check_ajax_referer( 'rfwc_tickets_nonce', 'nonce' );
+
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Permission denied.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		$raffle_id = isset( $_POST['raffle_id'] ) ? absint( $_POST['raffle_id'] ) : 0;
+		$order_id  = isset( $_POST['order_id'] ) ? absint( $_POST['order_id'] ) : 0;
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified above.
+		$try_gateway = ! empty( $_POST['try_gateway'] );
+
+		if ( ! $raffle_id || ! $order_id ) {
+			wp_send_json_error( array( 'message' => __( 'Missing raffle or order ID.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		$order = wc_get_order( $order_id );
+		if ( ! $order ) {
+			/* translators: %d: order ID */
+			wp_send_json_error( array( 'message' => sprintf( __( 'Order #%d not found.', 'raffle-for-woocommerce' ), $order_id ) ) );
+		}
+
+		// Find the raffle line item(s) in this order.
+		$refund_items  = array();
+		$refund_amount = 0;
+
+		foreach ( $order->get_items() as $item_id => $item ) {
+			if ( (int) $item->get_product_id() !== $raffle_id ) {
+				continue;
+			}
+
+			$line_total = (float) $item->get_total();
+			$line_tax   = (float) $item->get_total_tax();
+
+			$refund_items[ $item_id ] = array(
+				'qty'          => $item->get_quantity(),
+				'refund_total' => $line_total,
+				'refund_tax'   => array(),
+			);
+
+			// Build tax refund data.
+			$taxes = $item->get_taxes();
+			if ( ! empty( $taxes['total'] ) ) {
+				foreach ( $taxes['total'] as $tax_id => $tax_total ) {
+					$refund_items[ $item_id ]['refund_tax'][ $tax_id ] = (float) $tax_total;
+				}
+			}
+
+			$refund_amount += $line_total + $line_tax;
+		}
+
+		if ( empty( $refund_items ) ) {
+			// No raffle items in this order — just mark tickets as refunded.
+			RFWC_Ticket::update_status_by_raffle_order( $raffle_id, $order_id, 'refunded', 'active' );
+			wp_send_json_success(
+				array(
+					'order_id' => $order_id,
+					'status'   => 'skipped',
+					/* translators: %d: order ID */
+					'message'  => sprintf( __( 'Order #%d: no raffle line items found. Tickets marked as refunded.', 'raffle-for-woocommerce' ), $order_id ),
+				)
+			);
+		}
+
+		// Mark tickets as refunded BEFORE calling wc_create_refund() so that a
+		// full-order refund's synchronous status transition to "refunded" does not
+		// set them to "cancelled" via cancel_tickets_for_order().
+		$updated = RFWC_Ticket::update_status_by_raffle_order( $raffle_id, $order_id, 'refunded', 'active' );
+
+		// Build the refund reason with the raffle status.
+		$raffle_status = get_post_meta( $raffle_id, '_rfwc_status', true );
+		$refund_reason = sprintf(
+			/* translators: %1$s: raffle product name, %2$s: raffle status */
+			__( 'Mass refund: raffle "%1$s" %2$s.', 'raffle-for-woocommerce' ),
+			get_the_title( $raffle_id ),
+			$raffle_status ? $raffle_status : __( 'ended', 'raffle-for-woocommerce' )
+		);
+
+		// Gateway-aware refund: if admin opted to try gateway refund, check
+		// whether this order's payment method supports it. Falls back to
+		// manual/accounting refund for unsupported gateways or API failures.
+		$result = $this->create_smart_refund(
+			array(
+				'amount'      => $refund_amount,
+				'reason'      => $refund_reason,
+				'order_id'    => $order_id,
+				'line_items'  => $refund_items,
+				'try_gateway' => $try_gateway,
+			)
+		);
+
+		$refund         = $result['refund'];
+		$refund_method  = $result['method'];
+		$refund_gateway = $result['gateway'];
+
+		if ( is_wp_error( $refund ) ) {
+			// Refund failed — revert tickets back to active.
+			RFWC_Ticket::update_status_by_raffle_order( $raffle_id, $order_id, 'active', 'refunded' );
+
+			wp_send_json_error(
+				array(
+					'order_id' => $order_id,
+					'message'  => sprintf(
+						/* translators: 1: order ID, 2: error message */
+						__( 'Order #%1$d refund failed: %2$s', 'raffle-for-woocommerce' ),
+						$order_id,
+						$refund->get_error_message()
+					),
+				)
+			);
+		}
+
+		$method_label = 'gateway' === $refund_method
+			/* translators: %s: payment gateway name */
+			? sprintf( __( 'via %s', 'raffle-for-woocommerce' ), $refund_gateway )
+			: __( 'manual', 'raffle-for-woocommerce' );
+
+		$order->update_meta_data( '_rfwc_refund_method', $refund_method );
+		$order->save();
+
+		$this->log_activity(
+			$raffle_id,
+			'mass_refund',
+			sprintf(
+				/* translators: 1: order ID, 2: refund amount, 3: ticket count, 4: refund method */
+				__( 'Mass refund: Order #%1$d refunded %2$s (%3$d tickets, %4$s).', 'raffle-for-woocommerce' ),
+				$order_id,
+				wp_strip_all_tags( wc_price( $refund_amount ) ),
+				$updated,
+				$method_label
+			)
+		);
+
+		wp_send_json_success(
+			array(
+				'order_id'             => $order_id,
+				'status'               => 'refunded',
+				'amount'               => wc_price( $refund_amount ),
+				'amount_raw'           => $refund_amount,
+				'tickets'              => $updated,
+				'refund_method'        => $refund_method,
+				'refund_gateway'       => $refund_gateway,
+				'payment_method_title' => $order->get_payment_method_title(),
+				'message'              => sprintf(
+					/* translators: 1: order ID, 2: refund amount, 3: refund method */
+					__( 'Order #%1$d: refunded %2$s (%3$s).', 'raffle-for-woocommerce' ),
+					$order_id,
+					wc_price( $refund_amount ),
+					$method_label
+				),
+			)
+		);
+	}
+
+	/**
+	 * AJAX: Get refund summary for selected tickets.
+	 *
+	 * Groups selected tickets by order and calculates per-ticket refund amounts.
+	 *
+	 * @since 1.0.8
+	 */
+	public function ajax_selective_refund_info() {
+		check_ajax_referer( 'rfwc_tickets_nonce', 'nonce' );
+
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Permission denied.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		$ticket_ids = isset( $_POST['ticket_ids'] ) ? array_map( 'absint', (array) $_POST['ticket_ids'] ) : array();
+		if ( empty( $ticket_ids ) ) {
+			wp_send_json_error( array( 'message' => __( 'No tickets selected.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		global $wpdb;
+		$table        = esc_sql( $wpdb->prefix . 'rfwc_tickets' );
+		$placeholders = implode( ',', array_fill( 0, count( $ticket_ids ), '%d' ) );
+
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+		$tickets = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT id, raffle_id, order_id FROM {$table} WHERE id IN ({$placeholders}) AND status = 'active'",
+				...$ticket_ids
+			)
+		);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+
+		if ( empty( $tickets ) ) {
+			wp_send_json_error( array( 'message' => __( 'No active tickets found among the selected.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		// Group tickets by order to calculate refund amounts.
+		$orders_map   = array();
+		$total_amount = 0;
+
+		foreach ( $tickets as $ticket ) {
+			$order_id  = (int) $ticket->order_id;
+			$raffle_id = (int) $ticket->raffle_id;
+
+			if ( ! isset( $orders_map[ $order_id ] ) ) {
+				$orders_map[ $order_id ] = array(
+					'raffle_ids' => array(),
+					'ticket_ids' => array(),
+				);
+			}
+
+			$orders_map[ $order_id ]['ticket_ids'][] = (int) $ticket->id;
+
+			if ( ! in_array( $raffle_id, $orders_map[ $order_id ]['raffle_ids'], true ) ) {
+				$orders_map[ $order_id ]['raffle_ids'][] = $raffle_id;
+			}
+		}
+
+		// Estimate refund amounts per order.
+		foreach ( $orders_map as $order_id => $data ) {
+			$order = wc_get_order( $order_id );
+			if ( ! $order ) {
+				continue;
+			}
+
+			foreach ( $data['raffle_ids'] as $rid ) {
+				$raffle = wc_get_product( $rid );
+				if ( $raffle ) {
+					$tickets_for_this = count(
+						array_filter(
+							$tickets,
+							function ( $t ) use ( $order_id, $rid ) {
+								return (int) $t->order_id === $order_id && (int) $t->raffle_id === $rid;
+							}
+						)
+					);
+					$total_amount    += $tickets_for_this * (float) $raffle->get_price();
+				}
+			}
+		}
+
+		wp_send_json_success(
+			array(
+				'ticket_count' => count( $tickets ),
+				'order_count'  => count( $orders_map ),
+				'total_amount' => wc_price( $total_amount ),
+				'orders'       => array_keys( $orders_map ),
+				'ticket_ids'   => wp_list_pluck( $tickets, 'id' ),
+			)
+		);
+	}
+
+	/**
+	 * AJAX: Process selective refund for one order's tickets.
+	 *
+	 * Refunds specific tickets from an order (partial refund if the order
+	 * contains more items than selected).
+	 *
+	 * @since 1.0.8
+	 */
+	public function ajax_selective_refund_process() {
+		check_ajax_referer( 'rfwc_tickets_nonce', 'nonce' );
+
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Permission denied.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		$order_id   = isset( $_POST['order_id'] ) ? absint( $_POST['order_id'] ) : 0;
+		$ticket_ids = isset( $_POST['ticket_ids'] ) ? array_map( 'absint', (array) $_POST['ticket_ids'] ) : array();
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified above.
+		$try_gateway = ! empty( $_POST['try_gateway'] );
+
+		if ( ! $order_id || empty( $ticket_ids ) ) {
+			wp_send_json_error( array( 'message' => __( 'Missing order or ticket IDs.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		$order = wc_get_order( $order_id );
+		if ( ! $order ) {
+			/* translators: %d: order ID */
+			wp_send_json_error( array( 'message' => sprintf( __( 'Order #%d not found.', 'raffle-for-woocommerce' ), $order_id ) ) );
+		}
+
+		// Get the raffle IDs and ticket counts for this order from the selected tickets.
+		global $wpdb;
+		$table        = esc_sql( $wpdb->prefix . 'rfwc_tickets' );
+		$placeholders = implode( ',', array_fill( 0, count( $ticket_ids ), '%d' ) );
+
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+		$tickets_data = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT id, raffle_id FROM {$table} WHERE id IN ({$placeholders}) AND order_id = %d AND status = 'active'",
+				...array_merge( $ticket_ids, array( $order_id ) )
+			)
+		);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+
+		if ( empty( $tickets_data ) ) {
+			wp_send_json_success(
+				array(
+					'order_id' => $order_id,
+					'status'   => 'skipped',
+					/* translators: %d: order ID */
+					'message'  => sprintf( __( 'Order #%d: no active tickets to refund.', 'raffle-for-woocommerce' ), $order_id ),
+				)
+			);
+		}
+
+		// Count tickets per raffle for this order.
+		$raffle_counts = array();
+		foreach ( $tickets_data as $td ) {
+			$rid = (int) $td->raffle_id;
+			if ( ! isset( $raffle_counts[ $rid ] ) ) {
+				$raffle_counts[ $rid ] = 0;
+			}
+			++$raffle_counts[ $rid ];
+		}
+
+		// Build refund items — find matching line items and calculate partial amounts.
+		$refund_items  = array();
+		$refund_amount = 0;
+
+		foreach ( $order->get_items() as $item_id => $item ) {
+			$product_id = (int) $item->get_product_id();
+
+			if ( ! isset( $raffle_counts[ $product_id ] ) ) {
+				continue;
+			}
+
+			$qty_to_refund    = $raffle_counts[ $product_id ];
+			$item_qty         = $item->get_quantity();
+			$price_per_ticket = $item_qty > 0 ? (float) $item->get_total() / $item_qty : 0;
+			$tax_per_ticket   = $item_qty > 0 ? (float) $item->get_total_tax() / $item_qty : 0;
+
+			$line_refund = round( $price_per_ticket * $qty_to_refund, 2 );
+			$tax_refund  = round( $tax_per_ticket * $qty_to_refund, 2 );
+
+			$refund_items[ $item_id ] = array(
+				'qty'          => $qty_to_refund,
+				'refund_total' => $line_refund,
+				'refund_tax'   => array(),
+			);
+
+			$taxes = $item->get_taxes();
+			if ( ! empty( $taxes['total'] ) ) {
+				foreach ( $taxes['total'] as $tax_id => $tax_total ) {
+					$per_ticket_tax                                    = $item_qty > 0 ? (float) $tax_total / $item_qty : 0;
+					$refund_items[ $item_id ]['refund_tax'][ $tax_id ] = round( $per_ticket_tax * $qty_to_refund, 2 );
+				}
+			}
+
+			$refund_amount += $line_refund + $tax_refund;
+		}
+
+		if ( empty( $refund_items ) ) {
+			// Mark tickets as refunded anyway.
+			foreach ( $tickets_data as $td ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$wpdb->update(
+					$table,
+					array( 'status' => 'refunded' ),
+					array( 'id' => (int) $td->id ),
+					array( '%s' ),
+					array( '%d' )
+				);
+			}
+
+			wp_send_json_success(
+				array(
+					'order_id' => $order_id,
+					'status'   => 'skipped',
+					/* translators: %d: order ID */
+					'message'  => sprintf( __( 'Order #%d: no matching line items. Tickets marked as refunded.', 'raffle-for-woocommerce' ), $order_id ),
+				)
+			);
+		}
+
+		// Mark the specific tickets as refunded BEFORE calling wc_create_refund().
+		// On a full refund, WooCommerce synchronously transitions the order to
+		// "refunded" status, which triggers cancel_tickets_for_order(). By setting
+		// our tickets to "refunded" first, that handler will skip them (it only
+		// touches "active" tickets).
+		$updated = 0;
+		foreach ( $tickets_data as $td ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$result = $wpdb->update(
+				$table,
+				array( 'status' => 'refunded' ),
+				array(
+					'id'     => (int) $td->id,
+					'status' => 'active',
+				),
+				array( '%s' ),
+				array( '%d', '%s' )
+			);
+			if ( $result ) {
+				++$updated;
+			}
+		}
+
+		// Gateway-aware refund (same logic as mass refund handler).
+		$result = $this->create_smart_refund(
+			array(
+				'amount'      => $refund_amount,
+				'reason'      => __( 'Selective ticket refund from Raffle Tickets admin.', 'raffle-for-woocommerce' ),
+				'order_id'    => $order_id,
+				'line_items'  => $refund_items,
+				'try_gateway' => $try_gateway,
+			)
+		);
+
+		$refund         = $result['refund'];
+		$refund_method  = $result['method'];
+		$refund_gateway = $result['gateway'];
+
+		if ( is_wp_error( $refund ) ) {
+			// Refund failed — revert tickets back to active.
+			foreach ( $tickets_data as $td ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$wpdb->update(
+					$table,
+					array( 'status' => 'active' ),
+					array(
+						'id'     => (int) $td->id,
+						'status' => 'refunded',
+					),
+					array( '%s' ),
+					array( '%d', '%s' )
+				);
+			}
+
+			wp_send_json_error(
+				array(
+					'order_id' => $order_id,
+					'message'  => sprintf(
+						/* translators: 1: order ID, 2: error message */
+						__( 'Order #%1$d refund failed: %2$s', 'raffle-for-woocommerce' ),
+						$order_id,
+						$refund->get_error_message()
+					),
+				)
+			);
+		}
+
+		$method_label = 'gateway' === $refund_method
+			/* translators: %s: payment gateway name */
+			? sprintf( __( 'via %s', 'raffle-for-woocommerce' ), $refund_gateway )
+			: __( 'manual', 'raffle-for-woocommerce' );
+
+		$order->update_meta_data( '_rfwc_refund_method', $refund_method );
+		$order->save();
+
+		// Log to activity log — use the first raffle_id for the log entry.
+		$first_raffle_id = ! empty( $tickets_data ) ? (int) $tickets_data[0]->raffle_id : 0;
+		$this->log_activity(
+			$first_raffle_id,
+			'selective_refund',
+			sprintf(
+				/* translators: 1: ticket count, 2: order ID, 3: refund amount, 4: refund method */
+				__( 'Selective refund: %1$d tickets from Order #%2$d refunded %3$s (%4$s).', 'raffle-for-woocommerce' ),
+				$updated,
+				$order_id,
+				wp_strip_all_tags( wc_price( $refund_amount ) ),
+				$method_label
+			)
+		);
+
+		wp_send_json_success(
+			array(
+				'order_id'             => $order_id,
+				'status'               => 'refunded',
+				'amount'               => wc_price( $refund_amount ),
+				'amount_raw'           => $refund_amount,
+				'tickets'              => $updated,
+				'refund_method'        => $refund_method,
+				'refund_gateway'       => $refund_gateway,
+				'payment_method_title' => $order->get_payment_method_title(),
+				'message'              => sprintf(
+					/* translators: 1: order ID, 2: refund amount, 3: ticket count, 4: refund method */
+					__( 'Order #%1$d: refunded %2$s (%3$d tickets, %4$s).', 'raffle-for-woocommerce' ),
+					$order_id,
+					wc_price( $refund_amount ),
+					$updated,
+					$method_label
+				),
+			)
+		);
+	}
+
+	/**
+	 * Create a WooCommerce refund with gateway-aware payment processing.
+	 *
+	 * When $try_gateway is true, checks whether the order's payment gateway
+	 * supports automated refunds. If it does, attempts an API refund first.
+	 * If the API call fails or the gateway doesn't support refunds, falls
+	 * back to a manual/accounting refund (refund_payment => false).
+	 *
+	 * @since 1.0.9
+	 *
+	 * @param array $args Standard wc_create_refund() arguments plus 'try_gateway' bool.
+	 * @return array {
+	 *     @type WC_Order_Refund|WP_Error $refund  The refund object or error.
+	 *     @type string                   $method  'gateway' if API refund succeeded, 'manual' otherwise.
+	 *     @type string                   $gateway The payment method slug (e.g. 'stripe', 'bacs').
+	 * }
+	 */
+	private function create_smart_refund( $args ) {
+		$try_gateway = ! empty( $args['try_gateway'] );
+		unset( $args['try_gateway'] );
+
+		$order   = wc_get_order( $args['order_id'] );
+		$gateway = $order ? $order->get_payment_method() : '';
+		$method  = 'manual';
+
+		if ( $try_gateway && $order ) {
+			$all_gateways = WC_Payment_Gateways::instance()->payment_gateways();
+			$gateway_obj  = isset( $all_gateways[ $gateway ] ) ? $all_gateways[ $gateway ] : null;
+			$supports     = $gateway_obj && $gateway_obj->supports( 'refunds' );
+
+			if ( $supports ) {
+				$args['refund_payment'] = true;
+				$refund                 = wc_create_refund( $args );
+
+				if ( ! is_wp_error( $refund ) ) {
+					return array(
+						'refund'  => $refund,
+						'method'  => 'gateway',
+						'gateway' => $gateway,
+					);
+				}
+
+				// Gateway refund failed — fall back to manual.
+				$args['refund_payment'] = false;
+			}
+		}
+
+		$args['refund_payment'] = false;
+		$refund                 = wc_create_refund( $args );
+
+		return array(
+			'refund'  => $refund,
+			'method'  => $method,
+			'gateway' => $gateway,
+		);
+	}
+
+	/**
+	 * AJAX: Mark a manual refund as done (admin has sent the money offline).
+	 *
+	 * Updates the order meta from 'manual' to 'manual_done' and adds an
+	 * order note so there is a permanent audit trail on the order itself.
+	 *
+	 * @since 1.0.9
+	 */
+	public function ajax_mark_refund_done() {
+		check_ajax_referer( 'rfwc_tickets_nonce', 'nonce' );
+
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Permission denied.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		$order_id = isset( $_POST['order_id'] ) ? absint( $_POST['order_id'] ) : 0;
+
+		if ( ! $order_id ) {
+			wp_send_json_error( array( 'message' => __( 'Missing order ID.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		$order = wc_get_order( $order_id );
+		if ( ! $order ) {
+			/* translators: %d: order ID */
+			wp_send_json_error( array( 'message' => sprintf( __( 'Order #%d not found.', 'raffle-for-woocommerce' ), $order_id ) ) );
+		}
+
+		$current = $order->get_meta( '_rfwc_refund_method', true );
+		if ( 'manual' !== $current ) {
+			wp_send_json_error( array( 'message' => __( 'This order is not pending manual refund.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		$order->update_meta_data( '_rfwc_refund_method', 'manual_done' );
+		$order->save();
+
+		$order->add_order_note(
+			sprintf(
+				/* translators: %s: admin user display name */
+				__( 'Manual refund marked as completed by %s (Raffle for WooCommerce).', 'raffle-for-woocommerce' ),
+				wp_get_current_user()->display_name
+			)
+		);
+
+		wp_send_json_success(
+			array(
+				/* translators: %d: order ID */
+				'message' => sprintf( __( 'Order #%d manual refund marked as done.', 'raffle-for-woocommerce' ), $order_id ),
+			)
+		);
 	}
 
 	/**

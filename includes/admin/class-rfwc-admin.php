@@ -313,6 +313,59 @@ class RFWC_Admin {
 				?>
 			</div>
 
+			<div class="options_group rfwc-bulk-discount-settings">
+				<p class="form-field">
+					<label><?php esc_html_e( 'Bulk ticket discounts', 'raffle-for-woocommerce' ); ?></label>
+					<span class="description"><?php esc_html_e( 'Offer percentage discounts when customers buy multiple tickets.', 'raffle-for-woocommerce' ); ?></span>
+				</p>
+				<?php
+				$bulk_discounts = $product ? $product->get_meta( '_rfwc_bulk_discounts', true ) : array();
+				if ( ! is_array( $bulk_discounts ) ) {
+					$bulk_discounts = array();
+				}
+
+				// Pre-render up to 5 tier rows.
+				for ( $tier = 0; $tier < 5; $tier++ ) :
+					$min_qty      = isset( $bulk_discounts[ $tier ]['min_qty'] ) ? absint( $bulk_discounts[ $tier ]['min_qty'] ) : '';
+					$discount_pct = isset( $bulk_discounts[ $tier ]['discount_pct'] ) ? floatval( $bulk_discounts[ $tier ]['discount_pct'] ) : '';
+					$is_active    = '' !== $min_qty && '' !== $discount_pct;
+					?>
+					<p class="form-field rfwc-bulk-tier-row<?php echo ! $is_active && $tier > 0 ? ' rfwc-hidden' : ''; ?>" data-tier="<?php echo esc_attr( $tier ); ?>">
+						<label>
+							<?php
+							printf(
+								/* translators: %d: tier number */
+								esc_html__( 'Tier %d', 'raffle-for-woocommerce' ),
+								absint( $tier + 1 )
+							);
+							?>
+						</label>
+						<span class="rfwc-bulk-tier-fields">
+							<input type="number" name="_rfwc_bulk_discounts[<?php echo esc_attr( $tier ); ?>][min_qty]" value="<?php echo esc_attr( $min_qty ); ?>" placeholder="<?php esc_attr_e( 'Min qty', 'raffle-for-woocommerce' ); ?>" min="2" step="1" class="short rfwc-bulk-min-qty" />
+							<span class="rfwc-bulk-tier-sep"><?php esc_html_e( 'tickets →', 'raffle-for-woocommerce' ); ?></span>
+							<input type="number" name="_rfwc_bulk_discounts[<?php echo esc_attr( $tier ); ?>][discount_pct]" value="<?php echo esc_attr( $discount_pct ); ?>" placeholder="<?php esc_attr_e( '% off', 'raffle-for-woocommerce' ); ?>" min="1" max="99" step="any" class="short rfwc-bulk-pct" />
+							<span class="rfwc-bulk-tier-sep">%</span>
+							<?php if ( $tier > 0 ) : ?>
+								<button type="button" class="rfwc-bulk-remove-tier" title="<?php esc_attr_e( 'Remove tier', 'raffle-for-woocommerce' ); ?>">&times;</button>
+							<?php endif; ?>
+						</span>
+					</p>
+				<?php endfor; ?>
+				<p class="form-field">
+					<label>&nbsp;</label>
+					<button type="button" class="button rfwc-bulk-add-tier"><?php esc_html_e( '+ Add tier', 'raffle-for-woocommerce' ); ?></button>
+				</p>
+				<?php
+				$max_per = $product ? absint( $product->get_meta( '_rfwc_max_tickets_per_customer', true ) ) : 0;
+				if ( 1 === $max_per ) :
+					?>
+					<p class="form-field rfwc-bulk-notice">
+						<label>&nbsp;</label>
+						<span class="description"><em><?php esc_html_e( 'Note: With max per customer set to 1, bulk discounts will only apply to gift purchases.', 'raffle-for-woocommerce' ); ?></em></span>
+					</p>
+				<?php endif; ?>
+			</div>
+
 			<div class="options_group">
 				<?php
 				woocommerce_wp_select(
@@ -357,18 +410,19 @@ class RFWC_Admin {
 							'global' => __( 'Use global pool', 'raffle-for-woocommerce' ),
 							'custom' => __( 'Custom question', 'raffle-for-woocommerce' ),
 						),
-						'value'       => $product ? ( $product->get_meta( '_rfwc_skill_question_source', true ) ?: 'global' ) : 'global',
+						'value'       => $product ? ( $product->get_meta( '_rfwc_skill_question_source', true ) ? $product->get_meta( '_rfwc_skill_question_source', true ) : 'global' ) : 'global',
 						'class'       => 'select short',
 					)
 				);
 
 				// Show pool question selector when using global pool.
-				$current_source = $product ? ( $product->get_meta( '_rfwc_skill_question_source', true ) ?: 'global' ) : 'global';
+				$source_meta     = $product ? $product->get_meta( '_rfwc_skill_question_source', true ) : '';
+				$current_source  = $source_meta ? $source_meta : 'global';
 				$pinned_index   = $product ? $product->get_meta( '_rfwc_skill_question_pool_index', true ) : '';
 				$pool           = get_option( 'rfwc_skill_question_pool', array() );
 
 				// Build options for the Select2 dropdown.
-				$pool_options = array( '' => __( '— Auto-assign on first visit —', 'raffle-for-woocommerce' ) );
+				$pool_options = array( '' => __( '- Auto-assign on first visit -', 'raffle-for-woocommerce' ) );
 				if ( is_array( $pool ) ) {
 					foreach ( $pool as $idx => $q ) {
 						if ( ! empty( $q['question'] ) ) {
@@ -379,20 +433,21 @@ class RFWC_Admin {
 
 				woocommerce_wp_select(
 					array(
-						'id'          => '_rfwc_skill_question_pool_index',
-						'label'       => __( 'Pinned question', 'raffle-for-woocommerce' ),
-						'desc_tip'    => true,
-						'description' => __( 'Choose a specific question from the global pool for this product. If left on auto-assign, a random question will be selected on the first customer visit and kept permanently.', 'raffle-for-woocommerce' ),
-						'options'     => $pool_options,
-						'value'       => ( '' !== $pinned_index && is_numeric( $pinned_index ) ) ? (string) $pinned_index : '',
-						'class'       => 'select rfwc-pool-question-select',
-						'wrapper_class' => 'rfwc-pool-question-field',
+						'id'                => '_rfwc_skill_question_pool_index',
+						'label'             => __( 'Pinned question', 'raffle-for-woocommerce' ),
+						'desc_tip'          => true,
+						'description'       => __( 'Choose a specific question from the global pool for this product. If left on auto-assign, a random question will be selected on the first customer visit and kept permanently.', 'raffle-for-woocommerce' ),
+						'options'           => $pool_options,
+						'value'             => ( '' !== $pinned_index && is_numeric( $pinned_index ) ) ? (string) $pinned_index : '',
+						'class'             => 'select rfwc-pool-question-select',
+						'wrapper_class'     => 'rfwc-pool-question-field',
 						'custom_attributes' => array(
 							'data-placeholder' => __( 'Auto-assign on first visit', 'raffle-for-woocommerce' ),
 						),
 					)
 				);
-				?><?php
+				?>
+				<?php
 
 				woocommerce_wp_textarea_input(
 					array(
@@ -415,7 +470,7 @@ class RFWC_Admin {
 							'text'            => __( 'Text', 'raffle-for-woocommerce' ),
 							'multiple_choice' => __( 'Multiple Choice', 'raffle-for-woocommerce' ),
 						),
-						'value'       => $product ? ( $product->get_meta( '_rfwc_skill_question_type', true ) ?: 'text' ) : 'text',
+						'value'       => $product ? ( $product->get_meta( '_rfwc_skill_question_type', true ) ? $product->get_meta( '_rfwc_skill_question_type', true ) : 'text' ) : 'text',
 						'class'       => 'select short',
 					)
 				);
@@ -849,6 +904,40 @@ class RFWC_Admin {
 			$product->update_meta_data( '_rfwc_prize_values', $prize_values );
 		}
 
+		// Handle bulk discount tiers array.
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- WooCommerce handles nonce verification.
+		if ( isset( $_POST['_rfwc_bulk_discounts'] ) && is_array( $_POST['_rfwc_bulk_discounts'] ) ) {
+			$bulk_discounts = array();
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Values sanitized below.
+			$raw_tiers = wp_unslash( $_POST['_rfwc_bulk_discounts'] );
+			foreach ( $raw_tiers as $tier ) {
+				if ( ! is_array( $tier ) ) {
+					continue;
+				}
+				$min_qty      = isset( $tier['min_qty'] ) ? absint( $tier['min_qty'] ) : 0;
+				$discount_pct = isset( $tier['discount_pct'] ) ? floatval( $tier['discount_pct'] ) : 0;
+
+				if ( $min_qty >= 2 && $discount_pct > 0 && $discount_pct < 100 ) {
+					$bulk_discounts[] = array(
+						'min_qty'      => $min_qty,
+						'discount_pct' => $discount_pct,
+					);
+				}
+			}
+
+			// Sort by min_qty ascending.
+			usort(
+				$bulk_discounts,
+				function ( $a, $b ) {
+					return $a['min_qty'] - $b['min_qty'];
+				}
+			);
+
+			$product->update_meta_data( '_rfwc_bulk_discounts', $bulk_discounts );
+		} else {
+			$product->update_meta_data( '_rfwc_bulk_discounts', array() );
+		}
+
 		// Handle pinned pool question index from the dropdown.
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing
 		$saved_source = isset( $_POST['_rfwc_skill_question_source'] ) ? sanitize_text_field( wp_unslash( $_POST['_rfwc_skill_question_source'] ) ) : 'global';
@@ -856,19 +945,16 @@ class RFWC_Admin {
 		if ( 'custom' === $saved_source ) {
 			// Clear pinned pool index when switching to custom source.
 			$product->delete_meta_data( '_rfwc_skill_question_pool_index' );
-		} else {
+		} elseif ( isset( $_POST['_rfwc_skill_question_pool_index'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
 			// Save the admin's chosen pool index (or empty for auto-assign on first visit).
 			// phpcs:ignore WordPress.Security.NonceVerification.Missing
-			if ( isset( $_POST['_rfwc_skill_question_pool_index'] ) ) {
-				// phpcs:ignore WordPress.Security.NonceVerification.Missing
-				$pool_index = sanitize_text_field( wp_unslash( $_POST['_rfwc_skill_question_pool_index'] ) );
+			$pool_index = sanitize_text_field( wp_unslash( $_POST['_rfwc_skill_question_pool_index'] ) );
 
-				if ( '' === $pool_index ) {
-					// Admin chose "auto-assign" — clear existing pinned index.
-					$product->delete_meta_data( '_rfwc_skill_question_pool_index' );
-				} else {
-					$product->update_meta_data( '_rfwc_skill_question_pool_index', absint( $pool_index ) );
-				}
+			if ( '' === $pool_index ) {
+				// Admin chose "auto-assign" — clear existing pinned index.
+				$product->delete_meta_data( '_rfwc_skill_question_pool_index' );
+			} else {
+				$product->update_meta_data( '_rfwc_skill_question_pool_index', absint( $pool_index ) );
 			}
 		}
 

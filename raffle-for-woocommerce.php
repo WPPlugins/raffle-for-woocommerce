@@ -3,7 +3,7 @@
  * Plugin Name:       Raffle for WooCommerce
  * Plugin URI:        https://wordpress.org/plugins/raffle-for-woocommerce
  * Description:       Run raffles with WooCommerce. Sell tickets and let customers buy tickets for friends and family. PDF tickets, QR validation, and winner selection included.
- * Version:           1.0.7
+ * Version:           1.0.8
  * Author:            Themology
  * Author URI:        https://themology.com
  * License:           GPL v2 or later
@@ -15,6 +15,7 @@
  * Requires Plugins:  woocommerce
  * WC requires at least: 8.0
  * WC tested up to:   10.5.1
+ *
  * @package RaffleForWooCommerce
  */
 
@@ -27,7 +28,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @var string
  */
-define( 'RFWC_VERSION', '1.0.7' );
+define( 'RFWC_VERSION', '1.0.8' );
 
 /**
  * Plugin file path.

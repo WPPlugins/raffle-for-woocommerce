@@ -44,7 +44,7 @@ class RFWC_Prize_Fulfillment {
 	 * @since 1.0.0
 	 *
 	 * @param RFWC_Ticket $ticket    Winning ticket.
-	 * @param int        $raffle_id Raffle product ID.
+	 * @param int         $raffle_id Raffle product ID.
 	 */
 	public function fulfill_prize( $ticket, $raffle_id ) {
 		$raffle = wc_get_product( $raffle_id );
@@ -80,7 +80,7 @@ class RFWC_Prize_Fulfillment {
 	 *
 	 * @since 1.0.0
 	 *
-	 * @param RFWC_Ticket        $ticket Winning ticket.
+	 * @param RFWC_Ticket         $ticket Winning ticket.
 	 * @param RFWC_Product_Raffle $raffle Raffle product.
 	 *
 	 * @return int|false Order ID or false on failure.
@@ -181,7 +181,7 @@ class RFWC_Prize_Fulfillment {
 	 *
 	 * @since 1.0.0
 	 *
-	 * @param RFWC_Ticket        $ticket Winning ticket.
+	 * @param RFWC_Ticket         $ticket Winning ticket.
 	 * @param RFWC_Product_Raffle $raffle Raffle product.
 	 *
 	 * @return bool True on success, false on failure.
@@ -237,9 +237,9 @@ class RFWC_Prize_Fulfillment {
 	 *
 	 * @since 1.0.0
 	 *
-	 * @param RFWC_Ticket        $ticket        Winning ticket.
+	 * @param RFWC_Ticket         $ticket        Winning ticket.
 	 * @param RFWC_Product_Raffle $raffle        Raffle product.
-	 * @param float             $credit_amount Credit amount.
+	 * @param float               $credit_amount Credit amount.
 	 *
 	 * @return bool True on success.
 	 */

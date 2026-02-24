@@ -108,7 +108,7 @@ class RFWC_Ticket_Generator {
 		set_transient( $lock_key, true, 60 );
 
 		// Re-check after acquiring the lock (another request may have completed).
-		$order = wc_get_order( $order_id ); // Refresh order data.
+		$order             = wc_get_order( $order_id ); // Refresh order data.
 		$tickets_generated = $order->get_meta( '_rfwc_tickets_generated', true );
 		if ( 'yes' === $tickets_generated ) {
 			delete_transient( $lock_key );
@@ -152,9 +152,9 @@ class RFWC_Ticket_Generator {
 			}
 
 			// Check for per-ticket recipients (v1.6.0+) on the order item.
-			$item_is_gift       = 'yes' === $item->get_meta( '_rfwc_is_gift', true );
-			$item_recipients    = $item->get_meta( '_rfwc_gift_recipients', true );
-			$has_per_ticket     = $item_is_gift && is_array( $item_recipients ) && ! empty( $item_recipients );
+			$item_is_gift    = 'yes' === $item->get_meta( '_rfwc_is_gift', true );
+			$item_recipients = $item->get_meta( '_rfwc_gift_recipients', true );
+			$has_per_ticket  = $item_is_gift && is_array( $item_recipients ) && ! empty( $item_recipients );
 
 			// Fall back to order-level gift data if no per-ticket data exists.
 			$is_gift = $has_per_ticket || $order_is_gift;
@@ -162,11 +162,20 @@ class RFWC_Ticket_Generator {
 			// Safety net: if the recipient list has more entries than the line
 			// item quantity (can happen when Block Checkout's async cart quantity
 			// update didn't complete), trust the recipient count as the source
-			// of truth for gift purchases and correct the line item quantity.
+			// of truth for gift purchases and correct both quantity and totals.
 			if ( $has_per_ticket && count( $item_recipients ) > $quantity ) {
-				$quantity = count( $item_recipients );
+				$old_qty       = max( 1, $quantity );
+				$quantity      = count( $item_recipients );
+				$unit_subtotal = (float) $item->get_subtotal() / $old_qty;
+				$unit_total    = (float) $item->get_total() / $old_qty;
+
 				$item->set_quantity( $quantity );
+				$item->set_subtotal( round( $unit_subtotal * $quantity, 2 ) );
+				$item->set_total( round( $unit_total * $quantity, 2 ) );
 				$item->save();
+
+				$order->calculate_totals( false );
+				$order->save();
 			}
 
 			// Generate tickets for each quantity.
@@ -353,7 +362,7 @@ class RFWC_Ticket_Generator {
 	 *
 	 * @since 1.0.0
 	 *
-	 * @param int               $raffle_id Raffle ID.
+	 * @param int                 $raffle_id Raffle ID.
 	 * @param RFWC_Product_Raffle $product   Raffle product.
 	 *
 	 * @return string Ticket number.
@@ -431,8 +440,9 @@ class RFWC_Ticket_Generator {
 		$tickets = RFWC_Ticket::get_by_order( $order_id );
 
 		foreach ( $tickets as $ticket ) {
-			// Preserve winner status -- cancelling an order shouldn't destroy the audit trail.
-			if ( 'winner' === $ticket->get_status() ) {
+			// Preserve winner and refunded status — cancelling an order shouldn't
+			// destroy the audit trail or override an explicit admin refund.
+			if ( in_array( $ticket->get_status(), array( 'winner', 'refunded' ), true ) ) {
 				continue;
 			}
 
@@ -473,8 +483,8 @@ class RFWC_Ticket_Generator {
 	 * @param int $order_id Order ID.
 	 */
 	public function reactivate_tickets_for_order( $order_id ) {
-		$tickets       = RFWC_Ticket::get_by_order( $order_id );
-		$reactivated   = 0;
+		$tickets     = RFWC_Ticket::get_by_order( $order_id );
+		$reactivated = 0;
 
 		foreach ( $tickets as $ticket ) {
 			if ( 'cancelled' !== $ticket->get_status() ) {
@@ -548,15 +558,30 @@ class RFWC_Ticket_Generator {
 			return;
 		}
 
+		$status_labels = array(
+			'active'    => __( 'Active', 'raffle-for-woocommerce' ),
+			'winner'    => __( 'Winner', 'raffle-for-woocommerce' ),
+			'cancelled' => __( 'Cancelled', 'raffle-for-woocommerce' ),
+			'expired'   => __( 'Expired', 'raffle-for-woocommerce' ),
+			'refunded'  => __( 'Refunded', 'raffle-for-woocommerce' ),
+		);
+
 		echo '<div class="rfwc-order-tickets">';
 		echo '<strong>' . esc_html__( 'Ticket Numbers:', 'raffle-for-woocommerce' ) . '</strong> ';
 
-		$ticket_numbers = array();
+		$ticket_parts = array();
 		foreach ( $tickets as $ticket ) {
-			$ticket_numbers[] = esc_html( $ticket->get_formatted_ticket_number() );
+			$t_status = $ticket->get_status();
+			$number   = esc_html( $ticket->get_formatted_ticket_number() );
+			if ( 'active' !== $t_status ) {
+				$label          = isset( $status_labels[ $t_status ] ) ? $status_labels[ $t_status ] : ucfirst( $t_status );
+				$ticket_parts[] = $number . ' <small>(' . esc_html( $label ) . ')</small>';
+			} else {
+				$ticket_parts[] = $number;
+			}
 		}
 
-		echo wp_kses_post( implode( ', ', $ticket_numbers ) );
+		echo wp_kses_post( implode( ', ', $ticket_parts ) );
 		echo '</div>';
 	}
 
@@ -755,6 +780,9 @@ class RFWC_Ticket_Generator {
 		$hidden_meta[] = '_rfwc_tickets_generated';
 		$hidden_meta[] = '_rfwc_is_gift';
 		$hidden_meta[] = '_rfwc_gift_recipients';
+		$hidden_meta[] = '_rfwc_skill_question_audit';
+		$hidden_meta[] = '_rfwc_bulk_original_price';
+		$hidden_meta[] = '_rfwc_bulk_discount_pct';
 		return $hidden_meta;
 	}
 
@@ -809,7 +837,7 @@ class RFWC_Ticket_Generator {
 		// Check if all recipients are the same person.
 		$unique_recipients = array();
 		foreach ( $gift_entries as $entry ) {
-			$key = strtolower( trim( $entry['email'] ) );
+			$key                       = strtolower( trim( $entry['email'] ) );
 			$unique_recipients[ $key ] = $entry;
 		}
 
@@ -834,7 +862,7 @@ class RFWC_Ticket_Generator {
 									<?php if ( ! empty( $entry['ticket_number'] ) ) : ?>
 										<code><?php echo esc_html( $entry['ticket_number'] ); ?></code>
 									<?php else : ?>
-										&mdash;
+										-
 									<?php endif; ?>
 								</td>
 								<td><?php echo esc_html( $entry['name'] ); ?></td>

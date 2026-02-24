@@ -17,6 +17,26 @@ defined( 'ABSPATH' ) || exit;
 
 global $product;
 
+$rfwc_status = $product->get_meta( '_rfwc_status', true );
+
+if ( 'cancelled' === $rfwc_status ) {
+	?>
+	<div class="rfwc-raffle-notice rfwc-notice-ended rfwc-notice-cancelled">
+		<p><?php esc_html_e( 'This raffle has been cancelled.', 'raffle-for-woocommerce' ); ?></p>
+	</div>
+	<?php
+	return;
+}
+
+if ( 'failed' === $rfwc_status ) {
+	?>
+	<div class="rfwc-raffle-notice rfwc-notice-ended rfwc-notice-failed">
+		<p><?php esc_html_e( 'This raffle did not reach its goal and has ended.', 'raffle-for-woocommerce' ); ?></p>
+	</div>
+	<?php
+	return;
+}
+
 if ( ! $product->is_purchasable() ) {
 	return;
 }
@@ -94,7 +114,8 @@ if ( $skill_question_enabled ) {
 echo wc_get_stock_html( $product ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 
 // Show tabs only when free entry is enabled (need a way to toggle between paid/free).
-if ( $free_entry_enabled ) : ?>
+if ( $free_entry_enabled ) :
+	?>
 	<div class="rfwc-compliance-tabs">
 		<button type="button" class="rfwc-compliance-tab rfwc-compliance-tab--active" data-tab="paid">
 			<?php esc_html_e( 'Paid Entry', 'raffle-for-woocommerce' ); ?>
@@ -107,7 +128,8 @@ if ( $free_entry_enabled ) : ?>
 
 <?php
 // Show notice outside panels when there are no tabs (skill question only, no free entry).
-if ( $skill_question_enabled && $question_data && ! $free_entry_enabled ) : ?>
+if ( $skill_question_enabled && $question_data && ! $free_entry_enabled ) :
+	?>
 	<p class="rfwc-compliance-notice">
 		<span class="rfwc-required-indicator" aria-hidden="true">*</span>
 		<?php esc_html_e( 'Answering the skill-testing question correctly is required to participate.', 'raffle-for-woocommerce' ); ?>
@@ -119,7 +141,8 @@ if ( $skill_question_enabled && $question_data && ! $free_entry_enabled ) : ?>
 
 	<?php
 	// Show notice inside paid panel so it doesn't appear on the Free Entry tab.
-	if ( $skill_question_enabled && $question_data ) : ?>
+	if ( $skill_question_enabled && $question_data ) :
+		?>
 		<p class="rfwc-compliance-notice">
 			<span class="rfwc-required-indicator" aria-hidden="true">*</span>
 			<?php esc_html_e( 'Answering the skill-testing question correctly is required to participate.', 'raffle-for-woocommerce' ); ?>
@@ -157,19 +180,15 @@ if ( $skill_question_enabled && $question_data && ! $free_entry_enabled ) : ?>
 		</div>
 	<?php endif; ?>
 
+	<?php
+	$show_quantity = $max_per_customer > 1 || $product->has_bulk_discounts();
+	?>
+
 	<?php do_action( 'woocommerce_before_add_to_cart_quantity' ); ?>
 
-	<?php
-	woocommerce_quantity_input(
-		array(
-			'min_value'   => 1,
-			'max_value'   => $max_qty,
-			'input_value' => 1,
-			'input_name'  => 'quantity',
-		),
-		$product
-	);
-	?>
+	<?php if ( ! $show_quantity ) : ?>
+		<input type="hidden" name="quantity" value="1" />
+	<?php endif; ?>
 
 	<?php do_action( 'woocommerce_after_add_to_cart_quantity' ); ?>
 
@@ -182,6 +201,26 @@ if ( $skill_question_enabled && $question_data && ! $free_entry_enabled ) : ?>
 			<span class="rfwc-gift-toggle-hint">
 				<?php esc_html_e( 'You can add recipient details at checkout.', 'raffle-for-woocommerce' ); ?>
 			</span>
+		</div>
+	<?php endif; ?>
+
+	<?php if ( $show_quantity ) : ?>
+		<div class="rfwc-quantity-wrapper">
+			<label for="rfwc-ticket-qty" class="rfwc-quantity-label">
+				<?php esc_html_e( 'Number of tickets', 'raffle-for-woocommerce' ); ?>
+			</label>
+			<?php
+			woocommerce_quantity_input(
+				array(
+					'min_value'   => 1,
+					'max_value'   => $max_qty,
+					'input_value' => 1,
+					'input_name'  => 'quantity',
+					'input_id'    => 'rfwc-ticket-qty',
+				),
+				$product
+			);
+			?>
 		</div>
 	<?php endif; ?>
 
@@ -213,14 +252,23 @@ if ( $skill_question_enabled && $question_data && ! $free_entry_enabled ) : ?>
 				<?php echo wp_kses_post( wpautop( $product->get_free_entry_text() ) ); ?>
 			</div>
 
-			<?php if ( $skill_question_enabled && $question_data ) : ?>
-				<div class="rfwc-free-entry-skill-question">
-					<p class="rfwc-free-entry-skill-note">
-						<?php esc_html_e( 'Your postal entry must also include the correct answer to the following question:', 'raffle-for-woocommerce' ); ?>
-					</p>
-					<p class="rfwc-free-entry-skill-text"><?php echo esc_html( $question_data['question'] ); ?></p>
-				</div>
-			<?php endif; ?>
+		<?php if ( $skill_question_enabled && $question_data ) : ?>
+			<div class="rfwc-free-entry-skill-question">
+				<p class="rfwc-free-entry-skill-note">
+					<?php esc_html_e( 'Your postal entry must also include the correct answer to the following question:', 'raffle-for-woocommerce' ); ?>
+				</p>
+				<p class="rfwc-free-entry-skill-text"><?php echo esc_html( $question_data['question'] ); ?></p>
+
+				<?php if ( 'multiple_choice' === $question_data['type'] && ! empty( $question_data['choices'] ) ) : ?>
+					<?php $free_choices = array_filter( array_map( 'trim', explode( "\n", $question_data['choices'] ) ) ); ?>
+					<ul class="rfwc-free-entry-skill-choices">
+						<?php foreach ( $free_choices as $free_choice ) : ?>
+							<li><?php echo esc_html( $free_choice ); ?></li>
+						<?php endforeach; ?>
+					</ul>
+				<?php endif; ?>
+			</div>
+		<?php endif; ?>
 		</div>
 	</div><!-- .rfwc-compliance-panel--free -->
 <?php endif; ?>

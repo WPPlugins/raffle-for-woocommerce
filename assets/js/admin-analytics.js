@@ -10,7 +10,7 @@
 
   var RFWAnalytics = {
     ticketsChart: null,
-    giftChart: null,
+    statusChart: null,
 
     /**
      * Initialize the analytics dashboard.
@@ -58,7 +58,7 @@
         success: function (response) {
           if (response.success && response.data) {
             self.updateStats(response.data.stats);
-            self.updateCharts(response.data.chart_data, response.data.stats);
+            self.updateCharts(response.data.chart_data, response.data.stats, response.data.status_distribution);
             self.updateTopRaffles(response.data.top_raffles);
             self.updateTopPurchasers(response.data.top_purchasers);
           } else {
@@ -103,9 +103,9 @@
      * @param {Object} chartData Chart data.
      * @param {Object} stats     Statistics data.
      */
-    updateCharts: function (chartData, stats) {
+    updateCharts: function (chartData, stats, statusDistribution) {
       this.updateTicketsChart(chartData);
-      this.updateGiftChart(stats);
+      this.updateStatusChart(statusDistribution);
     },
 
     /**
@@ -190,45 +190,54 @@
     },
 
     /**
-     * Update gift vs self purchases chart.
+     * Update ticket status distribution chart.
      *
-     * @param {Object} stats Statistics data.
+     * @param {Object} dist Status distribution data.
      */
-    updateGiftChart: function (stats) {
-      var ctx = document.getElementById("gift-chart");
+    updateStatusChart: function (dist) {
+      var ctx = document.getElementById("status-chart");
       if (!ctx) {
         return;
       }
 
-      // Destroy existing chart.
-      if (this.giftChart) {
-        this.giftChart.destroy();
+      if (this.statusChart) {
+        this.statusChart.destroy();
       }
 
-      // Check for empty data.
-      if (stats.total_tickets === 0) {
+      if (!dist) {
+        return;
+      }
+
+      var total = (dist.active || 0) + (dist.winner || 0) + (dist.cancelled || 0) + (dist.refunded || 0);
+      if (total === 0) {
         ctx.parentElement.querySelector("canvas").style.display = "none";
         return;
       }
 
-      // Gracefully handle missing Chart.js.
       if (typeof Chart === "undefined") {
         return;
       }
 
       ctx.style.display = "block";
 
-      this.giftChart = new Chart(ctx, {
+      this.statusChart = new Chart(ctx, {
         type: "doughnut",
         data: {
           labels: [
-            rfwc_analytics.i18n.gift_purchases,
-            rfwc_analytics.i18n.self_purchases,
+            rfwc_analytics.i18n.status_active,
+            rfwc_analytics.i18n.status_winner,
+            rfwc_analytics.i18n.status_cancelled,
+            rfwc_analytics.i18n.status_refunded,
           ],
           datasets: [
             {
-              data: [stats.gift_tickets, stats.self_tickets],
-              backgroundColor: ["#e91e63", "#7f54b3"],
+              data: [
+                dist.active || 0,
+                dist.winner || 0,
+                dist.cancelled || 0,
+                dist.refunded || 0,
+              ],
+              backgroundColor: ["#7f54b3", "#00a32a", "#6c757d", "#d63638"],
               borderWidth: 0,
             },
           ],
