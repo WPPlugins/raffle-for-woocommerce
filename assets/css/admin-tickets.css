@@ -322,6 +322,12 @@
 	border: 1px solid #ffcc80;
 }
 
+.rfwc-refund-wallet {
+	background: #e8eaf6;
+	color: #283593;
+	border: 1px solid #9fa8da;
+}
+
 .rfwc-refund-manual-done {
 	background: #e0f2f1;
 	color: #00695c;

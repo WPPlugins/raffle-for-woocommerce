@@ -184,7 +184,7 @@
 			$( '#rfwc-refund-modal' ).show();
 			$( '#rfwc-refund-summary' ).show().html( '<p>' + rfwcTickets.refundLoading + '</p>' );
 			$( '#rfwc-refund-mode' ).hide();
-			$( '#rfwc-try-gateway' ).prop( 'checked', false );
+			$( 'input[name="rfwc-refund-method"][value="standard"]' ).prop( 'checked', true );
 			$( '#rfwc-refund-progress' ).hide();
 			$( '#rfwc-refund-result' ).hide();
 			$( '#rfwc-refund-confirm' ).prop( 'disabled', true ).show();
@@ -223,7 +223,9 @@
 				return;
 			}
 
-			this.tryGateway = $( '#rfwc-try-gateway' ).is( ':checked' );
+			var selectedMethod = $( 'input[name="rfwc-refund-method"]:checked' ).val() || 'standard';
+			this.tryGateway      = 'gateway' === selectedMethod;
+			this.refundToWallet  = 'wallet' === selectedMethod;
 
 			$( '#rfwc-refund-confirm' ).prop( 'disabled', true ).hide();
 			$( '#rfwc-refund-cancel' ).hide();
@@ -256,7 +258,8 @@
 				nonce: rfwcTickets.nonce,
 				raffle_id: self.refundRaffleId,
 				order_id: orderId,
-				try_gateway: self.tryGateway ? 1 : 0
+				try_gateway: self.tryGateway ? 1 : 0,
+				refund_to_wallet: self.refundToWallet ? 1 : 0
 			}, function( response ) {
 				if ( response.success ) {
 					successes.push( response.data );
@@ -275,10 +278,12 @@
 
 			var html = '<div class="notice notice-success inline" style="margin:0 0 12px;"><p><strong>' + rfwcTickets.refundComplete + '</strong></p></div>';
 
-			var gatewayCount = 0, manualCount = 0, manualOrders = [];
+			var gatewayCount = 0, walletCount = 0, manualCount = 0, manualOrders = [];
 			for ( var s = 0; s < successes.length; s++ ) {
 				if ( successes[ s ].refund_method === 'gateway' ) {
 					gatewayCount++;
+				} else if ( successes[ s ].refund_method === 'wallet' ) {
+					walletCount++;
 				} else {
 					manualCount++;
 					manualOrders.push( successes[ s ] );
@@ -291,17 +296,24 @@
 			}
 			html += '</p>';
 
-			if ( successes.length > 0 && ( gatewayCount > 0 || manualCount > 0 ) ) {
+			if ( successes.length > 0 && ( gatewayCount > 0 || walletCount > 0 || manualCount > 0 ) ) {
 				html += '<p style="margin:4px 0; font-size:13px; color:#555;">';
 				var parts = [];
 				if ( gatewayCount > 0 ) {
 					parts.push( '<span style="color:#00a32a;">&#10003; ' + gatewayCount + ' via payment gateway</span>' );
+				}
+				if ( walletCount > 0 ) {
+					parts.push( '<span style="color:#283593;">&#10003; ' + walletCount + ' refunded to wallet</span>' );
 				}
 				if ( manualCount > 0 ) {
 					parts.push( '<span style="color:#2271b1;">&#9432; ' + manualCount + ' refund records only</span>' );
 				}
 				html += parts.join( ' &nbsp;&middot;&nbsp; ' );
 				html += '</p>';
+			}
+
+			if ( this.refundToWallet && manualOrders.length > 0 ) {
+				html += '<div class="notice notice-info inline" style="margin:8px 0; padding:8px 12px;"><p style="margin:0;"><span class="dashicons dashicons-info" style="margin-right:4px;"></span>' + rfwcTickets.walletGuestFallback + '</p></div>';
 			}
 
 			if ( manualOrders.length > 0 ) {
@@ -362,7 +374,7 @@
 			$( '#rfwc-selective-refund-modal' ).show();
 			$( '#rfwc-selective-refund-summary' ).show().html( '<p>' + rfwcTickets.refundLoading + '</p>' );
 			$( '#rfwc-selective-refund-mode' ).hide();
-			$( '#rfwc-selective-try-gateway' ).prop( 'checked', false );
+			$( 'input[name="rfwc-selective-refund-method"][value="standard"]' ).prop( 'checked', true );
 			$( '#rfwc-selective-refund-progress' ).hide();
 			$( '#rfwc-selective-refund-result' ).hide();
 			$( '#rfwc-selective-refund-confirm' ).prop( 'disabled', true ).show();
@@ -400,7 +412,9 @@
 				return;
 			}
 
-			this.selectiveTryGateway = $( '#rfwc-selective-try-gateway' ).is( ':checked' );
+			var selectedMethod = $( 'input[name="rfwc-selective-refund-method"]:checked' ).val() || 'standard';
+			this.selectiveTryGateway     = 'gateway' === selectedMethod;
+			this.selectiveRefundToWallet = 'wallet' === selectedMethod;
 
 			$( '#rfwc-selective-refund-confirm' ).prop( 'disabled', true ).hide();
 			$( '#rfwc-selective-modal-footer .rfwc-selective-modal-close' ).hide();
@@ -434,7 +448,8 @@
 				nonce: rfwcTickets.nonce,
 				order_id: orderId,
 				ticket_ids: ticketsForOrder,
-				try_gateway: self.selectiveTryGateway ? 1 : 0
+				try_gateway: self.selectiveTryGateway ? 1 : 0,
+				refund_to_wallet: self.selectiveRefundToWallet ? 1 : 0
 			}, function( response ) {
 				if ( response.success ) {
 					successes.push( response.data );
@@ -453,10 +468,12 @@
 
 			var html = '<div class="notice notice-success inline" style="margin:0 0 12px;"><p><strong>' + rfwcTickets.refundComplete + '</strong></p></div>';
 
-			var gatewayCount = 0, manualCount = 0, manualOrders = [];
+			var gatewayCount = 0, walletCount = 0, manualCount = 0, manualOrders = [];
 			for ( var s = 0; s < successes.length; s++ ) {
 				if ( successes[ s ].refund_method === 'gateway' ) {
 					gatewayCount++;
+				} else if ( successes[ s ].refund_method === 'wallet' ) {
+					walletCount++;
 				} else {
 					manualCount++;
 					manualOrders.push( successes[ s ] );
@@ -469,17 +486,24 @@
 			}
 			html += '</p>';
 
-			if ( successes.length > 0 && ( gatewayCount > 0 || manualCount > 0 ) ) {
+			if ( successes.length > 0 && ( gatewayCount > 0 || walletCount > 0 || manualCount > 0 ) ) {
 				html += '<p style="margin:4px 0; font-size:13px; color:#555;">';
 				var parts = [];
 				if ( gatewayCount > 0 ) {
 					parts.push( '<span style="color:#00a32a;">&#10003; ' + gatewayCount + ' via payment gateway</span>' );
+				}
+				if ( walletCount > 0 ) {
+					parts.push( '<span style="color:#283593;">&#10003; ' + walletCount + ' refunded to wallet</span>' );
 				}
 				if ( manualCount > 0 ) {
 					parts.push( '<span style="color:#2271b1;">&#9432; ' + manualCount + ' refund records only</span>' );
 				}
 				html += parts.join( ' &nbsp;&middot;&nbsp; ' );
 				html += '</p>';
+			}
+
+			if ( this.selectiveRefundToWallet && manualOrders.length > 0 ) {
+				html += '<div class="notice notice-info inline" style="margin:8px 0; padding:8px 12px;"><p style="margin:0;"><span class="dashicons dashicons-info" style="margin-right:4px;"></span>' + rfwcTickets.walletGuestFallback + '</p></div>';
 			}
 
 			if ( manualOrders.length > 0 ) {

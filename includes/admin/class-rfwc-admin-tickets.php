@@ -318,15 +318,38 @@ class RFWC_Admin_Tickets {
 							<p><?php esc_html_e( 'Loading refund details...', 'raffle-for-woocommerce' ); ?></p>
 						</div>
 						<div class="rfwc-refund-mode" id="rfwc-selective-refund-mode" style="display:none; margin: 12px 0; padding: 10px 12px; background: #f8f9fa; border: 1px solid #ddd; border-radius: 4px;">
-							<label style="display:flex; align-items:flex-start; gap:8px; cursor:pointer;">
-								<input type="checkbox" id="rfwc-selective-try-gateway" value="1" style="margin-top:3px;">
-								<span>
-									<strong><?php esc_html_e( 'Refund via payment gateway', 'raffle-for-woocommerce' ); ?></strong><br>
-									<span class="description" style="font-size:12px; color:#666;">
-										<?php esc_html_e( 'For orders paid via Stripe, PayPal, etc., money returns to the customer automatically. Orders paid via offline methods (bank transfer, COD, check) will receive refund records only.', 'raffle-for-woocommerce' ); ?>
+							<fieldset style="margin:0; padding:0; border:0;">
+								<legend style="font-weight:600; margin-bottom:8px;"><?php esc_html_e( 'Refund method', 'raffle-for-woocommerce' ); ?></legend>
+								<label style="display:flex; align-items:flex-start; gap:8px; cursor:pointer; margin-bottom:10px;">
+									<input type="radio" name="rfwc-selective-refund-method" value="standard" checked style="margin-top:3px;">
+									<span>
+										<strong><?php esc_html_e( 'Standard refund', 'raffle-for-woocommerce' ); ?></strong><br>
+										<span class="description" style="font-size:12px; color:#666;">
+											<?php esc_html_e( 'Creates WooCommerce refund records only. You will need to return funds manually for offline payment methods.', 'raffle-for-woocommerce' ); ?>
+										</span>
 									</span>
-								</span>
-							</label>
+								</label>
+								<label style="display:flex; align-items:flex-start; gap:8px; cursor:pointer; margin-bottom:10px;">
+									<input type="radio" name="rfwc-selective-refund-method" value="gateway" style="margin-top:3px;">
+									<span>
+										<strong><?php esc_html_e( 'Refund via payment gateway', 'raffle-for-woocommerce' ); ?></strong><br>
+										<span class="description" style="font-size:12px; color:#666;">
+											<?php esc_html_e( 'For orders paid via Stripe, PayPal, etc., money returns to the customer automatically. Offline payment methods (bank transfer, COD, check) will fall back to standard refund records.', 'raffle-for-woocommerce' ); ?>
+										</span>
+									</span>
+								</label>
+								<?php if ( function_exists( 'woo_wallet' ) ) : ?>
+								<label style="display:flex; align-items:flex-start; gap:8px; cursor:pointer;">
+									<input type="radio" name="rfwc-selective-refund-method" value="wallet" style="margin-top:3px;">
+									<span>
+										<strong><?php esc_html_e( 'Refund to wallet', 'raffle-for-woocommerce' ); ?></strong><br>
+										<span class="description" style="font-size:12px; color:#666;">
+											<?php esc_html_e( 'Credits the refund amount to each customer\'s wallet (TeraWallet). Works for all payment methods. Guest orders will fall back to standard refund.', 'raffle-for-woocommerce' ); ?>
+										</span>
+									</span>
+								</label>
+								<?php endif; ?>
+							</fieldset>
 						</div>
 						<div id="rfwc-selective-refund-progress" style="display:none;">
 							<p id="rfwc-selective-progress-text"></p>
@@ -1022,6 +1045,9 @@ class RFWC_Admin_Tickets {
 				'processing'             => __( 'Processing...', 'raffle-for-woocommerce' ),
 				'markDoneLabel'          => __( 'Mark Done', 'raffle-for-woocommerce' ),
 				'manualDoneLabel'        => __( 'Manual - Done', 'raffle-for-woocommerce' ),
+				'walletActive'           => function_exists( 'woo_wallet' ),
+				'walletRefundNotice'     => __( 'The following orders were refunded to the customer\'s wallet:', 'raffle-for-woocommerce' ),
+				'walletGuestFallback'    => __( 'Guest orders without a user account will receive standard refund records instead of wallet credit.', 'raffle-for-woocommerce' ),
 			)
 		);
 	}
@@ -1211,7 +1237,7 @@ class RFWC_Admin_Tickets {
 
 		$refunded_tickets = $this->get_filtered_tickets( $filter_raffle, 'refunded' );
 
-		if ( in_array( $filter_refund_method, array( 'gateway', 'manual', 'manual_done' ), true ) ) {
+		if ( in_array( $filter_refund_method, array( 'gateway', 'wallet', 'manual', 'manual_done' ), true ) ) {
 			$refunded_tickets = array_filter(
 				$refunded_tickets,
 				function ( $ticket ) use ( $filter_refund_method ) {
@@ -1259,15 +1285,38 @@ class RFWC_Admin_Tickets {
 							<p class="rfwc-refund-loading"><?php esc_html_e( 'Loading refund details...', 'raffle-for-woocommerce' ); ?></p>
 						</div>
 						<div class="rfwc-refund-mode" id="rfwc-refund-mode" style="display:none; margin: 12px 0; padding: 10px 12px; background: #f8f9fa; border: 1px solid #ddd; border-radius: 4px;">
-							<label style="display:flex; align-items:flex-start; gap:8px; cursor:pointer;">
-								<input type="checkbox" id="rfwc-try-gateway" value="1" style="margin-top:3px;">
-								<span>
-									<strong><?php esc_html_e( 'Refund via payment gateway', 'raffle-for-woocommerce' ); ?></strong><br>
-									<span class="description" style="font-size:12px; color:#666;">
-										<?php esc_html_e( 'For orders paid via Stripe, PayPal, etc., money returns to the customer automatically. Orders paid via offline methods (bank transfer, COD, check) will receive refund records only.', 'raffle-for-woocommerce' ); ?>
+							<fieldset style="margin:0; padding:0; border:0;">
+								<legend style="font-weight:600; margin-bottom:8px;"><?php esc_html_e( 'Refund method', 'raffle-for-woocommerce' ); ?></legend>
+								<label style="display:flex; align-items:flex-start; gap:8px; cursor:pointer; margin-bottom:10px;">
+									<input type="radio" name="rfwc-refund-method" value="standard" checked style="margin-top:3px;">
+									<span>
+										<strong><?php esc_html_e( 'Standard refund', 'raffle-for-woocommerce' ); ?></strong><br>
+										<span class="description" style="font-size:12px; color:#666;">
+											<?php esc_html_e( 'Creates WooCommerce refund records only. You will need to return funds manually for offline payment methods.', 'raffle-for-woocommerce' ); ?>
+										</span>
 									</span>
-								</span>
-							</label>
+								</label>
+								<label style="display:flex; align-items:flex-start; gap:8px; cursor:pointer; margin-bottom:10px;">
+									<input type="radio" name="rfwc-refund-method" value="gateway" style="margin-top:3px;">
+									<span>
+										<strong><?php esc_html_e( 'Refund via payment gateway', 'raffle-for-woocommerce' ); ?></strong><br>
+										<span class="description" style="font-size:12px; color:#666;">
+											<?php esc_html_e( 'For orders paid via Stripe, PayPal, etc., money returns to the customer automatically. Offline payment methods (bank transfer, COD, check) will fall back to standard refund records.', 'raffle-for-woocommerce' ); ?>
+										</span>
+									</span>
+								</label>
+								<?php if ( function_exists( 'woo_wallet' ) ) : ?>
+								<label style="display:flex; align-items:flex-start; gap:8px; cursor:pointer;">
+									<input type="radio" name="rfwc-refund-method" value="wallet" style="margin-top:3px;">
+									<span>
+										<strong><?php esc_html_e( 'Refund to wallet', 'raffle-for-woocommerce' ); ?></strong><br>
+										<span class="description" style="font-size:12px; color:#666;">
+											<?php esc_html_e( 'Credits the refund amount to each customer\'s wallet (TeraWallet). Works for all payment methods. Guest orders will fall back to standard refund.', 'raffle-for-woocommerce' ); ?>
+										</span>
+									</span>
+								</label>
+								<?php endif; ?>
+							</fieldset>
 						</div>
 						<div class="rfwc-refund-progress" id="rfwc-refund-progress" style="display:none;">
 							<p class="rfwc-refund-progress-text" id="rfwc-refund-progress-text"></p>
@@ -1303,6 +1352,9 @@ class RFWC_Admin_Tickets {
 							<select name="refund_method">
 								<option value=""><?php esc_html_e( 'All refund types', 'raffle-for-woocommerce' ); ?></option>
 								<option value="gateway" <?php selected( $filter_refund_method, 'gateway' ); ?>><?php esc_html_e( 'Gateway Refunded', 'raffle-for-woocommerce' ); ?></option>
+								<?php if ( function_exists( 'woo_wallet' ) ) : ?>
+								<option value="wallet" <?php selected( $filter_refund_method, 'wallet' ); ?>><?php esc_html_e( 'Wallet Refunded', 'raffle-for-woocommerce' ); ?></option>
+								<?php endif; ?>
 								<option value="manual" <?php selected( $filter_refund_method, 'manual' ); ?>><?php esc_html_e( 'Manual - Action Required', 'raffle-for-woocommerce' ); ?></option>
 								<option value="manual_done" <?php selected( $filter_refund_method, 'manual_done' ); ?>><?php esc_html_e( 'Manual - Done', 'raffle-for-woocommerce' ); ?></option>
 							</select>
@@ -1384,15 +1436,17 @@ class RFWC_Admin_Tickets {
 									<?php echo esc_html( $payment_method_title ); ?>
 								</td>
 								<td class="column-refund-status">
-									<?php if ( 'gateway' === $refund_method ) : ?>
-										<span class="rfwc-refund-badge rfwc-refund-gateway"><?php esc_html_e( 'Gateway Refunded', 'raffle-for-woocommerce' ); ?></span>
-									<?php elseif ( 'manual' === $refund_method ) : ?>
-										<span class="rfwc-refund-badge rfwc-refund-manual"><?php esc_html_e( 'Manual - Action Required', 'raffle-for-woocommerce' ); ?></span>
-										<button type="button" class="button button-small rfwc-mark-refund-done" data-order-id="<?php echo esc_attr( $order_id ); ?>" style="margin-left:6px; vertical-align:middle;">
-											<?php esc_html_e( 'Mark Done', 'raffle-for-woocommerce' ); ?>
-										</button>
-									<?php elseif ( 'manual_done' === $refund_method ) : ?>
-										<span class="rfwc-refund-badge rfwc-refund-manual-done"><?php esc_html_e( 'Manual - Done', 'raffle-for-woocommerce' ); ?></span>
+								<?php if ( 'gateway' === $refund_method ) : ?>
+									<span class="rfwc-refund-badge rfwc-refund-gateway"><?php esc_html_e( 'Gateway Refunded', 'raffle-for-woocommerce' ); ?></span>
+								<?php elseif ( 'wallet' === $refund_method ) : ?>
+									<span class="rfwc-refund-badge rfwc-refund-wallet"><?php esc_html_e( 'Wallet Refunded', 'raffle-for-woocommerce' ); ?></span>
+								<?php elseif ( 'manual' === $refund_method ) : ?>
+									<span class="rfwc-refund-badge rfwc-refund-manual"><?php esc_html_e( 'Manual - Action Required', 'raffle-for-woocommerce' ); ?></span>
+									<button type="button" class="button button-small rfwc-mark-refund-done" data-order-id="<?php echo esc_attr( $order_id ); ?>" style="margin-left:6px; vertical-align:middle;">
+										<?php esc_html_e( 'Mark Done', 'raffle-for-woocommerce' ); ?>
+									</button>
+								<?php elseif ( 'manual_done' === $refund_method ) : ?>
+									<span class="rfwc-refund-badge rfwc-refund-manual-done"><?php esc_html_e( 'Manual - Done', 'raffle-for-woocommerce' ); ?></span>
 									<?php else : ?>
 										<span class="rfwc-refund-badge rfwc-refund-unknown"><?php esc_html_e( 'Refunded', 'raffle-for-woocommerce' ); ?></span>
 									<?php endif; ?>
@@ -1522,7 +1576,7 @@ class RFWC_Admin_Tickets {
 			}
 			foreach ( $order->get_items() as $item ) {
 				if ( (int) $item->get_product_id() === $raffle_id ) {
-					$total_amount += (float) $item->get_total();
+					$total_amount += (float) $item->get_total() + (float) $item->get_total_tax();
 				}
 			}
 		}
@@ -1555,7 +1609,8 @@ class RFWC_Admin_Tickets {
 		$raffle_id = isset( $_POST['raffle_id'] ) ? absint( $_POST['raffle_id'] ) : 0;
 		$order_id  = isset( $_POST['order_id'] ) ? absint( $_POST['order_id'] ) : 0;
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified above.
-		$try_gateway = ! empty( $_POST['try_gateway'] );
+		$try_gateway      = ! empty( $_POST['try_gateway'] );
+		$refund_to_wallet = ! empty( $_POST['refund_to_wallet'] );
 
 		if ( ! $raffle_id || ! $order_id ) {
 			wp_send_json_error( array( 'message' => __( 'Missing raffle or order ID.', 'raffle-for-woocommerce' ) ) );
@@ -1607,6 +1662,7 @@ class RFWC_Admin_Tickets {
 					'message'  => sprintf( __( 'Order #%d: no raffle line items found. Tickets marked as refunded.', 'raffle-for-woocommerce' ), $order_id ),
 				)
 			);
+			return;
 		}
 
 		// Mark tickets as refunded BEFORE calling wc_create_refund() so that a
@@ -1623,16 +1679,14 @@ class RFWC_Admin_Tickets {
 			$raffle_status ? $raffle_status : __( 'ended', 'raffle-for-woocommerce' )
 		);
 
-		// Gateway-aware refund: if admin opted to try gateway refund, check
-		// whether this order's payment method supports it. Falls back to
-		// manual/accounting refund for unsupported gateways or API failures.
 		$result = $this->create_smart_refund(
 			array(
-				'amount'      => $refund_amount,
-				'reason'      => $refund_reason,
-				'order_id'    => $order_id,
-				'line_items'  => $refund_items,
-				'try_gateway' => $try_gateway,
+				'amount'            => $refund_amount,
+				'reason'            => $refund_reason,
+				'order_id'          => $order_id,
+				'line_items'        => $refund_items,
+				'try_gateway'       => $try_gateway,
+				'refund_to_wallet'  => $refund_to_wallet,
 			)
 		);
 
@@ -1657,10 +1711,7 @@ class RFWC_Admin_Tickets {
 			);
 		}
 
-		$method_label = 'gateway' === $refund_method
-			/* translators: %s: payment gateway name */
-			? sprintf( __( 'via %s', 'raffle-for-woocommerce' ), $refund_gateway )
-			: __( 'manual', 'raffle-for-woocommerce' );
+		$method_label = $this->get_refund_method_label( $refund_method, $refund_gateway );
 
 		$order->update_meta_data( '_rfwc_refund_method', $refund_method );
 		$order->save();
@@ -1757,26 +1808,31 @@ class RFWC_Admin_Tickets {
 			}
 		}
 
-		// Estimate refund amounts per order.
+		// Calculate refund amounts per order from actual line item data.
 		foreach ( $orders_map as $order_id => $data ) {
 			$order = wc_get_order( $order_id );
 			if ( ! $order ) {
 				continue;
 			}
 
-			foreach ( $data['raffle_ids'] as $rid ) {
-				$raffle = wc_get_product( $rid );
-				if ( $raffle ) {
-					$tickets_for_this = count(
-						array_filter(
-							$tickets,
-							function ( $t ) use ( $order_id, $rid ) {
-								return (int) $t->order_id === $order_id && (int) $t->raffle_id === $rid;
-							}
-						)
-					);
-					$total_amount    += $tickets_for_this * (float) $raffle->get_price();
+			foreach ( $order->get_items() as $item ) {
+				$product_id = (int) $item->get_product_id();
+				if ( ! in_array( $product_id, $data['raffle_ids'], true ) ) {
+					continue;
 				}
+
+				$tickets_for_this = count(
+					array_filter(
+						$tickets,
+						function ( $t ) use ( $order_id, $product_id ) {
+							return (int) $t->order_id === $order_id && (int) $t->raffle_id === $product_id;
+						}
+					)
+				);
+
+				$item_qty       = $item->get_quantity();
+				$price_per_unit = $item_qty > 0 ? ( (float) $item->get_total() + (float) $item->get_total_tax() ) / $item_qty : 0;
+				$total_amount  += round( $price_per_unit * $tickets_for_this, 2 );
 			}
 		}
 
@@ -1809,7 +1865,8 @@ class RFWC_Admin_Tickets {
 		$order_id   = isset( $_POST['order_id'] ) ? absint( $_POST['order_id'] ) : 0;
 		$ticket_ids = isset( $_POST['ticket_ids'] ) ? array_map( 'absint', (array) $_POST['ticket_ids'] ) : array();
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified above.
-		$try_gateway = ! empty( $_POST['try_gateway'] );
+		$try_gateway      = ! empty( $_POST['try_gateway'] );
+		$refund_to_wallet = ! empty( $_POST['refund_to_wallet'] );
 
 		if ( ! $order_id || empty( $ticket_ids ) ) {
 			wp_send_json_error( array( 'message' => __( 'Missing order or ticket IDs.', 'raffle-for-woocommerce' ) ) );
@@ -1844,6 +1901,7 @@ class RFWC_Admin_Tickets {
 					'message'  => sprintf( __( 'Order #%d: no active tickets to refund.', 'raffle-for-woocommerce' ), $order_id ),
 				)
 			);
+			return;
 		}
 
 		// Count tickets per raffle for this order.
@@ -1913,6 +1971,7 @@ class RFWC_Admin_Tickets {
 					'message'  => sprintf( __( 'Order #%d: no matching line items. Tickets marked as refunded.', 'raffle-for-woocommerce' ), $order_id ),
 				)
 			);
+			return;
 		}
 
 		// Mark the specific tickets as refunded BEFORE calling wc_create_refund().
@@ -1938,14 +1997,14 @@ class RFWC_Admin_Tickets {
 			}
 		}
 
-		// Gateway-aware refund (same logic as mass refund handler).
 		$result = $this->create_smart_refund(
 			array(
-				'amount'      => $refund_amount,
-				'reason'      => __( 'Selective ticket refund from Raffle Tickets admin.', 'raffle-for-woocommerce' ),
-				'order_id'    => $order_id,
-				'line_items'  => $refund_items,
-				'try_gateway' => $try_gateway,
+				'amount'            => $refund_amount,
+				'reason'            => __( 'Selective ticket refund from Raffle Tickets admin.', 'raffle-for-woocommerce' ),
+				'order_id'          => $order_id,
+				'line_items'        => $refund_items,
+				'try_gateway'       => $try_gateway,
+				'refund_to_wallet'  => $refund_to_wallet,
 			)
 		);
 
@@ -1982,10 +2041,7 @@ class RFWC_Admin_Tickets {
 			);
 		}
 
-		$method_label = 'gateway' === $refund_method
-			/* translators: %s: payment gateway name */
-			? sprintf( __( 'via %s', 'raffle-for-woocommerce' ), $refund_gateway )
-			: __( 'manual', 'raffle-for-woocommerce' );
+		$method_label = $this->get_refund_method_label( $refund_method, $refund_gateway );
 
 		$order->update_meta_data( '_rfwc_refund_method', $refund_method );
 		$order->save();
@@ -2035,23 +2091,78 @@ class RFWC_Admin_Tickets {
 	 * If the API call fails or the gateway doesn't support refunds, falls
 	 * back to a manual/accounting refund (refund_payment => false).
 	 *
+	 * When refund_to_wallet is true and TeraWallet is active, credits the
+	 * refund amount to the customer's wallet after creating the WC refund
+	 * record. Guest orders (no user account) fall back to manual.
+	 *
 	 * @since 1.0.9
 	 *
-	 * @param array $args Standard wc_create_refund() arguments plus 'try_gateway' bool.
+	 * @param array $args Standard wc_create_refund() arguments plus 'try_gateway'
+	 *                    and 'refund_to_wallet' booleans.
 	 * @return array {
 	 *     @type WC_Order_Refund|WP_Error $refund  The refund object or error.
-	 *     @type string                   $method  'gateway' if API refund succeeded, 'manual' otherwise.
+	 *     @type string                   $method  'gateway', 'wallet', or 'manual'.
 	 *     @type string                   $gateway The payment method slug (e.g. 'stripe', 'bacs').
 	 * }
 	 */
 	private function create_smart_refund( $args ) {
-		$try_gateway = ! empty( $args['try_gateway'] );
-		unset( $args['try_gateway'] );
+		$try_gateway      = ! empty( $args['try_gateway'] );
+		$refund_to_wallet = ! empty( $args['refund_to_wallet'] );
+		unset( $args['try_gateway'], $args['refund_to_wallet'] );
 
 		$order   = wc_get_order( $args['order_id'] );
 		$gateway = $order ? $order->get_payment_method() : '';
 		$method  = 'manual';
 
+		// Wallet refund: create WC refund record + credit TeraWallet.
+		if ( $refund_to_wallet && $order && function_exists( 'woo_wallet' ) ) {
+			$customer_id = $order->get_customer_id();
+
+			if ( $customer_id ) {
+				$args['refund_payment'] = false;
+				$refund                 = wc_create_refund( $args );
+
+				if ( ! is_wp_error( $refund ) ) {
+					$credit_result = woo_wallet()->wallet->credit(
+						$customer_id,
+						(float) $args['amount'],
+						sprintf(
+							/* translators: 1: order ID, 2: refund ID */
+							__( 'Raffle refund for Order #%1$d (Refund #%2$d)', 'raffle-for-woocommerce' ),
+							$args['order_id'],
+							$refund->get_id()
+						),
+						array( 'for' => 'rfwc_refund' )
+					);
+
+					if ( $credit_result ) {
+						return array(
+							'refund'  => $refund,
+							'method'  => 'wallet',
+							'gateway' => $gateway,
+						);
+					}
+
+					// Wallet credit failed — WC refund record exists but no wallet credit.
+					// Fall back to manual so the admin knows action is needed.
+					return array(
+						'refund'  => $refund,
+						'method'  => 'manual',
+						'gateway' => $gateway,
+					);
+				}
+
+				return array(
+					'refund'  => $refund,
+					'method'  => 'manual',
+					'gateway' => $gateway,
+				);
+			}
+
+			// Guest order — no wallet account. Fall through to standard logic.
+		}
+
+		// Gateway refund.
 		if ( $try_gateway && $order ) {
 			$all_gateways = WC_Payment_Gateways::instance()->payment_gateways();
 			$gateway_obj  = isset( $all_gateways[ $gateway ] ) ? $all_gateways[ $gateway ] : null;
@@ -2082,6 +2193,28 @@ class RFWC_Admin_Tickets {
 			'method'  => $method,
 			'gateway' => $gateway,
 		);
+	}
+
+	/**
+	 * Get a human-readable label for a refund method.
+	 *
+	 * @since 1.0.9
+	 *
+	 * @param string $method  The refund method slug (gateway, wallet, manual).
+	 * @param string $gateway The payment gateway slug.
+	 * @return string
+	 */
+	private function get_refund_method_label( $method, $gateway = '' ) {
+		if ( 'gateway' === $method ) {
+			/* translators: %s: payment gateway name */
+			return sprintf( __( 'via %s', 'raffle-for-woocommerce' ), $gateway );
+		}
+
+		if ( 'wallet' === $method ) {
+			return __( 'wallet', 'raffle-for-woocommerce' );
+		}
+
+		return __( 'manual', 'raffle-for-woocommerce' );
 	}
 
 	/**

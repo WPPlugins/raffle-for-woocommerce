@@ -5,7 +5,7 @@ Tags: raffle, lottery, woocommerce, giveaway, tickets
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.0.8
+Stable tag: 1.0.9
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -41,6 +41,7 @@ Every feature listed below is free. No upgrades needed.
 * Progress bar displaying tickets sold vs available.
 * Auto-close raffles when all tickets are sold.
 * Full WooCommerce integration with all payment gateways.
+* Mass refund and selective refund with three methods: standard, payment gateway, or wallet credit via [TeraWallet](https://wordpress.org/plugins/woo-wallet/).
 
 **Gift Purchases:**
 
@@ -251,6 +252,10 @@ You can redraw a new winner from the admin panel. The original winner can be mar
 
 Go to WooCommerce > Settings > Raffle > Compliance and enable Skill-Testing Questions. Build a question pool with text or multiple choice questions. When enabled, customers see a randomly selected question on the product page and must answer correctly to add tickets to the cart. Answers are validated server-side with secure hashing. You can also override the global setting per product in the product's Compliance Settings tab.
 
+= How do refunds work for failed or cancelled raffles? =
+
+Go to WooCommerce > Raffle Tickets > Refunded tab. Select a failed or cancelled raffle and click "Refund All Tickets". You can also select individual tickets from the All Tickets tab and refund just those. Three refund methods are available: Standard refund (creates WooCommerce refund records for manual processing), Refund via payment gateway (automatically returns money for Stripe, PayPal, etc., with fallback for offline gateways), and Refund to wallet (credits the customer's [TeraWallet](https://wordpress.org/plugins/woo-wallet/) balance so they can reuse it for future purchases). The wallet option requires the free TeraWallet plugin to be installed and active.
+
 = What is the free entry route? =
 
 The free entry option adds a "Paid Entry" / "Free Entry" tab interface on the raffle product page. This satisfies "no purchase necessary" requirements in jurisdictions like Canadian provinces. Enable it in WooCommerce > Settings > Raffle > Compliance and write your own instructions. Use the `[Your Address]` placeholder to auto-insert your WooCommerce store address. You can also override this per product.
@@ -275,6 +280,27 @@ The free entry option adds a "Paid Entry" / "Free Entry" tab interface on the ra
 16. Prize claimed.
 
 == Changelog ==
+
+= 1.0.9 =
+Released February 2026.
+
+**New Features:**
+
+* New: Wallet refund support via [TeraWallet](https://wordpress.org/plugins/woo-wallet/). When the plugin is active, a "Refund to wallet" option appears in both the mass refund and selective refund modals, crediting the refund amount directly to each customer's wallet balance.
+* New: Refund method selection has been upgraded from a single checkbox to a clear radio button group: Standard refund, Refund via payment gateway, and Refund to wallet (when TeraWallet is active).
+* New: "Wallet Refunded" badge (indigo) on the Refunded tab for orders refunded to wallet, with corresponding filter option.
+
+**Improvements:**
+
+* Improved refund mode UI. The gateway checkbox has been replaced with explicit radio options that better communicate what each refund method does, reducing confusion around manual/offline refunds.
+* Guest orders gracefully fall back to standard refund when wallet refund is selected, since guest accounts cannot hold wallet balances. A clear info notice now explains this in the results modal.
+
+**Bug Fixes:**
+
+* Fixed wallet credit failure silently reported as successful. If TeraWallet's credit() call fails (locked account, DB error), the refund now correctly falls back to "Manual - Action Required" instead of showing "Wallet Refunded" with no actual credit applied.
+* Fixed mass refund confirmation dialog showing incorrect total when store has taxes enabled. The preview amount now includes line item tax, matching the actual refund amount.
+* Fixed selective refund confirmation dialog using current product price instead of actual order line item amounts. The preview now calculates from order data including tax, accounting for coupons, sale prices, and price changes since purchase.
+* Fixed guest fallback notice (walletGuestFallback) defined in PHP but never displayed in JavaScript. When wallet refund is selected and guest orders fall back to manual, both the mass and selective refund result modals now show an explanatory info notice.
 
 = 1.0.8 =
 Released February 2026.
