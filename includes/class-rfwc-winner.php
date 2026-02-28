@@ -598,35 +598,51 @@ class RFWC_Winner {
 		$defaults = array(
 			'raffle_id' => 0,
 			'claimed'   => '',
+			'search'    => '',
 			'limit'     => 200,
 		);
 		$args     = wp_parse_args( $args, $defaults );
 
-		$table  = esc_sql( $wpdb->prefix . 'rfwc_winners' );
-		$where  = array();
-		$values = array();
+		$winners_table = esc_sql( $wpdb->prefix . 'rfwc_winners' );
+		$tickets_table = esc_sql( $wpdb->prefix . 'rfwc_tickets' );
+		$where         = array();
+		$values        = array();
+		$needs_join    = ! empty( $args['search'] );
 
 		if ( $args['raffle_id'] ) {
-			$where[]  = 'raffle_id = %d';
+			$where[]  = 'w.raffle_id = %d';
 			$values[] = absint( $args['raffle_id'] );
 		}
 
 		if ( 'yes' === $args['claimed'] ) {
-			$where[]  = 'claimed = %d';
+			$where[]  = 'w.claimed = %d';
 			$values[] = 1;
 		} elseif ( 'no' === $args['claimed'] ) {
-			$where[]  = 'claimed = %d';
+			$where[]  = 'w.claimed = %d';
 			$values[] = 0;
 		}
 
-		$base_sql = 'SELECT * FROM ' . $table; // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Table name via esc_sql().
-		if ( ! empty( $where ) ) {
-			$base_sql .= ' WHERE ' . implode( ' AND ', $where ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- All clauses use %d placeholders.
+		if ( $needs_join ) {
+			$like     = '%' . $wpdb->esc_like( $args['search'] ) . '%';
+			$where[]  = '(t.purchaser_name LIKE %s OR t.purchaser_email LIKE %s OR t.ticket_number LIKE %s OR t.recipient_name LIKE %s)';
+			$values[] = $like;
+			$values[] = $like;
+			$values[] = $like;
+			$values[] = $like;
 		}
-		$base_sql .= ' ORDER BY created_at DESC LIMIT %d';
+
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Table names via esc_sql().
+		$base_sql = 'SELECT w.* FROM ' . $winners_table . ' AS w';
+		if ( $needs_join ) {
+			$base_sql .= ' INNER JOIN ' . $tickets_table . ' AS t ON w.ticket_id = t.id'; // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		}
+		if ( ! empty( $where ) ) {
+			$base_sql .= ' WHERE ' . implode( ' AND ', $where ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Clauses use %d/%s placeholders.
+		}
+		$base_sql .= ' ORDER BY w.created_at DESC LIMIT %d';
 		$values[]  = absint( $args['limit'] );
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- SQL built from esc_sql() table and %d placeholders only.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- SQL built from esc_sql() table and prepared placeholders.
 		$rows = $wpdb->get_results( $wpdb->prepare( $base_sql, $values ) );
 
 		$winners = array();

@@ -5,7 +5,7 @@ Tags: raffle, lottery, woocommerce, giveaway, tickets
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.0.9
+Stable tag: 1.0.10
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -68,6 +68,7 @@ Every feature listed below is free. No upgrades needed.
 * `[raffle_progress id="123"]` - Ticket sales progress bar.
 * `[raffle_prize id="123"]` - Prize information display.
 * `[raffle_status id="123"]` - Status badge (Active / Ended / Winner Selected / Cancelled / Failed / Coming Soon / Sold Out).
+* `[raffle_winners id="123"]` - Winner announcement banner with Gravatar, city, ticket number, and product link. Attributes: `show_avatar`, `show_city`, `show_ticket`, `show_date`, `show_link`, `limit`.
 * All shortcodes support `id="latest"` and `id="active"` keywords to auto-pick raffles.
 
 **Tickets & Validation:**
@@ -90,6 +91,7 @@ Every feature listed below is free. No upgrades needed.
 
 **Display Options:**
 
+* Winner announcement banner with Gravatar, city, ticket number, and product link.
 * Compact countdown badge on shop and archive pages (optional setting).
 * Urgency color shift when less than 3 days remain.
 * Status badges on archive pages: Winner Selected, Ended, Cancelled, and Failed.
@@ -141,7 +143,7 @@ Every feature listed below is free. No upgrades needed.
 
 Use shortcodes to display raffle information on any page, post, or landing page, not just WooCommerce product pages.
 
-The `[raffle_card]` shortcode gives you a complete, self-contained raffle preview with image, countdown, prize, and buy button. Perfect for homepages, blog posts, and landing pages. Use `[raffle_cards]` to display multiple raffles in a responsive grid. Filter by IDs, category, or status with customizable columns.
+The `[raffle_card]` shortcode gives you a complete, self-contained raffle preview with image, countdown, prize, and buy button. Perfect for homepages, blog posts, and landing pages. Use `[raffle_cards]` to display multiple raffles in a responsive grid. Filter by IDs, category, or status with customizable columns. Use `[raffle_winners]` to showcase past winners with their avatar, city, and winning ticket on a dedicated Winners page.
 
 All shortcodes accept a product ID or use `id="latest"` / `id="active"` to automatically pick the most relevant running raffle. See the [full documentation](https://themology.com/docs/raffle-for-woocommerce) for examples.
 
@@ -222,7 +224,7 @@ Yes. The plugin integrates with WordPress privacy tools. Customers can request t
 
 = Can I display raffle countdowns or cards on any page? =
 
-Yes. The plugin includes six shortcodes you can use on any page, post, or landing page. Use `[raffle_card id="123"]` for a full product card with image, countdown, and buy button, or `[raffle_cards ids="123,456" columns="3"]` to display multiple raffles in a grid. Use `[raffle_countdown id="123"]` for just the timer, `[raffle_progress id="123"]` for the progress bar, `[raffle_prize id="123"]` for prize info, or `[raffle_status id="123"]` for a status badge. You can also use `id="latest"` or `id="active"` instead of a product ID.
+Yes. The plugin includes seven shortcodes you can use on any page, post, or landing page. Use `[raffle_card id="123"]` for a full product card with image, countdown, and buy button, or `[raffle_cards ids="123,456" columns="3"]` to display multiple raffles in a grid. Use `[raffle_countdown id="123"]` for just the timer, `[raffle_progress id="123"]` for the progress bar, `[raffle_prize id="123"]` for prize info, `[raffle_status id="123"]` for a status badge, or `[raffle_winners id="123"]` to display the winner announcement with avatar, city, and ticket details. You can also use `id="latest"` or `id="active"` instead of a product ID.
 
 = Can I show countdown timers on the shop page? =
 
@@ -254,7 +256,7 @@ Go to WooCommerce > Settings > Raffle > Compliance and enable Skill-Testing Ques
 
 = How do refunds work for failed or cancelled raffles? =
 
-Go to WooCommerce > Raffle Tickets > Refunded tab. Select a failed or cancelled raffle and click "Refund All Tickets". You can also select individual tickets from the All Tickets tab and refund just those. Three refund methods are available: Standard refund (creates WooCommerce refund records for manual processing), Refund via payment gateway (automatically returns money for Stripe, PayPal, etc., with fallback for offline gateways), and Refund to wallet (credits the customer's [TeraWallet](https://wordpress.org/plugins/woo-wallet/) balance so they can reuse it for future purchases). The wallet option requires the free TeraWallet plugin to be installed and active.
+Go to WooCommerce > Raffle Tickets > Mass Refund tab. Select a failed or cancelled raffle and click "Refund All Tickets". You can also select individual tickets from the All Tickets tab and refund just those. Three refund methods are available: Standard refund (creates WooCommerce refund records for manual processing), Refund via payment gateway (automatically returns money for Stripe, PayPal, etc., with fallback for offline gateways), and Refund to wallet (credits the customer's [TeraWallet](https://wordpress.org/plugins/woo-wallet/) balance so they can reuse it for future purchases). The wallet option requires the free TeraWallet plugin to be installed and active.
 
 = What is the free entry route? =
 
@@ -280,6 +282,24 @@ The free entry option adds a "Paid Entry" / "Free Entry" tab interface on the ra
 16. Prize claimed.
 
 == Changelog ==
+
+= 1.0.10 =
+Released February 2026.
+
+**New Features:**
+
+* New: Enhanced winner announcement banner — now displays winner's Gravatar/profile picture, city (from billing data), and a link to the raffle product page. City display respects the existing `rfwc_mask_winner_name` filter for privacy. A new `rfwc_show_winner_city` filter allows stores to disable city display.
+* New: `[raffle_winners]` shortcode to display winner announcements on any page or post. Supports attributes: `id` (required — product ID, "latest", or "active"), `show_avatar`, `show_city`, `show_ticket`, `show_date`, `show_link`, and `limit`. Reuses the existing winner banner styling.
+* New: Search and CSV export on the Winners, Claimed, and Mass Refund admin tabs. All tabs are now self-sufficient with their own search box and export button, matching the All Tickets tab functionality.
+
+**Improvements:**
+
+* Renamed the "Refunded" top-level tab to "Mass Refund" to clearly distinguish it from the "Refunded" status filter within the All Tickets tab. This eliminates the "2 refunded sections" confusion reported by users.
+* Raffle filter dropdowns throughout the Tickets admin page now group raffles by status (Active, Upcoming, Ended, Completed, Failed, Cancelled) using `<optgroup>` headers, making it much easier to find specific raffles on stores with many raffles.
+
+**Bug Fixes:**
+
+* Fixed theme compatibility issue where themes applying `display: flex` to `form.cart` (Campo, Astra, OceanWP, Kadence, etc.) would compress the raffle quantity input and make it visually invisible. The plugin now resets `form.cart` to `display: block` on raffle product pages.
 
 = 1.0.9 =
 Released February 2026.

@@ -648,6 +648,18 @@ a.rfwc-card-button--ended:hover {
    ========================================================================== */
 
 /* ==========================================================================
+   Raffle Form Layout Reset
+   Many themes set form.cart to display:flex for simple/variable products.
+   Raffle products have additional elements (compliance tabs, skill question,
+   gift toggle, quantity wrapper, notice) that require block layout.
+   ========================================================================== */
+
+body.rfwc-raffle-product .woocommerce div.product form.cart,
+body.rfwc-raffle-product form.cart {
+	display: block !important;
+}
+
+/* ==========================================================================
    Quantity Selector
    ========================================================================== */
 
@@ -917,9 +929,27 @@ a.rfwc-card-button--ended:hover {
 	gap: 0.2em;
 }
 
+.rfwc-winner-avatar {
+	flex-shrink: 0;
+}
+
+.rfwc-winner-avatar img {
+	width: 48px;
+	height: 48px;
+	border-radius: 50%;
+	object-fit: cover;
+	border: 2px solid rgba(255, 215, 0, 0.4);
+}
+
 .rfwc-winner-name {
 	font-weight: 600;
 	color: #333;
+}
+
+.rfwc-winner-city {
+	font-size: 0.85em;
+	color: #78716c;
+	font-style: italic;
 }
 
 .rfwc-winner-ticket {
@@ -938,6 +968,18 @@ a.rfwc-card-button--ended:hover {
 	font-size: 0.85em;
 	color: #92400e;
 	text-align: center;
+}
+
+.rfwc-winner-product-link {
+	margin: 0.5em 0 0;
+	font-size: 0.85em;
+	text-align: center;
+}
+
+.rfwc-winner-product-link a {
+	color: #92400e;
+	text-decoration: underline;
+	font-weight: 500;
 }
 
 /* ==========================================================================

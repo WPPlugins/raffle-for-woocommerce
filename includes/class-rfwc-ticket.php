@@ -563,6 +563,36 @@ class RFWC_Ticket {
 	}
 
 	/**
+	 * Get billing city for the ticket holder.
+	 *
+	 * Priority: order billing_city, then WooCommerce customer profile.
+	 *
+	 * @since 1.0.10
+	 *
+	 * @return string City name or empty string.
+	 */
+	public function get_holder_city() {
+		$order = wc_get_order( $this->get_order_id() );
+		if ( $order ) {
+			$city = $order->get_billing_city();
+			if ( $city ) {
+				return $city;
+			}
+		}
+
+		$purchaser_id = $this->get_purchaser_id();
+		if ( $purchaser_id ) {
+			$customer = new WC_Customer( $purchaser_id );
+			$city     = $customer->get_billing_city();
+			if ( $city ) {
+				return $city;
+			}
+		}
+
+		return '';
+	}
+
+	/**
 	 * Get formatted ticket number with prefix.
 	 *
 	 * @since 1.0.0

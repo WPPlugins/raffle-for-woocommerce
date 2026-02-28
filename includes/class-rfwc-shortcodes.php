@@ -3,7 +3,7 @@
  * Shortcodes for displaying raffle data on any page.
  *
  * Provides [raffle_card], [raffle_cards], [raffle_countdown],
- * [raffle_progress], [raffle_prize], and [raffle_status] shortcodes.
+ * [raffle_progress], [raffle_prize], [raffle_status], and [raffle_winners] shortcodes.
  *
  * @package RaffleForWooCommerce
  * @since   1.0.4
@@ -51,6 +51,7 @@ class RFWC_Shortcodes {
 		add_shortcode( 'raffle_progress', array( $this, 'shortcode_progress' ) );
 		add_shortcode( 'raffle_prize', array( $this, 'shortcode_prize' ) );
 		add_shortcode( 'raffle_status', array( $this, 'shortcode_status' ) );
+		add_shortcode( 'raffle_winners', array( $this, 'shortcode_winners' ) );
 	}
 
 	/**
@@ -129,6 +130,35 @@ class RFWC_Shortcodes {
 		}
 
 		return $products[0];
+	}
+
+	/**
+	 * Find the most recently drawn raffle that has at least one winner.
+	 *
+	 * @since 1.0.10
+	 *
+	 * @return RFWC_Product_Raffle|null Product or null.
+	 */
+	private function get_latest_raffle_with_winners() {
+		global $wpdb;
+
+		$winners_table = esc_sql( $wpdb->prefix . 'rfwc_winners' );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$raffle_id = $wpdb->get_var(
+			"SELECT raffle_id FROM {$winners_table} ORDER BY created_at DESC LIMIT 1"
+		);
+
+		if ( ! $raffle_id ) {
+			return null;
+		}
+
+		$product = wc_get_product( $raffle_id );
+		if ( $product && 'raffle' === $product->get_type() ) {
+			return $product;
+		}
+
+		return null;
 	}
 
 	/**
@@ -552,5 +582,78 @@ class RFWC_Shortcodes {
 			esc_attr( $class ),
 			esc_html( $label )
 		);
+	}
+
+	/**
+	 * [raffle_winners] — Display winner announcement banner for a raffle.
+	 *
+	 * Usage examples:
+	 *   [raffle_winners id="123"]
+	 *   [raffle_winners id="latest" show_avatar="true" show_city="true"]
+	 *   [raffle_winners id="123" limit="3" show_link="false"]
+	 *
+	 * @since 1.0.10
+	 *
+	 * @param array $atts Shortcode attributes.
+	 * @return string HTML output.
+	 */
+	public function shortcode_winners( $atts ) {
+		$atts = shortcode_atts(
+			array(
+				'id'          => '',
+				'show_avatar' => 'true',
+				'show_city'   => 'true',
+				'show_ticket' => 'true',
+				'show_date'   => 'true',
+				'show_link'   => 'true',
+				'limit'       => '0',
+			),
+			$atts,
+			'raffle_winners'
+		);
+
+		$product = $this->get_raffle_product( $atts['id'] );
+
+		// When no ID is provided and auto-detect fails, find the latest raffle with winners.
+		if ( ! $product && empty( $atts['id'] ) ) {
+			$product = $this->get_latest_raffle_with_winners();
+		}
+
+		if ( ! $product ) {
+			return '';
+		}
+
+		if ( ! RFWC_Winner::raffle_has_winners( $product->get_id() ) ) {
+			return '';
+		}
+
+		$winners = RFWC_Winner::get_by_raffle( $product->get_id() );
+		if ( empty( $winners ) ) {
+			return '';
+		}
+
+		$limit = absint( $atts['limit'] );
+		if ( $limit > 0 ) {
+			$winners = array_slice( $winners, 0, $limit );
+		}
+
+		$this->frontend->enqueue_countdown_script();
+
+		ob_start();
+		wc_get_template(
+			'single-product/raffle-winners.php',
+			array(
+				'product'     => $product,
+				'winners'     => $winners,
+				'show_avatar' => filter_var( $atts['show_avatar'], FILTER_VALIDATE_BOOLEAN ),
+				'show_city'   => filter_var( $atts['show_city'], FILTER_VALIDATE_BOOLEAN ),
+				'show_ticket' => filter_var( $atts['show_ticket'], FILTER_VALIDATE_BOOLEAN ),
+				'show_date'   => filter_var( $atts['show_date'], FILTER_VALIDATE_BOOLEAN ),
+				'show_link'   => filter_var( $atts['show_link'], FILTER_VALIDATE_BOOLEAN ),
+			),
+			'',
+			RFWC_PLUGIN_PATH . 'templates/'
+		);
+		return ob_get_clean();
 	}
 }

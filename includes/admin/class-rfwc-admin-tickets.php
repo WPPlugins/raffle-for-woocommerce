@@ -91,11 +91,17 @@ class RFWC_Admin_Tickets {
 			wp_die( esc_html__( 'You do not have permission to export tickets.', 'raffle-for-woocommerce' ) );
 		}
 
-		$raffle_id = isset( $_GET['raffle_id'] ) ? sanitize_text_field( wp_unslash( $_GET['raffle_id'] ) ) : 'all';
-		$status    = isset( $_GET['status'] ) ? sanitize_text_field( wp_unslash( $_GET['status'] ) ) : '';
-		$search    = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '';
+		$export_type = isset( $_GET['export_type'] ) ? sanitize_text_field( wp_unslash( $_GET['export_type'] ) ) : 'tickets';
+		$raffle_id   = isset( $_GET['raffle_id'] ) ? sanitize_text_field( wp_unslash( $_GET['raffle_id'] ) ) : 'all';
+		$search      = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '';
 
-		$this->export_tickets( $raffle_id, $status, $search );
+		if ( 'winners' === $export_type ) {
+			$claimed = isset( $_GET['claimed'] ) ? sanitize_text_field( wp_unslash( $_GET['claimed'] ) ) : '';
+			$this->export_winners( $raffle_id, $claimed, $search );
+		} else {
+			$status = isset( $_GET['status'] ) ? sanitize_text_field( wp_unslash( $_GET['status'] ) ) : '';
+			$this->export_tickets( $raffle_id, $status, $search );
+		}
 	}
 
 	/**
@@ -166,6 +172,81 @@ class RFWC_Admin_Tickets {
 	}
 
 	/**
+	 * Export winners to CSV file.
+	 *
+	 * @since 1.0.10
+	 *
+	 * @param string $raffle_id Raffle ID or 'all'.
+	 * @param string $claimed   Claimed filter: 'yes', 'no', or ''.
+	 * @param string $search    Search term.
+	 */
+	private function export_winners( $raffle_id, $claimed, $search = '' ) {
+		$query_args = array();
+		if ( 'all' !== $raffle_id && absint( $raffle_id ) ) {
+			$query_args['raffle_id'] = absint( $raffle_id );
+		}
+		if ( $claimed ) {
+			$query_args['claimed'] = $claimed;
+		}
+		if ( $search ) {
+			$query_args['search'] = $search;
+		}
+
+		$winners = RFWC_Winner::get_all( $query_args );
+
+		$filename = sprintf( 'raffle-winners-%s.csv', wp_date( 'Y-m-d-His' ) );
+
+		header( 'Content-Type: text/csv; charset=utf-8' );
+		header( 'Content-Disposition: attachment; filename=' . $filename );
+		header( 'Pragma: no-cache' );
+		header( 'Expires: 0' );
+
+		$output = fopen( 'php://output', 'w' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Using php://output for streaming.
+		fprintf( $output, chr( 0xEF ) . chr( 0xBB ) . chr( 0xBF ) );
+
+		fputcsv(
+			$output,
+			array(
+				__( 'Raffle', 'raffle-for-woocommerce' ),
+				__( 'Ticket Number', 'raffle-for-woocommerce' ),
+				__( 'Winner Name', 'raffle-for-woocommerce' ),
+				__( 'Winner Email', 'raffle-for-woocommerce' ),
+				__( 'Prize Tier', 'raffle-for-woocommerce' ),
+				__( 'Selection Method', 'raffle-for-woocommerce' ),
+				__( 'Claimed', 'raffle-for-woocommerce' ),
+				__( 'Claimed At', 'raffle-for-woocommerce' ),
+				__( 'Notified', 'raffle-for-woocommerce' ),
+				__( 'Draw Date', 'raffle-for-woocommerce' ),
+			)
+		);
+
+		foreach ( $winners as $winner ) {
+			$ticket      = $winner->get_ticket();
+			$raffle      = wc_get_product( $winner->get_raffle_id() );
+			$raffle_name = $raffle ? $raffle->get_name() : __( 'Unknown', 'raffle-for-woocommerce' );
+
+			fputcsv(
+				$output,
+				array(
+					$raffle_name,
+					$ticket ? $ticket->get_formatted_ticket_number() : '',
+					$ticket ? $ticket->get_holder_name() : '',
+					$ticket ? $ticket->get_holder_email() : '',
+					$winner->get_prize_tier(),
+					ucfirst( str_replace( '_', ' ', $winner->get_selection_method() ) ),
+					$winner->is_claimed() ? __( 'Yes', 'raffle-for-woocommerce' ) : __( 'No', 'raffle-for-woocommerce' ),
+					$winner->is_claimed() ? wp_date( 'Y-m-d H:i:s', strtotime( $winner->get_claimed_at() ) ) : '',
+					$winner->is_notified() ? __( 'Yes', 'raffle-for-woocommerce' ) : __( 'No', 'raffle-for-woocommerce' ),
+					wp_date( 'Y-m-d H:i:s', strtotime( $winner->get_created_at() ) ),
+				)
+			);
+		}
+
+		fclose( $output ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Using php://output for streaming.
+		exit;
+	}
+
+	/**
 	 * Render the tickets admin page.
 	 *
 	 * Routes to the correct view based on the `view` query parameter.
@@ -202,7 +283,7 @@ class RFWC_Admin_Tickets {
 					<?php endif; ?>
 				</a>
 				<a href="<?php echo esc_url( add_query_arg( 'view', 'refunded', $base_url ) ); ?>" class="nav-tab <?php echo 'refunded' === $current_view ? 'nav-tab-active' : ''; ?>">
-					<?php esc_html_e( 'Refunded', 'raffle-for-woocommerce' ); ?>
+					<?php esc_html_e( 'Mass Refund', 'raffle-for-woocommerce' ); ?>
 					<?php if ( $refunded_count > 0 ) : ?>
 						<span class="count">(<?php echo esc_html( $refunded_count ); ?>)</span>
 					<?php endif; ?>
@@ -421,16 +502,12 @@ class RFWC_Admin_Tickets {
 							<?php if ( $search_query ) : ?>
 								<input type="hidden" name="s" value="<?php echo esc_attr( $search_query ); ?>">
 							<?php endif; ?>
-							<select name="raffle_id">
-								<option value=""><?php esc_html_e( 'All raffles', 'raffle-for-woocommerce' ); ?></option>
-								<?php foreach ( $raffles as $raffle ) : ?>
-									<option value="<?php echo esc_attr( $raffle['id'] ); ?>" <?php selected( $current_raffle, $raffle['id'] ); ?>>
-										<?php echo esc_html( $raffle['name'] ); ?> (<?php echo esc_html( $raffle['count'] ); ?>)
-									</option>
-								<?php endforeach; ?>
-							</select>
-							<input type="submit" class="button" value="<?php esc_attr_e( 'Filter', 'raffle-for-woocommerce' ); ?>">
-						</form>
+						<select name="raffle_id">
+							<option value=""><?php esc_html_e( 'All raffles', 'raffle-for-woocommerce' ); ?></option>
+							<?php $this->render_grouped_raffle_options( $raffles, $current_raffle ); ?>
+						</select>
+						<input type="submit" class="button" value="<?php esc_attr_e( 'Filter', 'raffle-for-woocommerce' ); ?>">
+					</form>
 					</div>
 					<div class="tablenav-pages">
 						<span class="displaying-num">
@@ -644,33 +721,65 @@ class RFWC_Admin_Tickets {
 	 */
 	private function render_winners_view( $claimed_filter ) {
 		$is_claimed_tab = 'yes' === $claimed_filter;
-		$base_url       = admin_url( 'admin.php?page=rfwc-tickets&view=' . ( $is_claimed_tab ? 'claimed' : 'winners' ) );
+		$view_slug      = $is_claimed_tab ? 'claimed' : 'winners';
+		$base_url       = admin_url( 'admin.php?page=rfwc-tickets&view=' . $view_slug );
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Admin page filter.
 		$filter_raffle = isset( $_GET['raffle_id'] ) ? absint( $_GET['raffle_id'] ) : 0;
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Admin page search value.
+		$search_query = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '';
 
 		$query_args = array( 'claimed' => $claimed_filter );
 		if ( $filter_raffle ) {
 			$query_args['raffle_id'] = $filter_raffle;
 		}
+		if ( $search_query ) {
+			$query_args['search'] = $search_query;
+		}
 
 		$winners = RFWC_Winner::get_all( $query_args );
 		$raffles = $this->get_raffles_with_winners();
+
+		$export_csv_url = ! empty( $winners ) ? wp_nonce_url(
+			add_query_arg(
+				array(
+					'rfwc_export'   => 1,
+					'export_type'   => 'winners',
+					'raffle_id'     => $filter_raffle ? $filter_raffle : 'all',
+					'claimed'       => $claimed_filter,
+					's'             => $search_query,
+				),
+				$base_url
+			),
+			'rfwc_export_tickets'
+		) : '';
 		?>
 		<div class="wrap woocommerce rfwc-tickets-wrap">
-			<?php if ( ! empty( $raffles ) ) : ?>
+
+			<?php if ( $search_query && ! empty( $winners ) ) : ?>
+				<span class="subtitle">
+					<?php
+					printf(
+						/* translators: %s: search term */
+						esc_html__( 'Search results for: %s', 'raffle-for-woocommerce' ),
+						'<strong>' . esc_html( $search_query ) . '</strong>'
+					);
+					?>
+				</span>
+			<?php endif; ?>
+
+			<?php if ( ! empty( $raffles ) || $search_query ) : ?>
 				<div class="tablenav top">
 					<div class="alignleft actions">
 						<form method="get" action="">
 							<input type="hidden" name="page" value="rfwc-tickets">
-							<input type="hidden" name="view" value="<?php echo esc_attr( $is_claimed_tab ? 'claimed' : 'winners' ); ?>">
+							<input type="hidden" name="view" value="<?php echo esc_attr( $view_slug ); ?>">
+							<?php if ( $search_query ) : ?>
+								<input type="hidden" name="s" value="<?php echo esc_attr( $search_query ); ?>">
+							<?php endif; ?>
 							<select name="raffle_id">
 								<option value=""><?php esc_html_e( 'All raffles', 'raffle-for-woocommerce' ); ?></option>
-								<?php foreach ( $raffles as $raffle ) : ?>
-									<option value="<?php echo esc_attr( $raffle['id'] ); ?>" <?php selected( $filter_raffle, $raffle['id'] ); ?>>
-										<?php echo esc_html( $raffle['name'] ); ?>
-									</option>
-								<?php endforeach; ?>
+								<?php $this->render_grouped_raffle_options( $raffles, $filter_raffle, false ); ?>
 							</select>
 							<input type="submit" class="button" value="<?php esc_attr_e( 'Filter', 'raffle-for-woocommerce' ); ?>">
 						</form>
@@ -692,6 +801,21 @@ class RFWC_Admin_Tickets {
 							);
 							?>
 						</span>
+					</div>
+					<div class="alignright actions rfwc-tablenav-right">
+						<form method="get" action="" class="rfwc-search-form">
+							<input type="hidden" name="page" value="rfwc-tickets">
+							<input type="hidden" name="view" value="<?php echo esc_attr( $view_slug ); ?>">
+							<?php if ( $filter_raffle ) : ?>
+								<input type="hidden" name="raffle_id" value="<?php echo esc_attr( $filter_raffle ); ?>">
+							<?php endif; ?>
+							<label class="screen-reader-text" for="rfwc-winner-search-input"><?php esc_html_e( 'Search winners', 'raffle-for-woocommerce' ); ?></label>
+							<input type="search" id="rfwc-winner-search-input" name="s" value="<?php echo esc_attr( $search_query ); ?>" placeholder="<?php esc_attr_e( 'Search by name, email, or ticket...', 'raffle-for-woocommerce' ); ?>">
+							<input type="submit" class="button" value="<?php esc_attr_e( 'Search', 'raffle-for-woocommerce' ); ?>">
+						</form>
+						<?php if ( $export_csv_url ) : ?>
+							<a href="<?php echo esc_url( $export_csv_url ); ?>" class="button rfwc-export-csv-btn"><?php esc_html_e( 'Export CSV', 'raffle-for-woocommerce' ); ?></a>
+						<?php endif; ?>
 					</div>
 					<br class="clear">
 				</div>
@@ -734,6 +858,8 @@ class RFWC_Admin_Tickets {
 							}
 							$raffle      = wc_get_product( $winner->get_raffle_id() );
 							$raffle_name = $raffle ? $raffle->get_name() : __( 'Unknown', 'raffle-for-woocommerce' );
+							$order_id    = $ticket->get_order_id();
+							$order_url   = admin_url( 'admin.php?page=wc-orders&action=edit&id=' . $order_id );
 							?>
 							<tr data-winner-id="<?php echo esc_attr( $winner->get_id() ); ?>">
 								<?php if ( ! $is_claimed_tab ) : ?>
@@ -743,6 +869,9 @@ class RFWC_Admin_Tickets {
 								<?php endif; ?>
 								<td class="column-ticket">
 									<strong class="rfwc-ticket-number"><?php echo esc_html( $ticket->get_formatted_ticket_number() ); ?></strong>
+									<div class="row-actions">
+										<span class="view-order"><a href="<?php echo esc_url( $order_url ); ?>"><?php esc_html_e( 'View Order', 'raffle-for-woocommerce' ); ?></a></span>
+									</div>
 								</td>
 								<td class="column-raffle">
 									<?php if ( $raffle ) : ?>
@@ -815,8 +944,9 @@ class RFWC_Admin_Tickets {
 			$product = wc_get_product( $row->raffle_id );
 			if ( $product ) {
 				$raffles[] = array(
-					'id'   => $row->raffle_id,
-					'name' => $product->get_name(),
+					'id'           => $row->raffle_id,
+					'name'         => $product->get_name(),
+					'status_group' => $this->get_raffle_status_group( $product ),
 				);
 			}
 		}
@@ -825,11 +955,88 @@ class RFWC_Admin_Tickets {
 	}
 
 	/**
+	 * Determine the status group label for a raffle product.
+	 *
+	 * @since 1.0.10
+	 *
+	 * @param WC_Product $product Raffle product.
+	 *
+	 * @return string Translated status group label.
+	 */
+	private function get_raffle_status_group( $product ) {
+		$status = $product->get_meta( '_rfwc_status', true );
+
+		if ( 'completed' === $status ) {
+			return __( 'Completed', 'raffle-for-woocommerce' );
+		}
+		if ( 'failed' === $status ) {
+			return __( 'Failed', 'raffle-for-woocommerce' );
+		}
+		if ( 'cancelled' === $status ) {
+			return __( 'Cancelled', 'raffle-for-woocommerce' );
+		}
+		if ( method_exists( $product, 'has_ended' ) && $product->has_ended() ) {
+			return __( 'Ended', 'raffle-for-woocommerce' );
+		}
+		if ( method_exists( $product, 'has_started' ) && $product->has_started() ) {
+			return __( 'Active', 'raffle-for-woocommerce' );
+		}
+
+		return __( 'Upcoming', 'raffle-for-woocommerce' );
+	}
+
+	/**
+	 * Render raffle dropdown `<option>` elements grouped by status using `<optgroup>`.
+	 *
+	 * @since 1.0.10
+	 *
+	 * @param array $raffles    Array of raffle data (id, name, status_group, optional count).
+	 * @param int   $selected   Currently selected raffle ID.
+	 * @param bool  $show_count Whether to append ticket/winner count to the label.
+	 */
+	private function render_grouped_raffle_options( $raffles, $selected = 0, $show_count = true ) {
+		$group_order = array(
+			__( 'Active', 'raffle-for-woocommerce' ),
+			__( 'Upcoming', 'raffle-for-woocommerce' ),
+			__( 'Ended', 'raffle-for-woocommerce' ),
+			__( 'Completed', 'raffle-for-woocommerce' ),
+			__( 'Failed', 'raffle-for-woocommerce' ),
+			__( 'Cancelled', 'raffle-for-woocommerce' ),
+		);
+
+		$groups = array();
+		foreach ( $raffles as $raffle ) {
+			$group = isset( $raffle['status_group'] ) ? $raffle['status_group'] : __( 'Active', 'raffle-for-woocommerce' );
+			if ( ! isset( $groups[ $group ] ) ) {
+				$groups[ $group ] = array();
+			}
+			$groups[ $group ][] = $raffle;
+		}
+
+		foreach ( $group_order as $label ) {
+			if ( empty( $groups[ $label ] ) ) {
+				continue;
+			}
+			echo '<optgroup label="' . esc_attr( $label ) . '">';
+			foreach ( $groups[ $label ] as $raffle ) {
+				$display = $raffle['name'];
+				if ( $show_count && isset( $raffle['count'] ) ) {
+					$display .= ' (' . $raffle['count'] . ')';
+				}
+				echo '<option value="' . esc_attr( $raffle['id'] ) . '" ' . selected( $selected, $raffle['id'], false ) . '>';
+				echo esc_html( $display );
+				echo '</option>';
+			}
+			echo '</optgroup>';
+		}
+	}
+
+	/**
 	 * Get all raffles that have tickets.
 	 *
 	 * @since 1.0.0
 	 *
-	 * @return array Array of raffle data with id, name, and count.
+	 * @return array Array of raffle data with id, name, count, and status_group.
 	 */
 	private function get_raffles_with_tickets() {
 		global $wpdb;
@@ -844,9 +1051,10 @@ class RFWC_Admin_Tickets {
 			$product = wc_get_product( $row->raffle_id );
 			if ( $product ) {
 				$raffles[] = array(
-					'id'    => $row->raffle_id,
-					'name'  => $product->get_name(),
-					'count' => $row->count,
+					'id'           => $row->raffle_id,
+					'name'         => $product->get_name(),
+					'count'        => $row->count,
+					'status_group' => $this->get_raffle_status_group( $product ),
 				);
 			}
 		}
@@ -1234,8 +1442,10 @@ class RFWC_Admin_Tickets {
 		$filter_raffle = isset( $_GET['raffle_id'] ) ? absint( $_GET['raffle_id'] ) : 0;
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Admin page filter.
 		$filter_refund_method = isset( $_GET['refund_method'] ) ? sanitize_text_field( wp_unslash( $_GET['refund_method'] ) ) : '';
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Admin page search value.
+		$search_query = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '';
 
-		$refunded_tickets = $this->get_filtered_tickets( $filter_raffle, 'refunded' );
+		$refunded_tickets = $this->get_filtered_tickets( $filter_raffle, 'refunded', $search_query );
 
 		if ( in_array( $filter_refund_method, array( 'gateway', 'wallet', 'manual', 'manual_done' ), true ) ) {
 			$refunded_tickets = array_filter(
@@ -1249,6 +1459,19 @@ class RFWC_Admin_Tickets {
 		}
 
 		$raffles_with_refunds = $this->get_raffles_with_refunded_tickets();
+
+		$export_csv_url = ! empty( $refunded_tickets ) ? wp_nonce_url(
+			add_query_arg(
+				array(
+					'rfwc_export'   => 1,
+					'raffle_id'     => $filter_raffle ? $filter_raffle : 'all',
+					'status'        => 'refunded',
+					's'             => $search_query,
+				),
+				$base_url
+			),
+			'rfwc_export_tickets'
+		) : '';
 		?>
 		<div class="wrap woocommerce rfwc-tickets-wrap">
 
@@ -1335,19 +1558,30 @@ class RFWC_Admin_Tickets {
 				</div>
 			</div>
 
-			<?php if ( ! empty( $raffles_with_refunds ) ) : ?>
+			<?php if ( $search_query && ! empty( $refunded_tickets ) ) : ?>
+				<span class="subtitle">
+					<?php
+					printf(
+						/* translators: %s: search term */
+						esc_html__( 'Search results for: %s', 'raffle-for-woocommerce' ),
+						'<strong>' . esc_html( $search_query ) . '</strong>'
+					);
+					?>
+				</span>
+			<?php endif; ?>
+
+			<?php if ( ! empty( $raffles_with_refunds ) || $search_query ) : ?>
 				<div class="tablenav top">
 					<div class="alignleft actions">
 						<form method="get" action="">
 							<input type="hidden" name="page" value="rfwc-tickets">
 							<input type="hidden" name="view" value="refunded">
+							<?php if ( $search_query ) : ?>
+								<input type="hidden" name="s" value="<?php echo esc_attr( $search_query ); ?>">
+							<?php endif; ?>
 							<select name="raffle_id">
 								<option value=""><?php esc_html_e( 'All raffles', 'raffle-for-woocommerce' ); ?></option>
-								<?php foreach ( $raffles_with_refunds as $raffle ) : ?>
-									<option value="<?php echo esc_attr( $raffle['id'] ); ?>" <?php selected( $filter_raffle, $raffle['id'] ); ?>>
-										<?php echo esc_html( $raffle['name'] ); ?> (<?php echo esc_html( $raffle['count'] ); ?>)
-									</option>
-								<?php endforeach; ?>
+								<?php $this->render_grouped_raffle_options( $raffles_with_refunds, $filter_raffle ); ?>
 							</select>
 							<select name="refund_method">
 								<option value=""><?php esc_html_e( 'All refund types', 'raffle-for-woocommerce' ); ?></option>
@@ -1371,6 +1605,24 @@ class RFWC_Admin_Tickets {
 							);
 							?>
 						</span>
+					</div>
+					<div class="alignright actions rfwc-tablenav-right">
+						<form method="get" action="" class="rfwc-search-form">
+							<input type="hidden" name="page" value="rfwc-tickets">
+							<input type="hidden" name="view" value="refunded">
+							<?php if ( $filter_raffle ) : ?>
+								<input type="hidden" name="raffle_id" value="<?php echo esc_attr( $filter_raffle ); ?>">
+							<?php endif; ?>
+							<?php if ( $filter_refund_method ) : ?>
+								<input type="hidden" name="refund_method" value="<?php echo esc_attr( $filter_refund_method ); ?>">
+							<?php endif; ?>
+							<label class="screen-reader-text" for="rfwc-refund-search-input"><?php esc_html_e( 'Search refunded tickets', 'raffle-for-woocommerce' ); ?></label>
+							<input type="search" id="rfwc-refund-search-input" name="s" value="<?php echo esc_attr( $search_query ); ?>" placeholder="<?php esc_attr_e( 'Search by ticket, name, or email...', 'raffle-for-woocommerce' ); ?>">
+							<input type="submit" class="button" value="<?php esc_attr_e( 'Search', 'raffle-for-woocommerce' ); ?>">
+						</form>
+						<?php if ( $export_csv_url ) : ?>
+							<a href="<?php echo esc_url( $export_csv_url ); ?>" class="button rfwc-export-csv-btn"><?php esc_html_e( 'Export CSV', 'raffle-for-woocommerce' ); ?></a>
+						<?php endif; ?>
 					</div>
 					<br class="clear">
 				</div>
@@ -1417,6 +1669,9 @@ class RFWC_Admin_Tickets {
 							<tr>
 								<td class="column-ticket">
 									<strong class="rfwc-ticket-number"><?php echo esc_html( $ticket->get_formatted_ticket_number() ); ?></strong>
+									<div class="row-actions">
+										<span class="view-order"><a href="<?php echo esc_url( $order_url ); ?>"><?php esc_html_e( 'View Order', 'raffle-for-woocommerce' ); ?></a></span>
+									</div>
 								</td>
 								<td class="column-raffle">
 									<?php if ( $raffle ) : ?>
@@ -1526,9 +1781,10 @@ class RFWC_Admin_Tickets {
 			$product = wc_get_product( $row->raffle_id );
 			if ( $product ) {
 				$raffles[] = array(
-					'id'    => $row->raffle_id,
-					'name'  => $product->get_name(),
-					'count' => $row->count,
+					'id'           => $row->raffle_id,
+					'name'         => $product->get_name(),
+					'count'        => $row->count,
+					'status_group' => $this->get_raffle_status_group( $product ),
 				);
 			}
 		}

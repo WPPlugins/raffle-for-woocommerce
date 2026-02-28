@@ -359,17 +359,20 @@
 	white-space: nowrap;
 }
 
-.rfwc-tickets-table .row-actions {
+.rfwc-tickets-table .row-actions,
+.rfwc-winners-table .row-actions {
 	visibility: hidden;
 	padding: 2px 0 0;
 	font-size: 12px;
 }
 
-.rfwc-tickets-table tr:hover .row-actions {
+.rfwc-tickets-table tr:hover .row-actions,
+.rfwc-winners-table tr:hover .row-actions {
 	visibility: visible;
 }
 
-.rfwc-tickets-table .row-actions a {
+.rfwc-tickets-table .row-actions a,
+.rfwc-winners-table .row-actions a {
 	text-decoration: none;
 }
 
