@@ -47,6 +47,7 @@ class RFWC_Admin_Tickets {
 		// AJAX handlers for mass refund.
 		add_action( 'wp_ajax_rfwc_mass_refund_info', array( $this, 'ajax_mass_refund_info' ) );
 		add_action( 'wp_ajax_rfwc_mass_refund_process', array( $this, 'ajax_mass_refund_process' ) );
+		add_action( 'wp_ajax_rfwc_mass_refund_complete', array( $this, 'ajax_mass_refund_complete' ) );
 
 		// AJAX handlers for selective refund.
 		add_action( 'wp_ajax_rfwc_selective_refund_info', array( $this, 'ajax_selective_refund_info' ) );
@@ -645,10 +646,18 @@ class RFWC_Admin_Tickets {
 								</th>
 								<td class="column-ticket">
 									<strong class="rfwc-ticket-number"><?php echo esc_html( $ticket->get_formatted_ticket_number() ); ?></strong>
-								<?php if ( 'active' === $status ) : ?>
-									<span class="rfwc-status-badge rfwc-status-active"><?php esc_html_e( 'Active', 'raffle-for-woocommerce' ); ?></span>
-								<?php elseif ( 'winner' === $status ) : ?>
+							<?php if ( 'active' === $status ) : ?>
+								<span class="rfwc-status-badge rfwc-status-active"><?php esc_html_e( 'Active', 'raffle-for-woocommerce' ); ?></span>
+							<?php elseif ( 'winner' === $status ) : ?>
+								<?php
+								$winner_record     = RFWC_Winner::get_by_ticket( $ticket->get_id() );
+								$is_instant_winner = $winner_record && 'instant_win' === $winner_record->get_selection_method();
+								?>
+								<?php if ( $is_instant_winner ) : ?>
+									<span class="rfwc-status-badge rfwc-status-instant-winner"><?php esc_html_e( 'Instant Winner', 'raffle-for-woocommerce' ); ?></span>
+								<?php else : ?>
 									<span class="rfwc-status-badge rfwc-status-winner"><?php esc_html_e( 'Winner', 'raffle-for-woocommerce' ); ?></span>
+								<?php endif; ?>
 								<?php elseif ( 'cancelled' === $status ) : ?>
 									<span class="rfwc-status-badge rfwc-status-cancelled"><?php esc_html_e( 'Cancelled', 'raffle-for-woocommerce' ); ?></span>
 								<?php elseif ( 'expired' === $status ) : ?>
@@ -844,6 +853,7 @@ class RFWC_Admin_Tickets {
 							<th scope="col" class="manage-column column-raffle"><?php esc_html_e( 'Raffle', 'raffle-for-woocommerce' ); ?></th>
 							<th scope="col" class="manage-column column-winner"><?php esc_html_e( 'Winner', 'raffle-for-woocommerce' ); ?></th>
 							<th scope="col" class="manage-column column-tier"><?php esc_html_e( 'Prize Tier', 'raffle-for-woocommerce' ); ?></th>
+							<th scope="col" class="manage-column column-method"><?php esc_html_e( 'Method', 'raffle-for-woocommerce' ); ?></th>
 							<th scope="col" class="manage-column column-status"><?php esc_html_e( 'Status', 'raffle-for-woocommerce' ); ?></th>
 							<th scope="col" class="manage-column column-date"><?php esc_html_e( 'Date Won', 'raffle-for-woocommerce' ); ?></th>
 							<th scope="col" class="manage-column column-actions"><?php esc_html_e( 'Actions', 'raffle-for-woocommerce' ); ?></th>
@@ -886,6 +896,13 @@ class RFWC_Admin_Tickets {
 								</td>
 								<td class="column-tier">
 									<span class="rfwc-prize-tier"><?php echo esc_html( $winner->get_prize_tier() ); ?></span>
+								</td>
+								<td class="column-method">
+									<?php if ( 'instant_win' === $winner->get_selection_method() ) : ?>
+										<span class="rfwc-method-badge rfwc-method-instant-win">⚡ <?php echo esc_html( $winner->get_selection_method_label() ); ?></span>
+									<?php else : ?>
+										<span class="rfwc-method-badge rfwc-method-draw"><?php echo esc_html( $winner->get_selection_method_label() ); ?></span>
+									<?php endif; ?>
 								</td>
 								<td class="column-status">
 									<?php if ( $winner->is_claimed() ) : ?>
@@ -1972,6 +1989,8 @@ class RFWC_Admin_Tickets {
 		$order->update_meta_data( '_rfwc_refund_method', $refund_method );
 		$order->save();
 
+		$this->fire_refund_emails( $raffle_id, $order_id, $refund_amount, $raffle_status );
+
 		$this->log_activity(
 			$raffle_id,
 			'mass_refund',
@@ -2004,6 +2023,62 @@ class RFWC_Admin_Tickets {
 				),
 			)
 		);
+	}
+
+	/**
+	 * AJAX: Finalize mass refund — fires the summary email action.
+	 *
+	 * Called once by JS after all per-order refund calls complete.
+	 * Aggregates the client-side tallies and fires `rfwc_mass_refund_completed`
+	 * so the admin summary email (and any other listeners) can trigger.
+	 *
+	 * @since 1.1.0
+	 */
+	public function ajax_mass_refund_complete() {
+		check_ajax_referer( 'rfwc_tickets_nonce', 'nonce' );
+
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Permission denied.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		$raffle_id = isset( $_POST['raffle_id'] ) ? absint( $_POST['raffle_id'] ) : 0;
+
+		if ( ! $raffle_id ) {
+			wp_send_json_error( array( 'message' => __( 'Missing raffle ID.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Nonce verified above.
+		$summary = array(
+			'orders_refunded' => isset( $_POST['orders_refunded'] ) ? absint( $_POST['orders_refunded'] ) : 0,
+			'orders_failed'   => isset( $_POST['orders_failed'] ) ? absint( $_POST['orders_failed'] ) : 0,
+			'total_amount'    => isset( $_POST['total_amount'] ) ? (float) $_POST['total_amount'] : 0,
+			'failures'        => isset( $_POST['failures'] ) ? array_map( 'sanitize_text_field', wp_unslash( (array) $_POST['failures'] ) ) : array(),
+		);
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+
+		/**
+		 * Fires after all mass refund orders have been processed.
+		 *
+		 * @since 1.1.0
+		 *
+		 * @param int   $raffle_id Raffle product ID.
+		 * @param array $summary   { orders_refunded, orders_failed, total_amount, failures }.
+		 */
+		do_action( 'rfwc_mass_refund_completed', $raffle_id, $summary );
+
+		$this->log_activity(
+			$raffle_id,
+			'mass_refund_complete',
+			sprintf(
+				/* translators: 1: orders refunded count, 2: orders failed count, 3: total refund amount */
+				__( 'Mass refund completed: %1$d orders refunded, %2$d failed. Total: %3$s.', 'raffle-for-woocommerce' ),
+				$summary['orders_refunded'],
+				$summary['orders_failed'],
+				wp_strip_all_tags( wc_price( $summary['total_amount'] ) )
+			)
+		);
+
+		wp_send_json_success( array( 'message' => __( 'Mass refund finalized.', 'raffle-for-woocommerce' ) ) );
 	}
 
 	/**
@@ -2302,6 +2377,11 @@ class RFWC_Admin_Tickets {
 		$order->update_meta_data( '_rfwc_refund_method', $refund_method );
 		$order->save();
 
+		// Fire refund email notifications for each raffle.
+		foreach ( $raffle_counts as $rid => $count ) {
+			$this->fire_refund_emails( $rid, $order_id, $refund_amount, __( 'Selective refund', 'raffle-for-woocommerce' ) );
+		}
+
 		// Log to activity log — use the first raffle_id for the log entry.
 		$first_raffle_id = ! empty( $tickets_data ) ? (int) $tickets_data[0]->raffle_id : 0;
 		$this->log_activity(
@@ -2474,6 +2554,96 @@ class RFWC_Admin_Tickets {
 	}
 
 	/**
+	 * Fire refund email notifications for refunded tickets.
+	 *
+	 * Groups refunded tickets by holder email and sends a ticket refunded
+	 * notification to each unique holder, including gift recipients.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param int    $raffle_id     Raffle product ID.
+	 * @param int    $order_id      Order ID.
+	 * @param float  $refund_amount Total refund amount for this order.
+	 * @param string $reason        Refund reason or raffle status.
+	 */
+	private function fire_refund_emails( $raffle_id, $order_id, $refund_amount, $reason = '' ) {
+		if ( ! function_exists( 'WC' ) || ! WC()->mailer() ) {
+			return;
+		}
+
+		global $wpdb;
+		$table = esc_sql( $wpdb->prefix . 'rfwc_tickets' );
+
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT id, ticket_number, raffle_id, purchaser_email, recipient_email, is_gift FROM {$table} WHERE raffle_id = %d AND order_id = %d AND status = 'refunded'",
+				$raffle_id,
+				$order_id
+			)
+		);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared
+
+		if ( empty( $rows ) ) {
+			return;
+		}
+
+		$product = wc_get_product( $raffle_id );
+		$prefix  = $product ? $product->get_meta( '_rfwc_ticket_prefix', true ) : '';
+		$suffix  = $product ? $product->get_meta( '_rfwc_ticket_suffix', true ) : '';
+
+		$by_email = array();
+		foreach ( $rows as $row ) {
+			$holder_email = ! empty( $row->is_gift ) && ! empty( $row->recipient_email )
+				? $row->recipient_email
+				: $row->purchaser_email;
+
+			if ( empty( $holder_email ) ) {
+				continue;
+			}
+
+			$key = strtolower( trim( $holder_email ) );
+			if ( ! isset( $by_email[ $key ] ) ) {
+				$by_email[ $key ] = array();
+			}
+
+			$number = $row->ticket_number;
+			if ( $prefix ) {
+				$number = $prefix . $number;
+			}
+			if ( $suffix ) {
+				$number .= $suffix;
+			}
+
+			$by_email[ $key ][] = array( 'ticket_number' => $number );
+		}
+
+		foreach ( $by_email as $email => $tickets ) {
+			/**
+			 * Triggers ticket refunded email to holder.
+			 *
+			 * @since 1.1.0
+			 *
+			 * @param string $email     Recipient email.
+			 * @param array  $tickets   Array of ticket data arrays.
+			 * @param int    $raffle_id Raffle product ID.
+			 * @param array  $args      Additional args.
+			 */
+			do_action(
+				'rfwc_ticket_refunded_notification',
+				$email,
+				$tickets,
+				$raffle_id,
+				array(
+					'refund_amount' => $refund_amount,
+					'refund_reason' => $reason,
+					'order_id'      => $order_id,
+				)
+			);
+		}
+	}
+
+	/**
 	 * AJAX: Mark a manual refund as done (admin has sent the money offline).
 	 *
 	 * Updates the order meta from 'manual' to 'manual_done' and adds an
@@ -2557,7 +2727,7 @@ class RFWC_Admin_Tickets {
 	 * collects all known prefixes and returns additional search terms with
 	 * those prefixes removed, so the SQL LIKE can match the raw number.
 	 *
-	 * @since 1.5.6
+	 * @since 1.1.0
 	 *
 	 * @param string $search The original search term.
 	 *

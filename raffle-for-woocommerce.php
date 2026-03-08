@@ -3,7 +3,7 @@
  * Plugin Name:       Raffle for WooCommerce
  * Plugin URI:        https://wordpress.org/plugins/raffle-for-woocommerce
  * Description:       Run raffles with WooCommerce. Sell tickets and let customers buy tickets for friends and family. PDF tickets, QR validation, and winner selection included.
- * Version:           1.0.10
+ * Version:           1.1.0
  * Author:            Themology
  * Author URI:        https://themology.com
  * License:           GPL v2 or later
@@ -28,7 +28,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @var string
  */
-define( 'RFWC_VERSION', '1.0.10' );
+define( 'RFWC_VERSION', '1.1.0' );
 
 /**
  * Plugin file path.
@@ -227,6 +227,9 @@ final class Raffle_For_WooCommerce {
 			require_once RFWC_PLUGIN_DIR . 'includes/class-rfwc-gift-checkout.php';
 		}
 
+		// Instant win evaluator (evaluates tickets at generation time).
+		require_once RFWC_PLUGIN_DIR . 'includes/class-rfwc-instant-win-evaluator.php';
+
 		// Prize fulfillment (handles auto-orders for winners).
 		require_once RFWC_PLUGIN_DIR . 'includes/class-rfwc-prize-fulfillment.php';
 
@@ -363,6 +366,9 @@ final class Raffle_For_WooCommerce {
 		new RFWC_Ticket_Generator();
 		new RFWC_My_Account();
 
+		// Initialize instant win evaluator.
+		new RFWC_Instant_Win_Evaluator();
+
 		// Initialize scheduler for automatic winner draws.
 		new RFWC_Scheduler();
 
@@ -397,6 +403,18 @@ final class Raffle_For_WooCommerce {
 			new RFWC_Gift_Checkout();
 			new RFWC_Blocks_Integration();
 		}
+
+		/**
+		 * Fires after all core classes are instantiated.
+		 *
+		 * Addons (e.g. Raffle for WooCommerce Pro) should hook here to
+		 * initialize, knowing all core classes and hooks are available.
+		 *
+		 * @since 1.1.0
+		 *
+		 * @param Raffle_For_WooCommerce $this Main plugin instance.
+		 */
+		do_action( 'rfwc_loaded', $this );
 	}
 
 	/**
@@ -545,6 +563,55 @@ final class Raffle_For_WooCommerce {
  */
 function rfwc() {
 	return Raffle_For_WooCommerce::instance();
+}
+
+/**
+ * Check whether the Pro addon is active and has a valid license.
+ *
+ * @since 1.1.0
+ *
+ * @return bool True if Pro is active with a valid license.
+ */
+function rfwc_is_pro_active() {
+	if ( ! defined( 'RFWC_PRO_VERSION' ) ) {
+		return false;
+	}
+
+	if ( class_exists( 'RFWC_Pro_License' ) && method_exists( 'RFWC_Pro_License', 'is_valid' ) ) {
+		return RFWC_Pro_License::is_valid();
+	}
+
+	return true;
+}
+
+/**
+ * Check whether a feature module is globally enabled.
+ *
+ * Reads the WP option for the given feature key and returns true/false.
+ * All 1.1.0+ features default to 'no' (opt-in). Pre-existing features
+ * like bulk discounts default to 'yes' (backward compatible).
+ *
+ * @since 1.1.0
+ *
+ * @param string $feature Option key, e.g. 'rfwc_enable_instant_win'.
+ * @return bool
+ */
+function rfwc_feature_enabled( $feature ) {
+	$defaults = array(
+		'rfwc_enable_bulk_discounts' => 'yes',
+	);
+
+	$default = isset( $defaults[ $feature ] ) ? $defaults[ $feature ] : 'no';
+
+	/**
+	 * Filters whether a feature module is enabled.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param bool   $enabled Whether the feature is enabled.
+	 * @param string $feature The feature option key.
+	 */
+	return apply_filters( 'rfwc_feature_enabled', get_option( $feature, $default ) === 'yes', $feature );
 }
 
 // Initialize the plugin.

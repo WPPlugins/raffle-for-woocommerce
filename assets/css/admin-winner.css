@@ -186,8 +186,31 @@
 	width: 80px;
 }
 
+.rfwc-winners-list .column-method {
+	width: 110px;
+}
+
 .rfwc-winners-list .column-actions {
 	width: 140px;
+}
+
+.rfwc-method-badge {
+	display: inline-block;
+	padding: 2px 8px;
+	border-radius: 3px;
+	font-size: 12px;
+	font-weight: 500;
+	white-space: nowrap;
+}
+
+.rfwc-method-instant-win {
+	background: linear-gradient(135deg, #fbbf24, #f59e0b);
+	color: #78350f;
+}
+
+.rfwc-method-draw {
+	background: #e5e7eb;
+	color: #374151;
 }
 
 .rfwc-prize-tier {
@@ -315,6 +338,80 @@
 	color: #004085;
 }
 
+/* Extend / Relist section */
+.rfwc-extend-relist-section {
+	margin-bottom: 16px;
+	padding: 16px;
+	background: #f8f9fa;
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+}
+
+.rfwc-extend-relist-section h4 {
+	margin: 0 0 14px;
+	font-size: 13px;
+	font-weight: 600;
+}
+
+.rfwc-extend-date-row {
+	margin-bottom: 16px;
+}
+
+.rfwc-extend-date-row > .description {
+	display: block;
+	margin-top: 6px;
+	color: #646970;
+	font-style: normal;
+	font-size: 12px;
+}
+
+.rfwc-extend-date-inputs {
+	display: flex;
+	gap: 8px;
+}
+
+.rfwc-extend-date-inputs .rfwc-field {
+	box-sizing: border-box;
+}
+
+.rfwc-extend-date-inputs .rfwc-field:first-child {
+	width: 160px;
+}
+
+.rfwc-extend-date-inputs .rfwc-field:last-child {
+	width: 80px;
+}
+
+.rfwc-extend-relist-buttons {
+	display: flex;
+	gap: 12px;
+	flex-wrap: wrap;
+}
+
+.rfwc-extend-relist-action {
+	flex: 1;
+	min-width: 200px;
+	padding: 12px;
+	background: #fff;
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+}
+
+.rfwc-extend-relist-action .button {
+	display: block;
+	width: 100%;
+	text-align: center;
+	margin-bottom: 8px;
+}
+
+.rfwc-extend-relist-action .description {
+	display: block;
+	color: #646970;
+	font-style: normal;
+	font-size: 12px;
+	line-height: 1.4;
+}
+
 /* HR styling */
 .rfwc-winner-selection-wrap hr {
 	margin: 16px 0;
@@ -370,6 +467,34 @@
 		width: 100%;
 		margin: 4px 0;
 	}
+
+	.rfwc-extend-relist-buttons {
+		flex-direction: column;
+	}
+
+	.rfwc-extend-relist-action {
+		min-width: 0;
+	}
+
+	.rfwc-extend-date-inputs .rfwc-field:first-child {
+		flex: 1;
+		width: auto;
+	}
+}
+
+.rfwc-manual-disabled-notice {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 10px 14px;
+	background: #f0f0f1;
+	border-left: 4px solid #dba617;
+	color: #50575e;
+	font-size: 13px;
+}
+
+.rfwc-manual-disabled-notice .dashicons {
+	color: #dba617;
 }
 
 @media screen and (max-width: 480px) {

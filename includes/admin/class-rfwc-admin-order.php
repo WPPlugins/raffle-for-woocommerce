@@ -90,7 +90,7 @@ class RFWC_Admin_Order {
 	 * Shows gift info and per-ticket recipient assignments.
 	 *
 	 * @since 1.0.0
-	 * @since 1.6.0 Now shows all per-ticket recipients with ticket numbers.
+	 * @since 1.1.0 Now shows all per-ticket recipients with ticket numbers.
 	 *
 	 * @param WC_Order $order Order object.
 	 */
@@ -288,7 +288,7 @@ class RFWC_Admin_Order {
 	/**
 	 * Get gift entries from order line item meta (before tickets are generated).
 	 *
-	 * @since 1.6.0
+	 * @since 1.1.0
 	 *
 	 * @param WC_Order $order Order object.
 	 * @return array Array of gift entry arrays with name and email keys.

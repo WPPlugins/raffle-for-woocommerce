@@ -696,6 +696,83 @@ body.rfwc-raffle-product form.cart {
 }
 
 /* ==========================================================================
+   Range Slider (opt-in replacement for quantity input)
+   ========================================================================== */
+
+.rfwc-range-slider {
+	flex: 1;
+	display: flex;
+	align-items: center;
+	gap: 0.75em;
+	min-width: 0;
+}
+
+.rfwc-range-slider-track {
+	flex: 1;
+	min-width: 0;
+}
+
+.rfwc-range-input {
+	-webkit-appearance: none;
+	appearance: none;
+	width: 100%;
+	height: 8px;
+	background: #e0e0e0;
+	border-radius: 4px;
+	outline: none;
+	cursor: pointer;
+}
+
+.rfwc-range-input::-webkit-slider-thumb {
+	-webkit-appearance: none;
+	appearance: none;
+	width: 22px;
+	height: 22px;
+	background: var(--rfwc-accent);
+	border: 2px solid #fff;
+	border-radius: 50%;
+	box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+	cursor: pointer;
+	transition: transform 0.15s ease;
+}
+
+.rfwc-range-input::-webkit-slider-thumb:hover {
+	transform: scale(1.15);
+}
+
+.rfwc-range-input::-moz-range-thumb {
+	width: 22px;
+	height: 22px;
+	background: var(--rfwc-accent);
+	border: 2px solid #fff;
+	border-radius: 50%;
+	box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+	cursor: pointer;
+}
+
+.rfwc-range-slider-info {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	min-width: 3em;
+	flex-shrink: 0;
+}
+
+.rfwc-range-value {
+	font-size: 1.3em;
+	font-weight: 700;
+	color: var(--rfwc-accent);
+	line-height: 1.2;
+	font-variant-numeric: tabular-nums;
+}
+
+.rfwc-range-bounds {
+	font-size: 0.7em;
+	color: #999;
+	white-space: nowrap;
+}
+
+/* ==========================================================================
    Gift Toggle
    ========================================================================== */
 
@@ -963,6 +1040,28 @@ body.rfwc-raffle-product form.cart {
 	font-size: 1.2em;
 }
 
+.rfwc-winner-images {
+	display: flex;
+	gap: 0.4em;
+	flex-shrink: 0;
+	margin-left: auto;
+	align-items: center;
+}
+
+.rfwc-winner-product-image img,
+.rfwc-winner-prize-image img {
+	width: 48px;
+	height: 48px;
+	border-radius: 6px;
+	object-fit: cover;
+	border: 2px solid rgba(251, 191, 36, 0.3);
+	display: block;
+}
+
+.rfwc-winner-prize-image img {
+	border-color: rgba(22, 163, 74, 0.3);
+}
+
 .rfwc-draw-date {
 	margin: 1em 0 0;
 	font-size: 0.85em;
@@ -980,6 +1079,60 @@ body.rfwc-raffle-product form.cart {
 	color: #92400e;
 	text-decoration: underline;
 	font-weight: 500;
+}
+
+/* Instant Win winners section — amber/lightning theme */
+.rfwc-winners-instant-win {
+	background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+	border: 2px solid #f59e0b;
+	margin-bottom: 1em;
+}
+
+.rfwc-winners-instant-win .rfwc-winners-header {
+	border-bottom-color: #f59e0b;
+}
+
+.rfwc-winners-instant-win .rfwc-winners-title {
+	color: #92400e;
+}
+
+.rfwc-winners-instant-win .rfwc-winner-item {
+	background: rgba(245, 158, 11, 0.08);
+}
+
+.rfwc-iw-bolt {
+	font-size: 1.3em;
+}
+
+/* Main draw winners section — standard gold/trophy theme */
+.rfwc-winners-main-draw {
+	background: linear-gradient(135deg, #fefce8 0%, #fef9c3 100%);
+	border: 2px solid #fbbf24;
+}
+
+/* Admin: method badge in the winners table */
+.rfwc-method-badge {
+	display: inline-block;
+	padding: 2px 8px;
+	border-radius: 3px;
+	font-size: 0.85em;
+	font-weight: 500;
+}
+
+.rfwc-method-instant-win {
+	background: linear-gradient(135deg, #fbbf24, #f59e0b);
+	color: #78350f;
+}
+
+.rfwc-method-draw {
+	background: #e5e7eb;
+	color: #374151;
+}
+
+/* Admin: instant winner badge in tickets list */
+.rfwc-status-instant-winner {
+	background: linear-gradient(135deg, #fbbf24, #f59e0b);
+	color: #78350f;
 }
 
 /* ==========================================================================
@@ -1258,6 +1411,249 @@ body.rfwc-raffle-product form.cart {
 }
 
 /* ==========================================================================
+   Instant Win Badge
+   ========================================================================== */
+
+.rfwc-instant-win-badge {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	text-align: center;
+	width: fit-content;
+	margin: 12px auto;
+	background: var(--rfwc-accent-bg-light);
+	border: 1px solid var(--rfwc-accent-border-solid);
+	padding: 10px 16px;
+	border-radius: 8px;
+	gap: 2px;
+}
+
+.rfwc-badge-align-left {
+	margin-left: 0;
+	margin-right: auto;
+}
+
+.rfwc-badge-align-center {
+	margin-left: auto;
+	margin-right: auto;
+}
+
+.rfwc-badge-align-right {
+	margin-left: auto;
+	margin-right: 0;
+}
+
+.rfwc-badge-align-full-width {
+	width: 100%;
+	margin-left: 0;
+	margin-right: 0;
+}
+
+.rfwc-iw-badge-title {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.rfwc-iw-badge-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 22px;
+	height: 22px;
+	background: var(--rfwc-accent);
+	color: #fff;
+	border-radius: 50%;
+	font-size: 0.75em;
+	line-height: 1;
+	flex-shrink: 0;
+}
+
+.rfwc-iw-badge-text {
+	font-size: 0.95em;
+	font-weight: 700;
+	text-transform: uppercase;
+	letter-spacing: 0.5px;
+	color: var(--rfwc-accent-dark);
+}
+
+.rfwc-iw-badge-sub {
+	font-weight: 400;
+	font-size: 0.8em;
+	color: #666;
+}
+
+/* ==========================================================================
+   Instant Win Thank-You Page
+   ========================================================================== */
+
+.rfwc-instant-win-thankyou {
+	margin: 24px 0;
+}
+
+.rfwc-iw-result {
+	padding: 20px;
+	border-radius: 10px;
+	margin-bottom: 16px;
+}
+
+.rfwc-iw-winner {
+	background: linear-gradient(135deg, #fef3c7, #fde68a);
+	border: 2px solid #f59e0b;
+	text-align: center;
+}
+
+.rfwc-iw-winner h3 {
+	color: #92400e;
+	margin: 8px 0 12px;
+	font-size: 1.3em;
+}
+
+.rfwc-iw-icon {
+	font-size: 2.5em;
+	display: block;
+	line-height: 1;
+}
+
+.rfwc-iw-ticket-result {
+	margin: 4px 0;
+	font-size: 0.95em;
+}
+
+.rfwc-iw-ticket-won {
+	color: #92400e;
+	font-weight: 600;
+}
+
+.rfwc-iw-prize-note {
+	margin: 12px 0 4px;
+	font-size: 0.9em;
+	color: #92400e;
+}
+
+.rfwc-iw-remaining-note {
+	margin: 4px 0 0;
+	font-size: 0.85em;
+	color: #78716c;
+	font-style: italic;
+}
+
+.rfwc-iw-not-winner {
+	background: var(--rfwc-accent-bg-light, #faf5ff);
+	border: 1px solid var(--rfwc-accent-border-solid, #d4bce8);
+	color: #4a5568;
+}
+
+.rfwc-iw-not-winner p {
+	margin: 0;
+}
+
+/* ==========================================================================
+   Skill Question Timer & Dropdown
+   ========================================================================== */
+
+.rfwc-skill-timer {
+	display: inline-block;
+	margin-left: 8px;
+	font-weight: 700;
+	color: var(--rfwc-accent, #7f54b3);
+	font-size: 0.9em;
+}
+
+.rfwc-timer-warning {
+	color: #dc2626;
+	animation: rfwc-pulse 1s ease-in-out infinite;
+}
+
+.rfwc-timer-expired {
+	color: #dc2626;
+}
+
+@keyframes rfwc-pulse {
+	0%, 100% { opacity: 1; }
+	50% { opacity: 0.5; }
+}
+
+.rfwc-skill-timer-expired-msg {
+	color: #dc2626;
+	font-weight: 600;
+	font-size: 0.9em;
+	margin: 8px 0;
+}
+
+.rfwc-skill-answer-dropdown {
+	width: 100%;
+	padding: 8px 12px;
+	border: 1px solid #d1d5db;
+	border-radius: 6px;
+	font-size: 0.95em;
+	margin-top: 8px;
+}
+
+.rfwc-skill-answer-dropdown:focus {
+	border-color: var(--rfwc-accent, #7f54b3);
+	outline: none;
+	box-shadow: 0 0 0 2px rgba(var(--rfwc-accent-rgb, 127, 84, 179), 0.2);
+}
+
+/* ==========================================================================
+   Instant Win Tags (My Account)
+   ========================================================================== */
+
+.rfwc-iw-tag {
+	display: inline-block;
+	padding: 2px 8px;
+	border-radius: 4px;
+	font-size: 0.8em;
+	vertical-align: middle;
+	margin-left: 4px;
+}
+
+.rfwc-iw-tag-won {
+	background: linear-gradient(135deg, #fbbf24, #f59e0b);
+	color: #78350f;
+	font-weight: 700;
+}
+
+.rfwc-iw-tag-lost {
+	color: #6b7280;
+	font-style: italic;
+}
+
+/* ==========================================================================
+   Guest Login Notice
+   ========================================================================== */
+
+.rfwc-guest-login-notice {
+	text-align: center;
+	padding: 20px;
+	border: 1px dashed var(--rfwc-accent-border-solid, #d4bce8);
+	border-radius: 8px;
+	background: var(--rfwc-accent-bg-light, #faf5ff);
+	margin: 16px 0;
+}
+
+.rfwc-guest-login-notice p {
+	margin: 0 0 12px;
+	color: #4a5568;
+	font-size: 0.95em;
+}
+
+.rfwc-login-button {
+	background-color: var(--rfwc-accent, #7f54b3) !important;
+	color: #fff !important;
+	border: none !important;
+	border-radius: 6px !important;
+	padding: 10px 24px !important;
+	font-weight: 600 !important;
+	transition: background-color 0.2s ease !important;
+}
+
+.rfwc-login-button:hover {
+	background-color: var(--rfwc-accent-dark, #6b47a0) !important;
+}
+
+/* ==========================================================================
    Responsive
    ========================================================================== */
 
@@ -1287,4 +1683,52 @@ body.rfwc-raffle-product form.cart {
 	.rfwc-winner-item {
 		flex-wrap: wrap;
 	}
+}
+
+/* ==========================================================================
+   INSTANT WIN RIBBON — Product image overlay
+   Like WooCommerce's .onsale badge but for Instant Win raffles.
+   ========================================================================== */
+
+.rfwc-iw-ribbon {
+	position: absolute;
+	z-index: 9;
+	display: inline-block;
+	padding: 6px 14px;
+	font-size: 0.75em;
+	font-weight: 700;
+	line-height: 1.3;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	white-space: nowrap;
+	pointer-events: none;
+	background: var(--rfwc-accent);
+	color: #fff;
+	border-radius: 4px;
+	box-shadow: 0 2px 8px rgba(var(--rfwc-accent-rgb), 0.35);
+}
+
+.rfwc-iw-ribbon--top-right {
+	top: 8px;
+	right: 50px; /* Clear WooCommerce gallery zoom/lightbox icon */
+}
+
+.rfwc-iw-ribbon--top-left {
+	top: 8px;
+	left: 8px;
+}
+
+/* On archive/shop pages there's no zoom icon, so top-right can sit flush */
+.woocommerce ul.products .rfwc-iw-ribbon--top-right {
+	right: 8px;
+}
+
+/* Gallery wrapper needs positioning context for single product */
+.woocommerce-product-gallery {
+	position: relative;
+}
+
+/* Archive product cards — ensure positioning context */
+.woocommerce ul.products li.product {
+	position: relative;
 }

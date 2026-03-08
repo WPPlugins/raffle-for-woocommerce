@@ -299,9 +299,46 @@
     });
   }
 
+  /**
+   * Instant Win field visibility toggles.
+   */
+  function initInstantWinFields() {
+    var $enabledCheckbox = $( '#_rfwc_instant_win_enabled' );
+    var $modeSelect      = $( '#_rfwc_instant_win_mode' );
+    var $iwOnlyCheckbox  = $( '#_rfwc_instant_win_only' );
+    var $autoDrawCheckbox = $( '#_rfwc_auto_draw' );
+
+    function toggleIWFields() {
+      var enabled = $enabledCheckbox.is( ':checked' );
+      var mode    = $modeSelect.val();
+      var iwOnly  = $iwOnlyCheckbox.is( ':checked' );
+
+      $( '.rfwc-iw-field' ).toggleClass( 'rfwc-hidden', ! enabled );
+
+      if ( enabled ) {
+        $( '.rfwc-iw-probability-field' ).toggleClass( 'rfwc-hidden', 'probability' !== mode );
+        $( '.rfwc-iw-interval-field' ).toggleClass( 'rfwc-hidden', 'guaranteed' !== mode );
+      }
+
+      if ( enabled && iwOnly ) {
+        $autoDrawCheckbox.prop( 'checked', false ).prop( 'disabled', true );
+        $autoDrawCheckbox.closest( '.form-field, p' ).css( 'opacity', '0.4' );
+      } else {
+        $autoDrawCheckbox.prop( 'disabled', false );
+        $autoDrawCheckbox.closest( '.form-field, p' ).css( 'opacity', '' );
+      }
+    }
+
+    $enabledCheckbox.on( 'change', toggleIWFields );
+    $modeSelect.on( 'change', toggleIWFields );
+    $iwOnlyCheckbox.on( 'change', toggleIWFields );
+    toggleIWFields();
+  }
+
   $(document).ready(function () {
     RFWAdmin.init();
     initBulkTierFields();
+    initInstantWinFields();
 
     // Handle welcome notice dismissal.
     $('.notice[data-notice="rfwc-welcome"]').on(

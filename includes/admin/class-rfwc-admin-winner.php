@@ -46,6 +46,8 @@ class RFWC_Admin_Winner {
 		add_action( 'wp_ajax_rfwc_mark_prize_claimed', array( $this, 'ajax_mark_claimed' ) );
 		add_action( 'wp_ajax_rfwc_mark_raffle_failed', array( $this, 'ajax_mark_raffle_failed' ) );
 		add_action( 'wp_ajax_rfwc_cancel_raffle', array( $this, 'ajax_cancel_raffle' ) );
+		add_action( 'wp_ajax_rfwc_extend_raffle', array( $this, 'ajax_extend_raffle' ) );
+		add_action( 'wp_ajax_rfwc_relist_raffle', array( $this, 'ajax_relist_raffle' ) );
 
 		// Enqueue scripts.
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_scripts' ) );
@@ -123,6 +125,7 @@ class RFWC_Admin_Winner {
 						<p><?php esc_html_e( 'This raffle has been marked as failed. You can process refunds from the Raffle Tickets > Refunded tab.', 'raffle-for-woocommerce' ); ?></p>
 					</div>
 				</div>
+				<?php $this->render_extend_relist_buttons( $raffle_id ); ?>
 			<?php elseif ( 'cancelled' === $raffle_status ) : ?>
 				<div class="rfwc-raffle-status-notice rfwc-status-cancelled-notice">
 					<span class="dashicons dashicons-dismiss"></span>
@@ -131,8 +134,14 @@ class RFWC_Admin_Winner {
 						<p><?php esc_html_e( 'This raffle has been cancelled. You can process refunds from the Raffle Tickets > Refunded tab.', 'raffle-for-woocommerce' ); ?></p>
 					</div>
 				</div>
+				<?php $this->render_extend_relist_buttons( $raffle_id ); ?>
+			<?php elseif ( 'completed' === $raffle_status && $has_winners ) : ?>
+				<?php $this->render_extend_relist_buttons( $raffle_id ); ?>
 			<?php elseif ( ! $has_winners && 'completed' !== $raffle_status ) : ?>
 				<?php $active_ticket_count = RFWC_Ticket::count_by_raffle( $raffle_id, 'active' ); ?>
+				<?php if ( $product->has_ended() ) : ?>
+					<?php $this->render_extend_relist_buttons( $raffle_id ); ?>
+				<?php endif; ?>
 				<div class="rfwc-raffle-status-actions">
 					<div class="rfwc-status-action-group">
 						<button type="button" class="button rfwc-mark-raffle-failed" data-raffle-id="<?php echo esc_attr( $raffle_id ); ?>">
@@ -179,6 +188,7 @@ class RFWC_Admin_Winner {
 						<thead>
 							<tr>
 								<th class="column-tier"><?php esc_html_e( 'Tier', 'raffle-for-woocommerce' ); ?></th>
+								<th class="column-method"><?php esc_html_e( 'Method', 'raffle-for-woocommerce' ); ?></th>
 								<th class="column-ticket"><?php esc_html_e( 'Ticket', 'raffle-for-woocommerce' ); ?></th>
 								<th class="column-winner"><?php esc_html_e( 'Winner', 'raffle-for-woocommerce' ); ?></th>
 								<th class="column-status"><?php esc_html_e( 'Status', 'raffle-for-woocommerce' ); ?></th>
@@ -196,6 +206,13 @@ class RFWC_Admin_Winner {
 								<tr>
 									<td class="column-tier">
 										<span class="rfwc-prize-tier"><?php echo esc_html( $winner->get_prize_tier() ); ?></span>
+									</td>
+									<td class="column-method">
+										<?php if ( 'instant_win' === $winner->get_selection_method() ) : ?>
+											<span class="rfwc-method-badge rfwc-method-instant-win">⚡ <?php echo esc_html( $winner->get_selection_method_label() ); ?></span>
+										<?php else : ?>
+											<span class="rfwc-method-badge rfwc-method-draw"><?php echo esc_html( $winner->get_selection_method_label() ); ?></span>
+										<?php endif; ?>
 									</td>
 									<td class="column-ticket">
 										<strong><?php echo esc_html( $ticket->get_formatted_ticket_number() ); ?></strong>
@@ -285,6 +302,7 @@ class RFWC_Admin_Winner {
 						</p>
 					</div>
 
+					<?php if ( 'yes' === get_option( 'rfwc_allow_manual_selection', 'yes' ) ) : ?>
 					<hr>
 
 					<div class="rfwc-manual-section">
@@ -323,6 +341,13 @@ class RFWC_Admin_Winner {
 							</button>
 						</p>
 					</div>
+				<?php else : ?>
+					<hr>
+					<p class="rfwc-manual-disabled-notice">
+						<span class="dashicons dashicons-lock"></span>
+						<?php esc_html_e( 'Manual selection is disabled by the store administrator. Only random draws are allowed.', 'raffle-for-woocommerce' ); ?>
+					</p>
+				<?php endif; ?>
 				<?php else : ?>
 					<div class="rfwc-no-tickets">
 						<p><?php esc_html_e( 'No eligible tickets available. Tickets are generated when orders are completed.', 'raffle-for-woocommerce' ); ?></p>
@@ -377,6 +402,9 @@ class RFWC_Admin_Winner {
 				'confirmManual' => __( 'Are you sure you want to select this ticket as a winner?', 'raffle-for-woocommerce' ),
 				'confirmFailed' => __( "Mark this raffle as failed?\n\nUse this when the raffle didn't reach its goal or something went wrong. You'll be able to process mass refunds afterward. This cannot be undone.", 'raffle-for-woocommerce' ),
 				'confirmCancel' => __( "Cancel this raffle?\n\nUse this when you've decided not to run the raffle. You'll be able to process mass refunds afterward. This cannot be undone.", 'raffle-for-woocommerce' ),
+				'confirmExtend' => __( 'Extend this raffle with the new end date? The raffle will become active again, keeping all existing data.', 'raffle-for-woocommerce' ),
+				'confirmRelist' => __( "Relist this raffle?\n\nThis will clear all winners, reset the status, and set the new end date. Existing tickets will be kept. This cannot be undone.", 'raffle-for-woocommerce' ),
+				'noEndDate'     => __( 'Please enter a new end date.', 'raffle-for-woocommerce' ),
 				'drawing'       => __( 'Drawing winners...', 'raffle-for-woocommerce' ),
 				'success'       => __( 'Success!', 'raffle-for-woocommerce' ),
 				'error'         => __( 'Error:', 'raffle-for-woocommerce' ),
@@ -444,6 +472,10 @@ class RFWC_Admin_Winner {
 
 		if ( ! current_user_can( 'manage_woocommerce' ) ) {
 			wp_send_json_error( array( 'message' => __( 'Permission denied.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		if ( 'yes' !== get_option( 'rfwc_allow_manual_selection', 'yes' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Manual winner selection is disabled. Only random draws are allowed.', 'raffle-for-woocommerce' ) ) );
 		}
 
 		$raffle_id  = isset( $_POST['raffle_id'] ) ? absint( $_POST['raffle_id'] ) : 0;
@@ -707,6 +739,173 @@ class RFWC_Admin_Winner {
 		wp_send_json_success(
 			array(
 				'message' => __( 'Raffle cancelled. You can now process refunds from the Raffle Tickets > Refunded tab.', 'raffle-for-woocommerce' ),
+				'reload'  => true,
+			)
+		);
+	}
+
+	/**
+	 * Render Extend / Relist buttons for terminal-status raffles.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param int $raffle_id Raffle product ID.
+	 */
+	private function render_extend_relist_buttons( $raffle_id ) {
+		?>
+		<div class="rfwc-extend-relist-section">
+			<h4><?php esc_html_e( 'Reopen Raffle', 'raffle-for-woocommerce' ); ?></h4>
+
+			<div class="rfwc-extend-date-row">
+				<div class="rfwc-extend-date-inputs">
+					<input type="text" id="rfwc_new_end_date" name="rfwc_new_end_date" class="rfwc-field date-picker" placeholder="YYYY-MM-DD" maxlength="10">
+					<input type="text" id="rfwc_new_end_time" name="rfwc_new_end_time" class="rfwc-field" placeholder="HH:MM" maxlength="5">
+				</div>
+				<span class="description">
+					<?php
+					printf(
+						/* translators: %s: site timezone string e.g. UTC+5, America/New_York */
+						esc_html__( '24-hour format. Site timezone: %s', 'raffle-for-woocommerce' ),
+						esc_html( wp_timezone_string() )
+					);
+					?>
+				</span>
+			</div>
+
+			<div class="rfwc-extend-relist-buttons">
+				<div class="rfwc-extend-relist-action">
+					<button type="button" class="button button-primary rfwc-extend-raffle" data-raffle-id="<?php echo esc_attr( $raffle_id ); ?>">
+						<?php esc_html_e( 'Extend', 'raffle-for-woocommerce' ); ?>
+					</button>
+					<span class="description"><?php esc_html_e( 'Keep all data, just push the end date and reactivate.', 'raffle-for-woocommerce' ); ?></span>
+				</div>
+
+				<div class="rfwc-extend-relist-action">
+					<button type="button" class="button rfwc-relist-raffle" data-raffle-id="<?php echo esc_attr( $raffle_id ); ?>">
+						<?php esc_html_e( 'Relist', 'raffle-for-woocommerce' ); ?>
+					</button>
+					<span class="description"><?php esc_html_e( 'Reset to fresh state: clear winners and status, keep tickets, set new end date.', 'raffle-for-woocommerce' ); ?></span>
+				</div>
+			</div>
+		</div>
+		<?php
+	}
+
+	/**
+	 * AJAX handler for extending a raffle.
+	 *
+	 * @since 1.1.0
+	 */
+	public function ajax_extend_raffle() {
+		check_ajax_referer( 'rfwc_winner_nonce', 'nonce' );
+
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Permission denied.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		$raffle_id    = isset( $_POST['raffle_id'] ) ? absint( $_POST['raffle_id'] ) : 0;
+		$new_end_date = isset( $_POST['new_end_date'] ) ? sanitize_text_field( wp_unslash( $_POST['new_end_date'] ) ) : '';
+		$new_end_time = isset( $_POST['new_end_time'] ) ? sanitize_text_field( wp_unslash( $_POST['new_end_time'] ) ) : '23:59';
+
+		if ( ! $raffle_id || ! $new_end_date ) {
+			wp_send_json_error( array( 'message' => __( 'Please provide a raffle ID and new end date.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $new_end_date ) ) {
+			wp_send_json_error( array( 'message' => __( 'Invalid date format. Use YYYY-MM-DD.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		if ( strtotime( $new_end_date . ' ' . $new_end_time ) <= current_time( 'timestamp' ) ) {
+			wp_send_json_error( array( 'message' => __( 'New end date must be in the future.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		$product = wc_get_product( $raffle_id );
+		if ( ! $product || 'raffle' !== $product->get_type() ) {
+			wp_send_json_error( array( 'message' => __( 'Raffle product not found.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		$product->update_meta_data( '_rfwc_end_date', $new_end_date );
+		$product->update_meta_data( '_rfwc_end_time', $new_end_time );
+		$product->delete_meta_data( '_rfwc_status' );
+		$product->save();
+
+		$this->log_activity(
+			$raffle_id,
+			'raffle_extended',
+			sprintf(
+				/* translators: 1: raffle name, 2: new end date, 3: new end time */
+				__( 'Raffle "%1$s" extended to %2$s %3$s.', 'raffle-for-woocommerce' ),
+				$product->get_name(),
+				$new_end_date,
+				$new_end_time
+			)
+		);
+
+		wp_send_json_success(
+			array(
+				'message' => __( 'Raffle extended successfully! The raffle is now active again.', 'raffle-for-woocommerce' ),
+				'reload'  => true,
+			)
+		);
+	}
+
+	/**
+	 * AJAX handler for relisting a raffle.
+	 *
+	 * @since 1.1.0
+	 */
+	public function ajax_relist_raffle() {
+		check_ajax_referer( 'rfwc_winner_nonce', 'nonce' );
+
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Permission denied.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		$raffle_id    = isset( $_POST['raffle_id'] ) ? absint( $_POST['raffle_id'] ) : 0;
+		$new_end_date = isset( $_POST['new_end_date'] ) ? sanitize_text_field( wp_unslash( $_POST['new_end_date'] ) ) : '';
+		$new_end_time = isset( $_POST['new_end_time'] ) ? sanitize_text_field( wp_unslash( $_POST['new_end_time'] ) ) : '23:59';
+
+		if ( ! $raffle_id || ! $new_end_date ) {
+			wp_send_json_error( array( 'message' => __( 'Please provide a raffle ID and new end date.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $new_end_date ) ) {
+			wp_send_json_error( array( 'message' => __( 'Invalid date format. Use YYYY-MM-DD.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		if ( strtotime( $new_end_date . ' ' . $new_end_time ) <= current_time( 'timestamp' ) ) {
+			wp_send_json_error( array( 'message' => __( 'New end date must be in the future.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		$product = wc_get_product( $raffle_id );
+		if ( ! $product || 'raffle' !== $product->get_type() ) {
+			wp_send_json_error( array( 'message' => __( 'Raffle product not found.', 'raffle-for-woocommerce' ) ) );
+		}
+
+		// Clear winners.
+		RFWC_Winner_Selector::clear_winners( $raffle_id );
+
+		// Reset status and set new end date.
+		$product->update_meta_data( '_rfwc_end_date', $new_end_date );
+		$product->update_meta_data( '_rfwc_end_time', $new_end_time );
+		$product->delete_meta_data( '_rfwc_status' );
+		$product->save();
+
+		$this->log_activity(
+			$raffle_id,
+			'raffle_relisted',
+			sprintf(
+				/* translators: 1: raffle name, 2: new end date, 3: new end time */
+				__( 'Raffle "%1$s" relisted with new end date %2$s %3$s. Winners cleared.', 'raffle-for-woocommerce' ),
+				$product->get_name(),
+				$new_end_date,
+				$new_end_time
+			)
+		);
+
+		wp_send_json_success(
+			array(
+				'message' => __( 'Raffle relisted successfully! Winners cleared and raffle is active again.', 'raffle-for-woocommerce' ),
 				'reload'  => true,
 			)
 		);

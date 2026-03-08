@@ -497,7 +497,18 @@ class RFWC_Product_Raffle extends WC_Product {
 			)
 		);
 
-		$this->tickets_sold_cache = absint( $count );
+		/**
+		 * Filter the sold ticket count for a raffle.
+		 *
+		 * Addons can adjust this count — for example, to exclude bonus
+		 * tickets that should not count against the purchasable pool.
+		 *
+		 * @since 1.1.0
+		 *
+		 * @param int $count     Number of sold tickets.
+		 * @param int $raffle_id Raffle product ID.
+		 */
+		$this->tickets_sold_cache = absint( apply_filters( 'rfwc_tickets_sold_count', absint( $count ), $this->get_id() ) );
 
 		return $this->tickets_sold_cache;
 	}
@@ -878,6 +889,18 @@ class RFWC_Product_Raffle extends WC_Product {
 	}
 
 	/**
+	 * Get ticket suffix.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return string Ticket suffix.
+	 */
+	public function get_ticket_suffix() {
+		$suffix = $this->get_meta( '_rfwc_ticket_suffix', true );
+		return '' === $suffix ? get_option( 'rfwc_ticket_suffix', '' ) : $suffix;
+	}
+
+	/**
 	 * Get winner selection method.
 	 *
 	 * @since 1.0.0
@@ -933,7 +956,7 @@ class RFWC_Product_Raffle extends WC_Product {
 	/**
 	 * Check if skill-testing question is enabled for this raffle.
 	 *
-	 * @since 1.7.0
+	 * @since 1.1.0
 	 *
 	 * @return bool True if enabled.
 	 */
@@ -1017,7 +1040,7 @@ class RFWC_Product_Raffle extends WC_Product {
 	 * actual answer is never exposed in page source. We hash the submitted answer
 	 * the same way and compare.
 	 *
-	 * @since 1.7.0
+	 * @since 1.1.0
 	 *
 	 * @param string $submitted       The customer's submitted answer.
 	 * @param string $expected_hash   The hashed correct answer from the hidden field.
@@ -1038,7 +1061,7 @@ class RFWC_Product_Raffle extends WC_Product {
 	/**
 	 * Check if free entry route is enabled for this raffle.
 	 *
-	 * @since 1.7.0
+	 * @since 1.1.0
 	 *
 	 * @return bool True if enabled.
 	 */
@@ -1056,7 +1079,7 @@ class RFWC_Product_Raffle extends WC_Product {
 	/**
 	 * Get free entry instructions text for this raffle.
 	 *
-	 * @since 1.7.0
+	 * @since 1.1.0
 	 *
 	 * @return string Instructions text (may contain basic HTML).
 	 */
@@ -1088,7 +1111,7 @@ class RFWC_Product_Raffle extends WC_Product {
 	/**
 	 * Build a formatted store address string from WooCommerce settings.
 	 *
-	 * @since 1.7.0
+	 * @since 1.1.0
 	 *
 	 * @return string The formatted store address, or the placeholder if unavailable.
 	 */

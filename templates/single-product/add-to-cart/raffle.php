@@ -37,6 +37,15 @@ if ( 'failed' === $rfwc_status ) {
 	return;
 }
 
+if ( 'completed' === $rfwc_status ) {
+	?>
+	<div class="rfwc-raffle-notice rfwc-notice-ended rfwc-notice-completed">
+		<p><?php esc_html_e( 'This raffle is complete. Winners have been selected.', 'raffle-for-woocommerce' ); ?></p>
+	</div>
+	<?php
+	return;
+}
+
 if ( ! $product->is_purchasable() ) {
 	return;
 }
@@ -154,23 +163,41 @@ if ( $skill_question_enabled && $question_data && ! $free_entry_enabled ) :
 <form class="cart" action="<?php echo esc_url( apply_filters( 'woocommerce_add_to_cart_form_action', $product->get_permalink() ) ); ?>" method="post" enctype="multipart/form-data">
 
 	<?php if ( $skill_question_enabled && $question_data ) : ?>
-		<div class="rfwc-skill-question">
-			<p class="rfwc-skill-question-text"><?php echo esc_html( $question_data['question'] ); ?></p>
+		<?php
+		$rfwc_time_limit = absint( get_option( 'rfwc_skill_question_time_limit', 0 ) );
+		$rfwc_mc_display = get_option( 'rfwc_skill_question_mc_display', 'radio' );
+		?>
+		<div class="rfwc-skill-question"<?php echo $rfwc_time_limit > 0 ? ' data-time-limit="' . esc_attr( $rfwc_time_limit ) . '"' : ''; ?>>
+			<p class="rfwc-skill-question-text">
+				<?php echo esc_html( $question_data['question'] ); ?>
+				<?php if ( $rfwc_time_limit > 0 ) : ?>
+					<span class="rfwc-skill-timer" data-seconds="<?php echo esc_attr( $rfwc_time_limit ); ?>"></span>
+				<?php endif; ?>
+			</p>
 
 			<?php if ( 'multiple_choice' === $question_data['type'] && ! empty( $question_data['choices'] ) ) : ?>
 				<?php
-				// Parse choices and shuffle them.
 				$choices = array_filter( array_map( 'trim', explode( "\n", $question_data['choices'] ) ) );
 				shuffle( $choices );
 				?>
-				<div class="rfwc-skill-choices">
-					<?php foreach ( $choices as $choice ) : ?>
-						<label class="rfwc-skill-choice">
-							<input type="radio" name="rfwc_skill_answer" value="<?php echo esc_attr( $choice ); ?>" required />
-							<span><?php echo esc_html( $choice ); ?></span>
-						</label>
-					<?php endforeach; ?>
-				</div>
+
+				<?php if ( 'dropdown' === $rfwc_mc_display ) : ?>
+					<select name="rfwc_skill_answer" class="rfwc-skill-answer-dropdown" required>
+						<option value=""><?php esc_html_e( 'Select your answer…', 'raffle-for-woocommerce' ); ?></option>
+						<?php foreach ( $choices as $choice ) : ?>
+							<option value="<?php echo esc_attr( $choice ); ?>"><?php echo esc_html( $choice ); ?></option>
+						<?php endforeach; ?>
+					</select>
+				<?php else : ?>
+					<div class="rfwc-skill-choices">
+						<?php foreach ( $choices as $choice ) : ?>
+							<label class="rfwc-skill-choice">
+								<input type="radio" name="rfwc_skill_answer" value="<?php echo esc_attr( $choice ); ?>" required />
+								<span><?php echo esc_html( $choice ); ?></span>
+							</label>
+						<?php endforeach; ?>
+					</div>
+				<?php endif; ?>
 			<?php else : ?>
 				<input type="text" name="rfwc_skill_answer" class="rfwc-skill-answer-input" placeholder="<?php esc_attr_e( 'Your answer', 'raffle-for-woocommerce' ); ?>" autocomplete="off" required />
 			<?php endif; ?>

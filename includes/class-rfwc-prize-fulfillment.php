@@ -53,6 +53,22 @@ class RFWC_Prize_Fulfillment {
 			return;
 		}
 
+		/**
+		 * Filter whether core should fulfill the prize for this winner.
+		 *
+		 * Return false to skip core fulfillment (e.g. when a Pro addon
+		 * handles instant win prizes with a separate prize config).
+		 *
+		 * @since 1.1.0
+		 *
+		 * @param bool        $should_fulfill Whether to proceed with fulfillment.
+		 * @param RFWC_Ticket $ticket         The winning ticket.
+		 * @param WC_Product  $raffle         The raffle product.
+		 */
+		if ( ! apply_filters( 'rfwc_should_fulfill_prize', true, $ticket, $raffle ) ) {
+			return;
+		}
+
 		// Check if auto-fulfill is enabled.
 		if ( ! $raffle->is_auto_fulfill_enabled() ) {
 			return;
@@ -90,6 +106,12 @@ class RFWC_Prize_Fulfillment {
 		$winner = RFWC_Winner::get_by_ticket( $ticket->get_id() );
 		if ( ! $winner ) {
 			return false;
+		}
+
+		// Idempotency guard: skip if a prize order was already created for this winner.
+		$existing_order_id = $winner->get_prize_order_id();
+		if ( $existing_order_id && wc_get_order( $existing_order_id ) ) {
+			return $existing_order_id;
 		}
 
 		$prize_tier    = $winner->get_prize_tier();
@@ -190,6 +212,11 @@ class RFWC_Prize_Fulfillment {
 		// Get the winner from the ticket to determine prize tier.
 		$winner     = RFWC_Winner::get_by_ticket( $ticket->get_id() );
 		$prize_tier = $winner ? $winner->get_prize_tier() : 1;
+
+		// Idempotency guard: skip if credit/coupon was already awarded for this winner.
+		if ( $winner && $winner->get_prize_coupon_code() ) {
+			return true;
+		}
 
 		$credit_amount = $raffle->get_prize_credit_amount( $prize_tier );
 

@@ -146,6 +146,7 @@ class RFWC_Shortcodes {
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$raffle_id = $wpdb->get_var(
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name is a known safe prefix constant.
 			"SELECT raffle_id FROM {$winners_table} ORDER BY created_at DESC LIMIT 1"
 		);
 
@@ -637,19 +638,38 @@ class RFWC_Shortcodes {
 			$winners = array_slice( $winners, 0, $limit );
 		}
 
+		$instant_winners = array();
+		$draw_winners    = array();
+
+		foreach ( $winners as $winner ) {
+			if ( 'instant_win' === $winner->get_selection_method() ) {
+				$instant_winners[] = $winner;
+			} else {
+				$draw_winners[] = $winner;
+			}
+		}
+
+		/** This filter is documented in includes/class-rfwc-frontend.php */
+		$show_instant = apply_filters( 'rfwc_display_instant_winners', true, $product, $instant_winners );
+		if ( ! $show_instant ) {
+			$instant_winners = array();
+		}
+
 		$this->frontend->enqueue_countdown_script();
 
 		ob_start();
 		wc_get_template(
 			'single-product/raffle-winners.php',
 			array(
-				'product'     => $product,
-				'winners'     => $winners,
-				'show_avatar' => filter_var( $atts['show_avatar'], FILTER_VALIDATE_BOOLEAN ),
-				'show_city'   => filter_var( $atts['show_city'], FILTER_VALIDATE_BOOLEAN ),
-				'show_ticket' => filter_var( $atts['show_ticket'], FILTER_VALIDATE_BOOLEAN ),
-				'show_date'   => filter_var( $atts['show_date'], FILTER_VALIDATE_BOOLEAN ),
-				'show_link'   => filter_var( $atts['show_link'], FILTER_VALIDATE_BOOLEAN ),
+				'product'         => $product,
+				'winners'         => $winners,
+				'instant_winners' => $instant_winners,
+				'draw_winners'    => $draw_winners,
+				'show_avatar'     => filter_var( $atts['show_avatar'], FILTER_VALIDATE_BOOLEAN ),
+				'show_city'       => filter_var( $atts['show_city'], FILTER_VALIDATE_BOOLEAN ),
+				'show_ticket'     => filter_var( $atts['show_ticket'], FILTER_VALIDATE_BOOLEAN ),
+				'show_date'       => filter_var( $atts['show_date'], FILTER_VALIDATE_BOOLEAN ),
+				'show_link'       => filter_var( $atts['show_link'], FILTER_VALIDATE_BOOLEAN ),
 			),
 			'',
 			RFWC_PLUGIN_PATH . 'templates/'

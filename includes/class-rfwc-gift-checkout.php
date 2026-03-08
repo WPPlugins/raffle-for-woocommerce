@@ -109,7 +109,7 @@ class RFWC_Gift_Checkout {
 	 * Items pre-flagged as gifts from the product page are auto-expanded.
 	 *
 	 * @since 1.0.0
-	 * @since 1.6.0 Rewritten for per-ticket recipient fields.
+	 * @since 1.1.0 Rewritten for per-ticket recipient fields.
 	 *
 	 * @param WC_Checkout $checkout Checkout object.
 	 */
@@ -225,7 +225,7 @@ class RFWC_Gift_Checkout {
 	 * Validate per-ticket gift fields during checkout.
 	 *
 	 * @since 1.0.0
-	 * @since 1.6.0 Rewritten for per-ticket validation.
+	 * @since 1.1.0 Rewritten for per-ticket validation.
 	 */
 	public function validate_gift_fields() {
 		if ( ! $this->cart_has_gift_raffle() ) {
@@ -321,7 +321,7 @@ class RFWC_Gift_Checkout {
 	 * Save gift data to order (order-level flag for backward compat).
 	 *
 	 * @since 1.0.0
-	 * @since 1.6.0 Now saves order-level flag only. Per-ticket data saved via save_gift_line_item_data().
+	 * @since 1.1.0 Now saves order-level flag only. Per-ticket data saved via save_gift_line_item_data().
 	 *
 	 * @param WC_Order $order Order object.
 	 * @param array    $data  Posted data.
@@ -372,7 +372,7 @@ class RFWC_Gift_Checkout {
 	/**
 	 * Save per-ticket gift recipients to order line item meta.
 	 *
-	 * @since 1.6.0
+	 * @since 1.1.0
 	 *
 	 * @param WC_Order_Item_Product $item          Order item.
 	 * @param string                $cart_item_key Cart item key.
@@ -479,7 +479,7 @@ class RFWC_Gift_Checkout {
 	 * Called when adding/removing recipient fields so the order
 	 * summary updates automatically.
 	 *
-	 * @since 1.6.0
+	 * @since 1.1.0
 	 */
 	public function ajax_update_cart_quantity() {
 		check_ajax_referer( 'rfwc_update_cart_quantity', 'nonce' );

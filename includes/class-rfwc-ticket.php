@@ -593,7 +593,103 @@ class RFWC_Ticket {
 	}
 
 	/**
-	 * Get formatted ticket number with prefix.
+	 * Get billing state/province for the ticket holder.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return string State name or empty string.
+	 */
+	public function get_holder_state() {
+		$order = wc_get_order( $this->get_order_id() );
+		if ( $order ) {
+			$state   = $order->get_billing_state();
+			$country = $order->get_billing_country();
+			if ( $state ) {
+				$states = WC()->countries->get_states( $country );
+				return isset( $states[ $state ] ) ? $states[ $state ] : $state;
+			}
+		}
+
+		$purchaser_id = $this->get_purchaser_id();
+		if ( $purchaser_id ) {
+			$customer = new WC_Customer( $purchaser_id );
+			$state    = $customer->get_billing_state();
+			$country  = $customer->get_billing_country();
+			if ( $state ) {
+				$states = WC()->countries->get_states( $country );
+				return isset( $states[ $state ] ) ? $states[ $state ] : $state;
+			}
+		}
+
+		return '';
+	}
+
+	/**
+	 * Get billing country for the ticket holder.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return string Country name or empty string.
+	 */
+	public function get_holder_country() {
+		$order = wc_get_order( $this->get_order_id() );
+		if ( $order ) {
+			$country_code = $order->get_billing_country();
+			if ( $country_code ) {
+				$countries = WC()->countries->get_countries();
+				return isset( $countries[ $country_code ] ) ? $countries[ $country_code ] : $country_code;
+			}
+		}
+
+		$purchaser_id = $this->get_purchaser_id();
+		if ( $purchaser_id ) {
+			$customer     = new WC_Customer( $purchaser_id );
+			$country_code = $customer->get_billing_country();
+			if ( $country_code ) {
+				$countries = WC()->countries->get_countries();
+				return isset( $countries[ $country_code ] ) ? $countries[ $country_code ] : $country_code;
+			}
+		}
+
+		return '';
+	}
+
+	/**
+	 * Get the holder's location string based on the global display setting.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return string Location string based on rfwc_winner_location_display setting.
+	 */
+	public function get_holder_location() {
+		$display = get_option( 'rfwc_winner_location_display', 'city' );
+
+		switch ( $display ) {
+			case 'state':
+				return $this->get_holder_state();
+
+			case 'city_state':
+				$city  = $this->get_holder_city();
+				$state = $this->get_holder_state();
+				if ( $city && $state ) {
+					return $city . ', ' . $state;
+				}
+				return $city ? $city : $state;
+
+			case 'country':
+				return $this->get_holder_country();
+
+			case 'none':
+				return '';
+
+			case 'city':
+			default:
+				return $this->get_holder_city();
+		}
+	}
+
+	/**
+	 * Get formatted ticket number with prefix and suffix.
 	 *
 	 * @since 1.0.0
 	 *
@@ -602,12 +698,14 @@ class RFWC_Ticket {
 	public function get_formatted_ticket_number() {
 		$raffle = $this->get_raffle();
 		$prefix = '';
+		$suffix = '';
 
 		if ( $raffle ) {
 			$prefix = $raffle->get_ticket_prefix();
+			$suffix = $raffle->get_ticket_suffix();
 		}
 
-		return $prefix . $this->data['ticket_number'];
+		return $prefix . $this->data['ticket_number'] . $suffix;
 	}
 
 	/**

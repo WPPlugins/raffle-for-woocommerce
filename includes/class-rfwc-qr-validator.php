@@ -170,6 +170,10 @@ class RFWC_QR_Validator {
 				background: #fff3cd;
 				border: 1px solid #ffeeba;
 			}
+			.rfwc-validation-result-card.instant-winner {
+				background: linear-gradient(135deg, #fffbeb, #fef3c7);
+				border: 2px solid #f59e0b;
+			}
 			.rfwc-ticket-number-large {
 				font-size: 24px;
 				font-family: monospace;
@@ -213,6 +217,7 @@ class RFWC_QR_Validator {
 			'checkedIn'          => __( 'Checked In:', 'raffle-for-woocommerce' ),
 			'checkingIn'         => __( 'Checking in...', 'raffle-for-woocommerce' ),
 			'invalidTicket'      => __( 'Invalid Ticket', 'raffle-for-woocommerce' ),
+			'winnerMethod'       => __( 'Won via:', 'raffle-for-woocommerce' ),
 			'validateNonce'      => wp_create_nonce( 'rfwc_validate_ticket' ),
 			'checkinNonce'       => wp_create_nonce( 'rfwc_checkin_ticket' ),
 		);
@@ -345,11 +350,18 @@ class RFWC_QR_Validator {
 			function displayResult(data) {
 				var cardClass = "invalid";
 				if (data.status === "active") { cardClass = "valid"; }
+				else if (data.status === "winner" && data.winner_method === "instant_win") { cardClass = "winner instant-winner"; }
 				else if (data.status === "winner") { cardClass = "winner"; }
 				var html = "<div class=\"rfwc-validation-result-card " + cardClass + "\">";
 				html += "<p><strong>" + escHtml(rfwI18n.ticketNumber) + "</strong><br>";
 				html += "<span class=\"rfwc-ticket-number-large\">" + escHtml(data.ticket_number) + "</span></p>";
 				html += "<p><strong>" + escHtml(rfwI18n.status) + "</strong> " + escHtml(data.status_label) + "</p>";
+
+				if (data.winner_method_label) {
+					var methodIcon = data.winner_method === "instant_win" ? "⚡ " : "🏆 ";
+					html += "<p><strong>" + escHtml(rfwI18n.winnerMethod) + "</strong> " + methodIcon + escHtml(data.winner_method_label) + "</p>";
+				}
+
 				html += "<p><strong>" + escHtml(rfwI18n.raffle) + "</strong> " + escHtml(data.raffle_name) + "</p>";
 				html += "<p><strong>" + escHtml(rfwI18n.holder) + "</strong> " + escHtml(data.holder_name) + "</p>";
 
@@ -608,10 +620,21 @@ class RFWC_QR_Validator {
 		echo '<div class="rfwc-validation-result" style="max-width: 600px; margin: 50px auto; padding: 30px; text-align: center; font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', Roboto, Oxygen-Sans, Ubuntu, Cantarell, \'Helvetica Neue\', sans-serif;">';
 
 		if ( $valid && $ticket && $raffle ) {
-			$t_status = $ticket->get_status();
+			$t_status        = $ticket->get_status();
+			$winner_record   = null;
+			$is_instant_win  = false;
+
+			if ( 'winner' === $t_status ) {
+				$winner_record  = RFWC_Winner::get_by_ticket( $ticket->get_id() );
+				$is_instant_win = $winner_record && 'instant_win' === $winner_record->get_selection_method();
+			}
+
 			if ( 'active' === $t_status ) {
 				$status_color = '#4caf50';
 				$status_text  = __( 'VALID', 'raffle-for-woocommerce' );
+			} elseif ( 'winner' === $t_status && $is_instant_win ) {
+				$status_color = '#f59e0b';
+				$status_text  = __( 'INSTANT WINNER', 'raffle-for-woocommerce' );
 			} elseif ( 'winner' === $t_status ) {
 				$status_color = '#daa520';
 				$status_text  = __( 'WINNER', 'raffle-for-woocommerce' );
@@ -639,8 +662,23 @@ class RFWC_QR_Validator {
 			echo esc_html( $this->mask_name( $ticket->get_holder_name() ) ) . '</p>';
 
 			if ( 'winner' === $ticket->get_status() ) {
-				echo '<p style="margin: 10px 0; background: #ffd700; padding: 10px; border-radius: 4px; text-align: center;">';
-				echo '<strong>🏆 ' . esc_html__( 'WINNER!', 'raffle-for-woocommerce' ) . '</strong></p>';
+				if ( $is_instant_win ) {
+					echo '<p style="margin: 10px 0; background: linear-gradient(135deg, #fbbf24, #f59e0b); padding: 10px; border-radius: 4px; text-align: center; color: #78350f;">';
+					echo '<strong>⚡ ' . esc_html__( 'INSTANT WINNER!', 'raffle-for-woocommerce' ) . '</strong></p>';
+				} else {
+					echo '<p style="margin: 10px 0; background: #ffd700; padding: 10px; border-radius: 4px; text-align: center;">';
+					echo '<strong>🏆 ' . esc_html__( 'WINNER!', 'raffle-for-woocommerce' ) . '</strong></p>';
+				}
+
+				if ( $winner_record ) {
+					echo '<p style="margin: 10px 0; font-size: 12px; color: #666;">';
+					printf(
+						/* translators: %s: selection method label */
+						esc_html__( 'Won via: %s', 'raffle-for-woocommerce' ),
+						esc_html( $winner_record->get_selection_method_label() )
+					);
+					echo '</p>';
+				}
 			}
 
 			echo '</div>';
@@ -805,17 +843,34 @@ class RFWC_QR_Validator {
 			'refunded'  => __( 'Refunded', 'raffle-for-woocommerce' ),
 		);
 
+		// Determine winner method (instant win vs draw) for winner tickets.
+		$winner_method       = '';
+		$winner_method_label = '';
+		if ( 'winner' === $ticket->get_status() ) {
+			$winner_record = RFWC_Winner::get_by_ticket( $ticket->get_id() );
+			if ( $winner_record ) {
+				$winner_method       = $winner_record->get_selection_method();
+				$winner_method_label = $winner_record->get_selection_method_label();
+
+				if ( 'instant_win' === $winner_method ) {
+					$status_labels['winner'] = __( 'Instant Winner', 'raffle-for-woocommerce' );
+				}
+			}
+		}
+
 		wp_send_json_success(
 			array(
-				'ticket_id'     => $ticket->get_id(),
-				'ticket_number' => $ticket->get_formatted_ticket_number(),
-				'status'        => $ticket->get_status(),
-				'status_label'  => isset( $status_labels[ $ticket->get_status() ] ) ? $status_labels[ $ticket->get_status() ] : $ticket->get_status(),
-				'raffle_name'   => $raffle->get_name(),
-				'holder_name'   => $ticket->get_holder_name(),
-				'holder_email'  => $ticket->get_holder_email(),
-				'checked_in'    => ! empty( $checkin_time ),
-				'checkin_time'  => $checkin_time ? wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), strtotime( $checkin_time ) ) : '',
+				'ticket_id'           => $ticket->get_id(),
+				'ticket_number'       => $ticket->get_formatted_ticket_number(),
+				'status'              => $ticket->get_status(),
+				'status_label'        => isset( $status_labels[ $ticket->get_status() ] ) ? $status_labels[ $ticket->get_status() ] : $ticket->get_status(),
+				'raffle_name'         => $raffle->get_name(),
+				'holder_name'         => $ticket->get_holder_name(),
+				'holder_email'        => $ticket->get_holder_email(),
+				'checked_in'          => ! empty( $checkin_time ),
+				'checkin_time'        => $checkin_time ? wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), strtotime( $checkin_time ) ) : '',
+				'winner_method'       => $winner_method,
+				'winner_method_label' => $winner_method_label,
 			)
 		);
 	}

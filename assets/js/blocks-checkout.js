@@ -7,7 +7,7 @@
  *
  * @package RaffleForWooCommerce
  * @since   1.0.0
- * @since   1.6.0 Rewritten for per-ticket recipient fields.
+ * @since   1.1.0 Rewritten for per-ticket recipient fields.
  */
 
 ( function() {

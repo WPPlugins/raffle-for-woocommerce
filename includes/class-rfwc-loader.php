@@ -40,6 +40,7 @@ class RFWC_Loader {
 
 		// Server-side cart validation for raffle products.
 		add_filter( 'woocommerce_add_to_cart_validation', array( $this, 'validate_add_to_cart' ), 10, 3 );
+		add_filter( 'woocommerce_add_to_cart_validation', array( $this, 'validate_mixed_checkout' ), 5, 3 );
 		add_filter( 'woocommerce_update_cart_validation', array( $this, 'validate_cart_update' ), 10, 4 );
 
 		// Enforce raffle quantity limits in the cart (classic + blocks).
@@ -54,12 +55,23 @@ class RFWC_Loader {
 		add_filter( 'woocommerce_get_item_data', array( $this, 'display_gift_cart_item_data' ), 10, 2 );
 
 		// Bulk ticket pricing: adjust line item prices based on quantity tiers.
-		add_action( 'woocommerce_before_calculate_totals', array( $this, 'apply_bulk_ticket_pricing' ), 20 );
-		add_filter( 'woocommerce_cart_item_price', array( $this, 'display_bulk_cart_item_price' ), 10, 3 );
+		if ( rfwc_feature_enabled( 'rfwc_enable_bulk_discounts' ) ) {
+			add_action( 'woocommerce_before_calculate_totals', array( $this, 'apply_bulk_ticket_pricing' ), 20 );
+			add_filter( 'woocommerce_cart_item_price', array( $this, 'display_bulk_cart_item_price' ), 10, 3 );
+			add_action( 'woocommerce_checkout_create_order_line_item', array( $this, 'save_bulk_discount_order_item_meta' ), 10, 4 );
+		}
 
-		// Save skill question audit trail and bulk discount info to order item meta.
+		// Save skill question audit trail to order item meta.
 		add_action( 'woocommerce_checkout_create_order_line_item', array( $this, 'save_skill_question_order_item_meta' ), 10, 4 );
-		add_action( 'woocommerce_checkout_create_order_line_item', array( $this, 'save_bulk_discount_order_item_meta' ), 10, 4 );
+
+		// Filter available payment gateways when raffle products are in the cart.
+		add_filter( 'woocommerce_available_payment_gateways', array( $this, 'filter_payment_gateways' ) );
+
+		// Redirect to checkout after adding raffle product (when per-product setting enabled).
+		add_filter( 'woocommerce_add_to_cart_redirect', array( $this, 'maybe_redirect_to_checkout' ), 10, 2 );
+
+		// Raffle items are virtual — skip "Processing" and auto-complete orders.
+		add_filter( 'woocommerce_order_item_needs_processing', array( $this, 'raffle_item_needs_processing' ), 10, 3 );
 
 		// Check for database updates.
 		add_action( 'admin_init', array( 'RFWC_Install', 'maybe_update_db' ) );
@@ -97,7 +109,7 @@ class RFWC_Loader {
 	/**
 	 * Store gift flag in cart item data when added from product page.
 	 *
-	 * @since 1.6.0
+	 * @since 1.1.0
 	 *
 	 * @param array $cart_item_data Cart item data.
 	 * @param int   $product_id    Product ID.
@@ -122,7 +134,7 @@ class RFWC_Loader {
 	/**
 	 * Display gift badge in cart for gift-flagged items.
 	 *
-	 * @since 1.6.0
+	 * @since 1.1.0
 	 *
 	 * @param array $item_data Cart item display data.
 	 * @param array $cart_item Cart item.
@@ -243,13 +255,47 @@ class RFWC_Loader {
 	}
 
 	/**
+	 * Block mixed checkout for any product type (runs for ALL products at priority 5).
+	 *
+	 * Prevents adding a non-raffle product when the cart already contains a raffle,
+	 * and vice versa.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param bool $passed     Whether validation passed so far.
+	 * @param int  $product_id Product ID being added.
+	 * @param int  $quantity   Quantity being added.
+	 * @return bool
+	 */
+	public function validate_mixed_checkout( $passed, $product_id, $quantity ) {
+		if ( 'yes' !== get_option( 'rfwc_block_mixed_checkout', 'no' ) || ! WC()->cart || WC()->cart->is_empty() ) {
+			return $passed;
+		}
+
+		$product       = wc_get_product( $product_id );
+		$adding_raffle = $product && 'raffle' === $product->get_type();
+
+		foreach ( WC()->cart->get_cart() as $cart_item ) {
+			$cart_product   = wc_get_product( $cart_item['product_id'] );
+			$cart_is_raffle = $cart_product && 'raffle' === $cart_product->get_type();
+
+			if ( $adding_raffle !== $cart_is_raffle ) {
+				wc_add_notice( __( 'Raffle tickets cannot be purchased together with other products. Please complete your current order first or empty your cart.', 'raffle-for-woocommerce' ), 'error' );
+				return false;
+			}
+		}
+
+		return $passed;
+	}
+
+	/**
 	 * Validate raffle product before adding to cart.
 	 *
 	 * Enforces server-side checks that the frontend HTML attributes alone cannot guarantee:
 	 * raffle active status, ticket availability, and per-customer max limits.
 	 * Gift purchases bypass the per-customer limit (they don't count against the buyer).
 	 *
-	 * @since 1.5.6
+	 * @since 1.1.0
 	 *
 	 * @param bool $passed     Whether validation passed so far.
 	 * @param int  $product_id Product ID being added.
@@ -264,6 +310,28 @@ class RFWC_Loader {
 			return $passed;
 		}
 
+		// Guest access control.
+		if ( ! is_user_logged_in() ) {
+			$guest_access = get_option( 'rfwc_guest_access', 'allow' );
+
+			if ( 'block' === $guest_access ) {
+				wc_add_notice( __( 'You must be logged in to purchase raffle tickets.', 'raffle-for-woocommerce' ), 'error' );
+				return false;
+			}
+
+			if ( 'force_login' === $guest_access ) {
+				$login_url = wp_login_url( get_permalink( $product_id ) );
+				if ( function_exists( 'wc_get_page_permalink' ) ) {
+					$myaccount_url = wc_get_page_permalink( 'myaccount' );
+					if ( $myaccount_url ) {
+						$login_url = add_query_arg( 'redirect_to', rawurlencode( get_permalink( $product_id ) ), $myaccount_url );
+					}
+				}
+				wp_safe_redirect( $login_url );
+				exit;
+			}
+		}
+
 		// Skill-testing question validation.
 		// Only validate when the hidden expected-hash field was posted, which
 		// means a question was actually rendered on the page. This avoids
@@ -271,12 +339,31 @@ class RFWC_Loader {
 		// is empty (no question was shown).
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Add-to-cart form does not use a nonce.
 		if ( $product->is_skill_question_enabled() && ! empty( $_POST['rfwc_skill_expected'] ) ) {
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing
+			// Check attempt limit before validating.
+			$max_attempts = absint( get_option( 'rfwc_skill_question_max_attempts', 0 ) );
+			if ( $max_attempts > 0 ) {
+				$attempt_key = 'rfwc_qa_attempts_' . md5( $this->get_current_customer_email() . '_' . $product_id );
+				$attempts    = absint( get_transient( $attempt_key ) );
+
+				if ( $attempts >= $max_attempts ) {
+					wc_add_notice( __( 'You have exceeded the maximum number of attempts for this skill question. Please try again later.', 'raffle-for-woocommerce' ), 'error' );
+					return false;
+				}
+			}
+
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing
 			$submitted = isset( $_POST['rfwc_skill_answer'] ) ? sanitize_text_field( wp_unslash( $_POST['rfwc_skill_answer'] ) ) : '';
 			// phpcs:ignore WordPress.Security.NonceVerification.Missing
 			$expected = sanitize_text_field( wp_unslash( $_POST['rfwc_skill_expected'] ) );
 
 			if ( ! $product->validate_skill_answer( $submitted, $expected ) ) {
+				// Track failed attempt.
+				if ( $max_attempts > 0 ) {
+					$attempt_key = 'rfwc_qa_attempts_' . md5( $this->get_current_customer_email() . '_' . $product_id );
+					$attempts    = absint( get_transient( $attempt_key ) );
+					set_transient( $attempt_key, $attempts + 1, DAY_IN_SECONDS );
+				}
+
 				wc_add_notice( __( 'Incorrect answer to the skill-testing question. Please try again.', 'raffle-for-woocommerce' ), 'error' );
 				return false;
 			}
@@ -381,7 +468,7 @@ class RFWC_Loader {
 	/**
 	 * Get quantity of a product already in the cart.
 	 *
-	 * @since 1.5.6
+	 * @since 1.1.0
 	 *
 	 * @param int  $product_id    Product ID.
 	 * @param bool $exclude_gifts Whether to exclude gift-flagged cart items from the count.
@@ -414,7 +501,7 @@ class RFWC_Loader {
 	 * Prevents customers from increasing raffle ticket quantity beyond limits
 	 * via the cart page quantity input. Gift-flagged items bypass the per-customer limit.
 	 *
-	 * @since 1.5.7
+	 * @since 1.1.0
 	 *
 	 * @param bool   $passed        Whether the update is valid.
 	 * @param string $cart_item_key Cart item key.
@@ -487,7 +574,7 @@ class RFWC_Loader {
 	 * quantity input with a read-only display. This prevents manual quantity
 	 * changes directly in the HTML.
 	 *
-	 * @since 1.7.0
+	 * @since 1.1.0
 	 *
 	 * @param string $product_quantity HTML for the quantity input.
 	 * @param string $cart_item_key    Cart item key.
@@ -537,7 +624,7 @@ class RFWC_Loader {
 	 * quantity changes. If a non-gift raffle item exceeds the per-customer max,
 	 * the quantity is forcibly corrected.
 	 *
-	 * @since 1.7.0
+	 * @since 1.1.0
 	 *
 	 * @param string  $cart_item_key Cart item key.
 	 * @param int     $quantity      New quantity.
@@ -733,12 +820,139 @@ class RFWC_Loader {
 	}
 
 	/**
+	 * Redirect to checkout after adding a raffle product when the per-product setting is on.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param string $url        Default redirect URL.
+	 * @param object $product    Product being added (WC 3.0+ passes the product; may be null on older versions).
+	 * @return string Redirect URL.
+	 */
+	public function maybe_redirect_to_checkout( $url, $product = null ) {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.NonceVerification.Recommended
+		$product_id = isset( $_REQUEST['add-to-cart'] ) ? absint( $_REQUEST['add-to-cart'] ) : 0;
+
+		if ( ! $product_id ) {
+			return $url;
+		}
+
+		$raffle_product = wc_get_product( $product_id );
+		if ( ! $raffle_product || 'raffle' !== $raffle_product->get_type() ) {
+			return $url;
+		}
+
+		if ( 'yes' === $raffle_product->get_meta( '_rfwc_redirect_to_checkout', true ) ) {
+			return wc_get_checkout_url();
+		}
+
+		return $url;
+	}
+
+	/**
+	 * Raffle items don't need processing — they are virtual.
+	 *
+	 * Returning false for raffle items lets WooCommerce auto-complete orders
+	 * that contain only raffle products (skips "Processing" status).
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param bool       $needs_processing Whether the item needs processing.
+	 * @param WC_Product $product          The product.
+	 * @param int        $order_id         The order ID.
+	 * @return bool
+	 */
+	public function raffle_item_needs_processing( $needs_processing, $product, $order_id ) {
+		if ( 'raffle' === $product->get_type() ) {
+			return false;
+		}
+
+		return $needs_processing;
+	}
+
+	/**
+	 * Filter available payment gateways based on raffle product restrictions.
+	 *
+	 * When one or more raffle products in the cart have disabled gateways,
+	 * removes those gateways from checkout to prevent use.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param array $gateways Available payment gateways.
+	 * @return array Filtered gateways.
+	 */
+	public function filter_payment_gateways( $gateways ) {
+		if ( is_admin() || ! WC()->cart ) {
+			return $gateways;
+		}
+
+		$disabled = array();
+
+		foreach ( WC()->cart->get_cart() as $cart_item ) {
+			$product = wc_get_product( $cart_item['product_id'] );
+			if ( ! $product || 'raffle' !== $product->get_type() ) {
+				continue;
+			}
+
+			$product_disabled = $product->get_meta( '_rfwc_disabled_gateways', true );
+			if ( is_array( $product_disabled ) ) {
+				foreach ( $product_disabled as $gw_id ) {
+					$disabled[ $gw_id ] = true;
+				}
+			}
+
+			// Instant win: auto-hide offline gateways when "require instant payment" is on.
+			$iw_require_online = $product->get_meta( '_rfwc_instant_win_require_online_payment', true );
+			if (
+				'yes' === $product->get_meta( '_rfwc_instant_win_enabled', true ) &&
+				'yes' === ( $iw_require_online ? $iw_require_online : 'yes' )
+			) {
+				$offline_gateways = array( 'bacs', 'cheque', 'cod' );
+				foreach ( $offline_gateways as $offline_id ) {
+					$disabled[ $offline_id ] = true;
+				}
+			}
+		}
+
+		if ( ! empty( $disabled ) ) {
+			foreach ( array_keys( $disabled ) as $gw_id ) {
+				unset( $gateways[ $gw_id ] );
+			}
+		}
+
+		return $gateways;
+	}
+
+	/**
+	 * Get the current customer's email address.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return string Email address, or empty string if unknown.
+	 */
+	private function get_current_customer_email() {
+		if ( is_user_logged_in() ) {
+			$user = wp_get_current_user();
+			return $user->user_email;
+		}
+
+		if ( WC()->customer ) {
+			$email = WC()->customer->get_billing_email();
+			if ( $email ) {
+				return $email;
+			}
+		}
+
+		// Fall back to session IP for guests.
+		return isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+	}
+
+	/**
 	 * Get number of tickets a customer has already purchased for a raffle.
 	 *
 	 * Counts self-purchased (non-gift) tickets and received (gift) tickets.
 	 * Sent gifts do NOT count against the purchaser's limit.
 	 *
-	 * @since 1.5.6
+	 * @since 1.1.0
 	 *
 	 * @param int $product_id Raffle product ID.
 	 *

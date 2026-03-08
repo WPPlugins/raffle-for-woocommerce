@@ -62,14 +62,18 @@ class RFWC_Emails {
 		require_once RFWC_PLUGIN_DIR . 'includes/emails/class-rfwc-email-admin-winner-alert.php';
 		require_once RFWC_PLUGIN_DIR . 'includes/emails/class-rfwc-email-admin-draw-failed.php';
 		require_once RFWC_PLUGIN_DIR . 'includes/emails/class-rfwc-email-prize-claimed.php';
+		require_once RFWC_PLUGIN_DIR . 'includes/emails/class-rfwc-email-ticket-refunded.php';
+		require_once RFWC_PLUGIN_DIR . 'includes/emails/class-rfwc-email-admin-mass-refund-summary.php';
 
 		// Register our email classes.
-		$email_classes['RFWC_Email_Ticket_Confirmation'] = new RFWC_Email_Ticket_Confirmation();
-		$email_classes['RFWC_Email_Gift_Received']       = new RFWC_Email_Gift_Received();
-		$email_classes['RFWC_Email_Winner_Notification'] = new RFWC_Email_Winner_Notification();
-		$email_classes['RFWC_Email_Admin_Winner_Alert']  = new RFWC_Email_Admin_Winner_Alert();
-		$email_classes['RFWC_Email_Admin_Draw_Failed']   = new RFWC_Email_Admin_Draw_Failed();
-		$email_classes['RFWC_Email_Prize_Claimed']       = new RFWC_Email_Prize_Claimed();
+		$email_classes['RFWC_Email_Ticket_Confirmation']       = new RFWC_Email_Ticket_Confirmation();
+		$email_classes['RFWC_Email_Gift_Received']             = new RFWC_Email_Gift_Received();
+		$email_classes['RFWC_Email_Winner_Notification']       = new RFWC_Email_Winner_Notification();
+		$email_classes['RFWC_Email_Admin_Winner_Alert']        = new RFWC_Email_Admin_Winner_Alert();
+		$email_classes['RFWC_Email_Admin_Draw_Failed']         = new RFWC_Email_Admin_Draw_Failed();
+		$email_classes['RFWC_Email_Prize_Claimed']             = new RFWC_Email_Prize_Claimed();
+		$email_classes['RFWC_Email_Ticket_Refunded']           = new RFWC_Email_Ticket_Refunded();
+		$email_classes['RFWC_Email_Admin_Mass_Refund_Summary'] = new RFWC_Email_Admin_Mass_Refund_Summary();
 
 		return $email_classes;
 	}
@@ -92,6 +96,8 @@ class RFWC_Emails {
 		$actions[] = 'rfwc_resend_winner_notification';
 		$actions[] = 'rfwc_draw_failed';
 		$actions[] = 'rfwc_prize_claimed';
+		$actions[] = 'rfwc_ticket_refunded_notification';
+		$actions[] = 'rfwc_mass_refund_completed';
 
 		return $actions;
 	}

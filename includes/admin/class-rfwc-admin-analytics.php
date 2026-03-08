@@ -245,7 +245,7 @@ class RFWC_Admin_Analytics {
 	 * Displays the most recent entries from the rfwc_log table, showing
 	 * draw results, ticket generation, and other audit events.
 	 *
-	 * @since 1.5.6
+	 * @since 1.1.0
 	 */
 	private function render_activity_log() {
 		global $wpdb;

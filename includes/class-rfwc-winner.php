@@ -540,7 +540,7 @@ class RFWC_Winner {
 	}
 
 	/**
-	 * Check if a raffle has winners.
+	 * Check if a raffle has winners (any type, including instant win).
 	 *
 	 * @since 1.0.0
 	 *
@@ -554,6 +554,32 @@ class RFWC_Winner {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$count = $wpdb->get_var(
 			$wpdb->prepare( 'SELECT COUNT(*) FROM ' . esc_sql( $wpdb->prefix . 'rfwc_winners' ) . ' WHERE raffle_id = %d', absint( $raffle_id ) )
+		);
+
+		return $count > 0;
+	}
+
+	/**
+	 * Check if a raffle has main-draw winners (excludes instant win).
+	 *
+	 * Use this guard to decide whether the main draw has already run.
+	 * Instant win records should never block the scheduled/manual draw.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param int $raffle_id Raffle ID.
+	 *
+	 * @return bool True if raffle has draw (non-instant-win) winners.
+	 */
+	public static function raffle_has_draw_winners( $raffle_id ) {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$count = $wpdb->get_var(
+			$wpdb->prepare(
+				'SELECT COUNT(*) FROM ' . esc_sql( $wpdb->prefix . 'rfwc_winners' ) . " WHERE raffle_id = %d AND selection_method != 'instant_win'",
+				absint( $raffle_id )
+			)
 		);
 
 		return $count > 0;
@@ -728,6 +754,7 @@ class RFWC_Winner {
 			'php_random'    => __( 'Random', 'raffle-for-woocommerce' ),
 			'secure_random' => __( 'Secure Random', 'raffle-for-woocommerce' ),
 			'random_org'    => __( 'Random.org', 'raffle-for-woocommerce' ),
+			'instant_win'   => __( 'Instant Win', 'raffle-for-woocommerce' ),
 		);
 
 		return isset( $methods[ $this->selection_method ] ) ? $methods[ $this->selection_method ] : $this->selection_method;

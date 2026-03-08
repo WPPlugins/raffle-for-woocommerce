@@ -56,10 +56,9 @@
 	<rule ref="WordPress.NamingConventions.PrefixAllGlobals">
 		<properties>
 			<property name="prefixes" type="array">
-				<element value="rfw"/>
-				<element value="RFW"/>
+				<element value="rfwc"/>
+				<element value="RFWC"/>
 				<element value="Raffle_For_WooCommerce"/>
-				<element value="RFW_Product_Raffle"/>
 			</property>
 		</properties>
 	</rule>
@@ -75,6 +74,11 @@
 	<!-- Allow error logging in specific contexts -->
 	<rule ref="WordPress.PHP.DevelopmentFunctions.error_log_error_log">
 		<type>warning</type>
+	</rule>
+
+	<!-- Main plugin file uses singleton class + global helper functions (standard WP pattern) -->
+	<rule ref="Universal.Files.SeparateFunctionsFromOO.Mixed">
+		<exclude-pattern>raffle-for-woocommerce.php</exclude-pattern>
 	</rule>
 </ruleset>
 

@@ -24,6 +24,8 @@
 			this.initCountdowns();
 			this.initComplianceTabs();
 			this.initBulkPricing();
+			this.initRangeSlider();
+			this.initSkillQuestionTimer();
 		},
 
 		/**
@@ -137,15 +139,20 @@
 			}
 
 			function update( qty ) {
-				var discount = 0;
+				var discount  = 0;
+				var activeIdx = -1;
 
 				$items.removeClass( 'rfwc-bulk-tier-active' );
 
 				for ( var i = 0; i < tiers.length; i++ ) {
 					if ( qty >= tiers[ i ].min_qty ) {
-						discount = tiers[ i ].discount_pct;
-						$items.eq( i ).addClass( 'rfwc-bulk-tier-active' );
+						discount  = tiers[ i ].discount_pct;
+						activeIdx = i;
 					}
+				}
+
+				if ( activeIdx >= 0 ) {
+					$items.eq( activeIdx ).addClass( 'rfwc-bulk-tier-active' );
 				}
 
 				if ( discount > 0 && qty > 1 ) {
@@ -174,6 +181,96 @@
 			if ( $qty.length ) {
 				update( parseInt( $qty.val(), 10 ) || 1 );
 			}
+		},
+
+		/**
+		 * Initialize skill question countdown timer when a time limit is set.
+		 */
+		initSkillQuestionTimer: function() {
+			var $timer = $( '.rfwc-skill-timer' );
+			if ( ! $timer.length ) {
+				return;
+			}
+
+			var seconds = parseInt( $timer.data( 'seconds' ), 10 );
+			if ( ! seconds || seconds <= 0 ) {
+				return;
+			}
+
+			var remaining = seconds;
+			$timer.text( '(' + remaining + 's)' );
+
+			var interval = setInterval( function() {
+				remaining--;
+				if ( remaining <= 0 ) {
+					clearInterval( interval );
+					$timer.text( '(' + rfwc_params.i18n.ended + ')' ).addClass( 'rfwc-timer-expired' );
+					$( '.rfwc-skill-question' ).find( 'input, select, button[type="submit"]' ).prop( 'disabled', true );
+					$( '.single_add_to_cart_button' ).prop( 'disabled', true );
+					$( '.rfwc-skill-question' ).after(
+						'<p class="rfwc-skill-timer-expired-msg">' +
+						( rfwc_params.i18n.time_expired || 'Time expired. Please refresh the page to try again.' ) +
+						'</p>'
+					);
+				} else {
+					$timer.text( '(' + remaining + 's)' );
+					if ( remaining <= 10 ) {
+						$timer.addClass( 'rfwc-timer-warning' );
+					}
+				}
+			}, 1000 );
+		},
+
+		/**
+		 * Initialize range slider for quantity input when enabled.
+		 */
+		initRangeSlider: function() {
+			if ( typeof rfwc_params === 'undefined' || 'yes' !== rfwc_params.use_range_slider ) {
+				return;
+			}
+
+			var $wrapper = $( '.rfwc-quantity-wrapper' );
+
+			if ( ! $wrapper.length ) {
+				return;
+			}
+
+			var $qty = $wrapper.find( '.qty' );
+
+			if ( ! $qty.length ) {
+				return;
+			}
+
+			var min = parseInt( $qty.attr( 'min' ), 10 ) || 1;
+			var max = parseInt( $qty.attr( 'max' ), 10 ) || 999;
+			var val = parseInt( $qty.val(), 10 ) || min;
+
+			$qty.attr( 'type', 'hidden' );
+
+			// Remove WooCommerce +/- buttons if present.
+			$wrapper.find( '.quantity' ).find( 'button, .plus, .minus' ).remove();
+
+			var sliderHtml =
+				'<div class="rfwc-range-slider">' +
+					'<div class="rfwc-range-slider-track">' +
+						'<input type="range" class="rfwc-range-input" min="' + min + '" max="' + max + '" value="' + val + '" step="1" />' +
+					'</div>' +
+					'<div class="rfwc-range-slider-info">' +
+						'<span class="rfwc-range-value">' + val + '</span>' +
+						'<span class="rfwc-range-bounds">' + min + ' – ' + max + '</span>' +
+					'</div>' +
+				'</div>';
+
+			$wrapper.find( '.quantity' ).after( sliderHtml );
+
+			var $slider = $wrapper.find( '.rfwc-range-input' );
+			var $display = $wrapper.find( '.rfwc-range-value' );
+
+			$slider.on( 'input change', function() {
+				var newVal = parseInt( $( this ).val(), 10 );
+				$qty.val( newVal ).trigger( 'change' );
+				$display.text( newVal );
+			} );
 		},
 
 		/**

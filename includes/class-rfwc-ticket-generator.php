@@ -66,14 +66,17 @@ class RFWC_Ticket_Generator {
 	/**
 	 * Maybe generate tickets for order on processing status.
 	 *
-	 * Only generates if auto-generate on payment is enabled.
+	 * Generates tickets unless the admin chose "Order completed" as the trigger,
+	 * in which case tickets are only generated when the order reaches Completed.
 	 *
 	 * @since 1.0.0
 	 *
 	 * @param int $order_id Order ID.
 	 */
 	public function maybe_generate_tickets_for_order( $order_id ) {
-		if ( 'yes' === get_option( 'rfwc_auto_generate_on_payment', 'yes' ) ) {
+		$trigger = get_option( 'rfwc_generate_tickets_on', 'payment' );
+
+		if ( 'completed' !== $trigger ) {
 			$this->generate_tickets_for_order( $order_id );
 		}
 	}
@@ -268,6 +271,9 @@ class RFWC_Ticket_Generator {
 
 			// Trigger email notifications.
 			$this->trigger_ticket_emails( $order, $generated_tickets );
+
+			// Check for early draw on sold-out raffles.
+			$this->maybe_trigger_early_draw( $generated_tickets );
 		}
 
 		// Release the generation lock.
@@ -344,7 +350,7 @@ class RFWC_Ticket_Generator {
 					 * Triggers gift received email to recipient.
 					 *
 					 * @since 1.0.0
-					 * @since 1.6.0 Now fires once per unique recipient email.
+					 * @since 1.1.0 Now fires once per unique recipient email.
 					 *
 					 * @param int    $order_id        Order ID.
 					 * @param array  $tickets         Array of RFWC_Ticket objects for this recipient.
@@ -369,6 +375,24 @@ class RFWC_Ticket_Generator {
 	 */
 	private function generate_ticket_number( $raffle_id, $product ) {
 		$format = $product->get_ticket_format();
+
+		/**
+		 * Filter the generated ticket number.
+		 *
+		 * Return a non-null value to override the core generation logic.
+		 * Used by Pro to implement custom formats (e.g. alphabet).
+		 *
+		 * @since 1.1.0
+		 *
+		 * @param string|null $number    Ticket number or null for core logic.
+		 * @param int         $raffle_id Raffle product ID.
+		 * @param WC_Product  $product   Raffle product.
+		 * @param string      $format    Ticket format key.
+		 */
+		$number = apply_filters( 'rfwc_generate_ticket_number', null, $raffle_id, $product, $format );
+		if ( null !== $number ) {
+			return $number;
+		}
 
 		if ( 'random' === $format ) {
 			return $this->generate_random_number( $raffle_id );
@@ -430,6 +454,80 @@ class RFWC_Ticket_Generator {
 	}
 
 	/**
+	 * Check if any raffles became sold out and trigger early draw if enabled.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param array $ticket_ids Array of generated ticket IDs.
+	 */
+	private function maybe_trigger_early_draw( $ticket_ids ) {
+		$checked_raffles = array();
+
+		foreach ( $ticket_ids as $ticket_id ) {
+			$ticket = new RFWC_Ticket( $ticket_id );
+			if ( ! $ticket->get_id() ) {
+				continue;
+			}
+
+			$raffle_id = $ticket->get_raffle_id();
+			if ( isset( $checked_raffles[ $raffle_id ] ) ) {
+				continue;
+			}
+			$checked_raffles[ $raffle_id ] = true;
+
+			$product = wc_get_product( $raffle_id );
+			if ( ! $product || 'raffle' !== $product->get_type() ) {
+				continue;
+			}
+
+			if ( ! $product->is_sold_out() ) {
+				continue;
+			}
+
+			// Must have auto-draw enabled.
+			if ( 'yes' !== $product->get_meta( '_rfwc_auto_draw', true ) ) {
+				continue;
+			}
+
+			// Must not already have a status set (completed/failed/cancelled).
+			$status = $product->get_meta( '_rfwc_status', true );
+			if ( ! empty( $status ) ) {
+				continue;
+			}
+
+			// Must not already have draw winners (instant win records should not block early draw).
+			if ( RFWC_Winner::raffle_has_draw_winners( $raffle_id ) ) {
+				continue;
+			}
+
+			// Check early draw setting: per-product overrides global.
+			$per_product = $product->get_meta( '_rfwc_early_draw_on_sellout', true );
+			if ( 'yes' === $per_product ) {
+				$early_draw_enabled = true;
+			} elseif ( 'no' === $per_product ) {
+				$early_draw_enabled = false;
+			} else {
+				$early_draw_enabled = 'yes' === get_option( 'rfwc_auto_close_sold_out', 'no' );
+			}
+
+			if ( ! $early_draw_enabled ) {
+				continue;
+			}
+
+			// Schedule an immediate draw.
+			if ( ! wp_next_scheduled( 'rfwc_auto_draw_raffle', array( $raffle_id ) ) ) {
+				wp_schedule_single_event( time(), 'rfwc_auto_draw_raffle', array( $raffle_id ) );
+			}
+
+			$this->add_log_entry(
+				$raffle_id,
+				'early_draw_triggered',
+				__( 'All tickets sold — early draw scheduled.', 'raffle-for-woocommerce' )
+			);
+		}
+	}
+
+	/**
 	 * Cancel tickets for an order.
 	 *
 	 * @since 1.0.0
@@ -478,7 +576,7 @@ class RFWC_Ticket_Generator {
 	 * that has not yet been drawn (no winners selected). Tickets for completed raffles
 	 * are left as-is to avoid interfering with draw results.
 	 *
-	 * @since 1.5.6
+	 * @since 1.1.0
 	 *
 	 * @param int $order_id Order ID.
 	 */
@@ -491,8 +589,8 @@ class RFWC_Ticket_Generator {
 				continue;
 			}
 
-			// Don't reactivate if the raffle already has winners drawn.
-			if ( RFWC_Winner::raffle_has_winners( $ticket->get_raffle_id() ) ) {
+			// Don't reactivate if the raffle already has draw winners (IW records shouldn't block).
+			if ( RFWC_Winner::raffle_has_draw_winners( $ticket->get_raffle_id() ) ) {
 				continue;
 			}
 
@@ -516,7 +614,7 @@ class RFWC_Ticket_Generator {
 	 * Prevents orphaned 'active' tickets that reference a non-existent order
 	 * from remaining eligible for the winner draw.
 	 *
-	 * @since 1.5.6
+	 * @since 1.1.0
 	 *
 	 * @param int $order_id Post/order ID being deleted.
 	 */
@@ -793,7 +891,7 @@ class RFWC_Ticket_Generator {
 	 * which ticket was assigned to which recipient.
 	 *
 	 * @since 1.0.0
-	 * @since 1.6.0 Now shows all per-ticket recipients with ticket numbers.
+	 * @since 1.1.0 Now shows all per-ticket recipients with ticket numbers.
 	 *
 	 * @param WC_Order $order Order object.
 	 */
@@ -945,7 +1043,7 @@ class RFWC_Ticket_Generator {
 	 *
 	 * Also reads per-ticket recipient data from order line items when available.
 	 *
-	 * @since 1.6.0
+	 * @since 1.1.0
 	 *
 	 * @param WC_Order $order Order object.
 	 * @return array Array of gift entry arrays with name, email, message, ticket_number keys.

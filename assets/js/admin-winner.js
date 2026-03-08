@@ -29,6 +29,8 @@
 			$(document).on('click', '.rfwc-mark-claimed', this.markClaimed.bind(this));
 			$(document).on('click', '.rfwc-mark-raffle-failed', this.markRaffleFailed.bind(this));
 			$(document).on('click', '.rfwc-cancel-raffle', this.cancelRaffle.bind(this));
+			$(document).on('click', '.rfwc-extend-raffle', this.extendRaffle.bind(this));
+			$(document).on('click', '.rfwc-relist-raffle', this.relistRaffle.bind(this));
 		},
 
 		/**
@@ -341,6 +343,112 @@
 							setTimeout(function() {
 								location.reload();
 							}, 1500);
+						}
+					} else {
+						this.showMessage(rfwcWinner.error + ' ' + response.data.message, 'error');
+						$button.prop('disabled', false);
+					}
+				}.bind(this),
+				error: function() {
+					this.showMessage(rfwcWinner.error + ' Request failed.', 'error');
+					$button.prop('disabled', false);
+				}.bind(this)
+			});
+		},
+
+		/**
+		 * Extend raffle with new end date.
+		 *
+		 * @param {Event} e Click event.
+		 */
+		extendRaffle: function(e) {
+			e.preventDefault();
+
+			var newEndDate = $('#rfwc_new_end_date').val();
+			var newEndTime = $('#rfwc_new_end_time').val() || '23:59';
+
+			if (!newEndDate) {
+				this.showMessage(rfwcWinner.noEndDate, 'error');
+				return;
+			}
+
+			if (!confirm(rfwcWinner.confirmExtend)) {
+				return;
+			}
+
+			var $button = $(e.currentTarget);
+			var raffleId = $button.data('raffle-id');
+
+			$button.prop('disabled', true);
+
+			$.ajax({
+				url: rfwcWinner.ajaxUrl,
+				type: 'POST',
+				data: {
+					action: 'rfwc_extend_raffle',
+					nonce: rfwcWinner.nonce,
+					raffle_id: raffleId,
+					new_end_date: newEndDate,
+					new_end_time: newEndTime
+				},
+				success: function(response) {
+					if (response.success) {
+						this.showMessage(response.data.message, 'success');
+						if (response.data.reload) {
+							setTimeout(function() { location.reload(); }, 1500);
+						}
+					} else {
+						this.showMessage(rfwcWinner.error + ' ' + response.data.message, 'error');
+						$button.prop('disabled', false);
+					}
+				}.bind(this),
+				error: function() {
+					this.showMessage(rfwcWinner.error + ' Request failed.', 'error');
+					$button.prop('disabled', false);
+				}.bind(this)
+			});
+		},
+
+		/**
+		 * Relist raffle with new end date, clearing winners.
+		 *
+		 * @param {Event} e Click event.
+		 */
+		relistRaffle: function(e) {
+			e.preventDefault();
+
+			var newEndDate = $('#rfwc_new_end_date').val();
+			var newEndTime = $('#rfwc_new_end_time').val() || '23:59';
+
+			if (!newEndDate) {
+				this.showMessage(rfwcWinner.noEndDate, 'error');
+				return;
+			}
+
+			if (!confirm(rfwcWinner.confirmRelist)) {
+				return;
+			}
+
+			var $button = $(e.currentTarget);
+			var raffleId = $button.data('raffle-id');
+
+			$button.prop('disabled', true);
+
+			$.ajax({
+				url: rfwcWinner.ajaxUrl,
+				type: 'POST',
+				data: {
+					action: 'rfwc_relist_raffle',
+					nonce: rfwcWinner.nonce,
+					raffle_id: raffleId,
+					new_end_date: newEndDate,
+					new_end_time: newEndTime
+				},
+				success: function(response) {
+					if (response.success) {
+						this.showMessage(response.data.message, 'success');
+						if (response.data.reload) {
+							setTimeout(function() { location.reload(); }, 1500);
 						}
 					} else {
 						this.showMessage(rfwcWinner.error + ' ' + response.data.message, 'error');

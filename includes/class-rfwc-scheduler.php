@@ -105,8 +105,8 @@ class RFWC_Scheduler {
 				continue;
 			}
 
-			// Check if already has winners.
-			if ( RFWC_Winner::raffle_has_winners( $raffle->ID ) ) {
+			// Check if already has draw winners (instant win records should not block).
+			if ( RFWC_Winner::raffle_has_draw_winners( $raffle->ID ) ) {
 				continue;
 			}
 
@@ -132,14 +132,51 @@ class RFWC_Scheduler {
 			return;
 		}
 
-		// Double-check raffle has ended.
-		if ( ! $product->has_ended() ) {
+		// Allow early draw for sold-out raffles; otherwise require ended.
+		$is_early_draw = $product->is_sold_out() && ! $product->has_ended();
+		if ( ! $product->has_ended() && ! $is_early_draw ) {
 			return;
 		}
 
-		// Check if already has winners.
-		if ( RFWC_Winner::raffle_has_winners( $raffle_id ) ) {
+		// Check if already has draw winners (instant win records should not block).
+		if ( RFWC_Winner::raffle_has_draw_winners( $raffle_id ) ) {
 			return;
+		}
+
+		// Must not already have a terminal status.
+		$raffle_status = $product->get_meta( '_rfwc_status', true );
+		if ( in_array( $raffle_status, array( 'completed', 'failed', 'cancelled' ), true ) ) {
+			return;
+		}
+
+		// Skip auto-draw for instant-win-only raffles.
+		if ( 'yes' === $product->get_meta( '_rfwc_instant_win_only', true ) ) {
+			return;
+		}
+
+		// Check minimum tickets threshold.
+		$min_threshold = absint( $product->get_meta( '_rfwc_min_tickets_for_draw', true ) );
+		if ( $min_threshold > 0 ) {
+			$tickets_sold = $product->get_tickets_sold();
+			if ( $tickets_sold < $min_threshold ) {
+				$fail_message = sprintf(
+					/* translators: 1: tickets sold, 2: minimum threshold */
+					__( 'Auto-draw skipped: only %1$d of %2$d minimum tickets sold. Raffle marked as failed.', 'raffle-for-woocommerce' ),
+					$tickets_sold,
+					$min_threshold
+				);
+
+				$this->log_error( $raffle_id, $fail_message );
+
+				$product->update_meta_data( '_rfwc_status', 'failed' );
+				$product->save();
+
+				if ( function_exists( 'WC' ) && WC()->mailer() ) {
+					do_action( 'rfwc_draw_failed', $raffle_id, $fail_message, 'min_threshold_not_met' );
+				}
+
+				return;
+			}
 		}
 
 		// Get number of winners and selection method.

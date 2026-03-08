@@ -5,7 +5,7 @@ Tags: raffle, lottery, woocommerce, giveaway, tickets
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.0.10
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -15,8 +15,7 @@ Run raffles with WooCommerce. Sell tickets, draw winners, and let customers buy 
 
 **[Raffle for WooCommerce](https://themology.com/products/raffle-for-woocommerce)** helps you run raffles and sell tickets through your WooCommerce store. Create unlimited raffles, generate printable tickets with QR codes, and let customers buy tickets for someone else. Perfect for charities, clubs, schools, and promotional giveaways.
 
-This plugin is completely free. No premium version. No feature locks. Everything works 
-out of the box.
+This plugin is completely free. No feature locks. Everything listed below works out of the box.
 
 = Buy Tickets for Someone Else =
 
@@ -52,6 +51,9 @@ Every feature listed below is free. No upgrades needed.
 **Winner Selection & Management:**
 
 * Winner selection through manual picks, automatic draws, or Random.org verified selection.
+* Instant Win mode: customers find out if they won immediately after purchase with probability-based or guaranteed interval selection.
+* Unique winner enforcement: prevent the same person from winning multiple prizes in one draw.
+* Extend or relist expired raffles: push the end date or reset for a fresh start without losing ticket data.
 * **Winner management tabs:** All Tickets, Winners, and Claimed for cross-raffle overview.
 * Quick "Mark Claimed" and "Resend Notification" buttons with bulk claim action.
 * Prize claimed confirmation email to winners when their prize is marked as claimed.
@@ -93,6 +95,8 @@ Every feature listed below is free. No upgrades needed.
 
 * Winner announcement banner with Gravatar, city, ticket number, and product link.
 * Compact countdown badge on shop and archive pages (optional setting).
+* Instant Win ribbon overlay on product images — works on single product, shop, archive, and anywhere products appear (like the WooCommerce "Sale!" badge). Configurable position (top-left or top-right).
+* Instant Win badge alignment: center, left, right, or full width.
 * Urgency color shift when less than 3 days remain.
 * Status badges on archive pages: Winner Selected, Ended, Cancelled, and Failed.
 * Customizable primary color, badge text, and footer for printable tickets.
@@ -100,6 +104,9 @@ Every feature listed below is free. No upgrades needed.
 **Compliance & Legal:**
 
 * Skill-testing question system with configurable question pool (text and multiple choice). Global pool questions are pinned per product for consistency.
+* Optional time limit for skill questions with live countdown timer.
+* Max attempt limit per customer per product to prevent brute-force guessing.
+* Multiple choice display options: radio buttons or dropdown select.
 * Free entry route with "Paid Entry" / "Free Entry" tab interface for jurisdictions requiring "no purchase necessary" alternatives. Includes the skill-testing question so postal entrants know what to answer.
 * Per-product compliance overrides to enable or disable skill questions and free entry on individual raffles.
 * Store address auto-replacement in free entry instructions using the `[Your Address]` placeholder.
@@ -111,13 +118,21 @@ Every feature listed below is free. No upgrades needed.
 * Full audit trail for charity compliance and reporting.
 * GDPR compliant with personal data export and erasure.
 
+**Checkout & Access Control:**
+
+* Guest access control: allow, block, or force login before raffle purchases.
+* Payment gateway restrictions per product — hide specific gateways (e.g., COD, bank transfer) when a raffle is in the cart.
+* Mixed checkout restriction — optionally prevent raffle and non-raffle products in the same cart.
+* Skip cart page — redirect customers directly to checkout after adding a raffle to cart.
+* Ticket number suffix — add text after ticket numbers alongside the existing prefix.
+
 **Technical:**
 
 * Works with WooCommerce High Performance Order Storage (HPOS).
 * Works with WooCommerce Block Checkout.
 * REST API available for custom integrations.
 * Translation ready for any language.
-* Hooks and filters throughout for customization.
+* Addon extensibility layer with hooks and filters for third-party extensions.
 
 = Who Should Use This Plugin =
 
@@ -127,6 +142,26 @@ Every feature listed below is free. No upgrades needed.
 * Churches and community groups organizing raffles.
 * Local businesses running customer promotions.
 * Online stores creating giveaways and contests.
+
+= Want More? Take it further with Pro =
+
+> **Already running raffles?** Everything above is yours - free, forever, no catches. Want to give your customers an interactive, visual experience on top of that? **[Raffle for WooCommerce Pro](https://themology.com/products/raffle-for-woocommerce-pro)** adds a new layer of engagement:
+>
+> * **Pick Your Own Ticket:** Visual ticket grid where customers choose their lucky numbers.
+> * **Lucky Dip:** One-click random ticket selection from available numbers.
+> * **Advanced Instant Win:** Pre-selected winning tickets, multi-tier prizes, and prize separation.
+> * **Lucky Wheel / Spin to Win:** Interactive wheel animation with configurable prizes, standalone wheels, popups, and email gate.
+> * **Winner Reveal Page:** Live draw animations with confetti, perfect for live-streaming.
+> * **Entry / Participant List:** Public participant page with privacy controls.
+> * **Alphabet Ticket Format:** Ticket numbers in A01–Z99 format for a traditional raffle feel.
+> * **Ticket Reservation:** Hold selected tickets for a limited time to prevent checkout conflicts.
+> * **IP Purchase Restriction:** Limit ticket purchases per IP address to prevent multi-account abuse.
+> * **Bonus Tickets:** Auto-award extra draw entries based on quantity, early bird timing, or customer role.
+> * **Reward Points (WooRewards):** Earn and redeem loyalty points on raffle tickets.
+> * **Email PDF Ticket:** Auto-attach branded PDF raffle tickets with QR codes to order confirmation emails.
+> * **Countdown & Badge Styles:** 17 countdown timer styles and 9 instant win badge styles with animations, glassmorphism, neumorphism, gradient borders, and more.
+>
+> Same raffle system. More ways to engage your customers. [Learn more about Pro](https://themology.com/products/raffle-for-woocommerce-pro).
 
 = How to Create Your First Raffle =
 
@@ -188,7 +223,7 @@ All shortcodes accept a product ID or use `id="latest"` / `id="active"` to autom
 
 = Is this plugin actually free? =
 
-Yes. Every feature works without paying anything. We built this plugin because charities and small organizations deserve good raffle tools without expensive subscriptions.
+Yes. Every feature listed above works without paying anything. No feature locks. No nag screens. No premium gates. If you need advanced interactive features like ticket picking grids, lucky wheel, or gamification animations, those are available in the separate [Raffle for WooCommerce Pro](https://themology.com/products/raffle-for-woocommerce-pro) addon. But the free plugin is a complete raffle system on its own — most stores will never need anything more.
 
 = How does gift ticket purchasing work? =
 
@@ -238,6 +273,30 @@ Go to WooCommerce > Raffle Tickets. The page has three tabs: All Tickets, Winner
 
 The plugin includes six email notifications: Ticket Confirmation (to purchaser), Gift Received (to gift recipient), Winner Notification (to winner), Prize Claimed Confirmation (to winner when claimed), Admin Winner Alert (to admin), and Admin Draw Failed Alert (to admin). Each can be toggled on or off in WooCommerce > Settings > Raffle > Emails, and customized in WooCommerce > Settings > Emails.
 
+= What is Instant Win? =
+
+Instant Win lets customers find out if they won immediately after purchasing a ticket, rather than waiting for the raffle to end. Enable it per raffle product with two modes: probability-based (e.g., 1 in 50 chance per ticket) or guaranteed interval (one winner every N tickets). Results appear on the order thank-you page and in the customer's My Account ticket list.
+
+= Can I prevent the same person from winning multiple prizes? =
+
+Yes. Enable "Unique winners only" on a raffle product. When drawing multiple winners, the system ensures each person can only win one prize tier. After a ticket holder wins, all their remaining tickets are excluded from subsequent draws.
+
+= Can I extend or relist an expired raffle? =
+
+Yes. On the product edit screen, the Winner Selection metabox shows "Extend" and "Relist" buttons for completed, failed, or cancelled raffles. Extend pushes the end date forward while keeping all tickets and winners. Relist resets the raffle to a fresh state — clears winners and terminal status but preserves existing ticket data.
+
+= Can I restrict which payment gateways are available for raffles? =
+
+Yes. Each raffle product has a "Disabled payment gateways" multi-select field. Select any gateways you want to hide when that raffle is in the cart. This is useful for disabling Cash on Delivery or bank transfer for raffle purchases. When Instant Win is enabled with "require instant payment," offline gateways are hidden automatically.
+
+= Can I block guest users from buying raffle tickets? =
+
+Yes. Go to WooCommerce > Settings > Raffle > General and set Guest Access to "Block" (shows a login message on the product page) or "Force login" (redirects to the login page). The default is "Allow" which keeps the current behavior.
+
+= Can I show an "Instant Win" ribbon on product images? =
+
+Yes. Go to WooCommerce > Settings > Raffle > Display and enable "Show Instant Win Ribbon on Images." This adds an accent-colored ribbon tag on the product image, similar to the WooCommerce "Sale!" badge. It appears on single product pages, shop pages, archive pages, and anywhere the product is displayed. You can set the position to top-left (default) or top-right. The ribbon uses your configured accent color and only shows on active raffle products with Instant Win enabled.
+
 = Will this work with my theme? =
 
 Yes. The plugin uses minimal styling and inherits your theme's appearance. It works with any theme that supports WooCommerce.
@@ -252,7 +311,7 @@ You can redraw a new winner from the admin panel. The original winner can be mar
 
 = How do skill-testing questions work? =
 
-Go to WooCommerce > Settings > Raffle > Compliance and enable Skill-Testing Questions. Build a question pool with text or multiple choice questions. When enabled, customers see a randomly selected question on the product page and must answer correctly to add tickets to the cart. Answers are validated server-side with secure hashing. You can also override the global setting per product in the product's Compliance Settings tab.
+Go to WooCommerce > Settings > Raffle > Compliance and enable Skill-Testing Questions. Build a question pool with text or multiple choice questions. When enabled, customers see a randomly selected question on the product page and must answer correctly to add tickets to the cart. Answers are validated server-side with secure hashing. You can also override the global setting per product in the product's Compliance Settings tab. Optional enhancements include a countdown timer, max attempt limits per customer, and dropdown display for multiple choice answers.
 
 = How do refunds work for failed or cancelled raffles? =
 
@@ -282,6 +341,38 @@ The free entry option adds a "Paid Entry" / "Free Entry" tab interface on the ra
 16. Prize claimed.
 
 == Changelog ==
+
+= 1.1.0 =
+Released March 2026.
+
+**New Features:**
+
+* New: Instant Win mode. Enable per raffle so customers find out whether they won immediately after purchase. Two modes: probability-based (configurable odds, e.g., 1 in 50) and guaranteed interval (one winner every N tickets). Includes an "Instant Win!" badge on the product page, results on the thank-you page, and instant win tags in My Account ticket list. Automatically hides offline payment gateways when instant payment is required.
+* New: Unique winner enforcement. Per-raffle toggle that prevents the same person from winning multiple prizes in a single draw. When enabled, each user can only win one prize tier — after a ticket holder wins, all their remaining tickets are excluded from subsequent selections.
+* New: Extend and relist expired raffles. Admins can extend a completed, failed, or cancelled raffle by setting a new end date (tickets and winners preserved). Relist resets the raffle to a fresh state — clears winners and terminal status but keeps existing tickets.
+* New: Guest access control. Three-way global setting: "Allow" (default, current behavior), "Block" (show login-required message on product page), "Force login" (redirect to login before purchase). Enforced on both the product page and the add-to-cart validation.
+* New: Payment gateway restrictions per product. Multi-select field to hide specific gateways (e.g., COD, bank transfer) when a raffle product is in the cart. Works standalone or automatically with instant win to hide offline gateways.
+* New: Skill question time limit. Optional countdown timer for answering skill-testing questions. When time expires, inputs are disabled and a refresh message is shown.
+* New: Skill question max attempts. Limit wrong answers per customer per product (tracked via transients for both logged-in and guest users). After exceeding the limit, the add-to-cart form is disabled.
+* New: Multiple choice dropdown display. New compliance setting to show multiple-choice skill answers as a dropdown select instead of radio buttons.
+* New: Mixed checkout restriction. Global setting to prevent raffle and non-raffle products from being purchased together in the same cart.
+* New: Skip cart page. Per-product toggle to redirect customers directly to checkout after adding a raffle to cart.
+* New: Ticket number suffix. Per-product text field appended after ticket numbers, complementing the existing prefix.
+* New: Addon extensibility layer. Action and filter hooks (`rfwc_loaded`, `rfwc_admin_product_options`, `rfwc_process_product_meta`, `rfwc_product_tabs`, `rfwc_after_ticket_display`, `rfwc_frontend_scripts`) for third-party extensions and the upcoming Pro addon.
+* New: Early draw when sold out. Global and per-product setting to automatically draw winners when all tickets sell out instead of waiting for the end date. Wires into the existing auto-close sold out option.
+* New: Minimum tickets threshold for auto-draw. Per-product field to set the minimum number of tickets that must be sold before the auto-draw can proceed. If the threshold is not met when the raffle ends, it auto-fails and tickets become eligible for mass refund.
+* New: Raffle-specific refund emails. New ticket-refunded email sent to ticket holders (including gift recipients) when their tickets are refunded. New admin mass refund summary email sent after a batch refund completes. Both configurable in WooCommerce > Settings > Emails.
+* New: Global module toggles. Enable or disable features from WooCommerce > Settings > Raffle > Modules. Disabled modules are hidden from the product editor and frontend. All new 1.1.0 features default to off so existing stores are unaffected.
+
+**Bug Fixes:**
+
+* Fix: Bulk pricing tier display showing all qualifying tiers as selected instead of only the highest applicable tier.
+* Fix: Completed raffles (winners already drawn) showing a blank product page instead of a status message.
+* Fix: Unescaped output from `wc_help_tip()` on the payment gateway restrictions field.
+* Fix: PHPCS warnings for interpolated table names in database queries placed on wrong lines.
+* Fix: Short ternary operator usage flagged by WordPress coding standards.
+
+**Important:** All new features default to OFF. Existing installs are completely unaffected after updating.
 
 = 1.0.10 =
 Released February 2026.

@@ -78,7 +78,7 @@ class RFWC_Blocks_Integration {
 	/**
 	 * Check if any cart item was pre-flagged as a gift from the product page.
 	 *
-	 * @since 1.6.0
+	 * @since 1.1.0
 	 *
 	 * @return bool True if any item is pre-flagged.
 	 */
@@ -104,7 +104,7 @@ class RFWC_Blocks_Integration {
 	 * quantities, and pre-flagged status for the JS to render per-ticket
 	 * recipient fields.
 	 *
-	 * @since 1.6.0
+	 * @since 1.1.0
 	 *
 	 * @return array Cart items data for JS.
 	 */
@@ -201,7 +201,7 @@ class RFWC_Blocks_Integration {
 	 * customer toggled gift mode at checkout rather than on the product page.
 	 *
 	 * @since 1.0.0
-	 * @since 1.7.1 Propagate gift flag to cart item data.
+	 * @since 1.1.0 Propagate gift flag to cart item data.
 	 *
 	 * @param array $data Gift data from client.
 	 */
@@ -240,7 +240,7 @@ class RFWC_Blocks_Integration {
 	 * Per-ticket recipients are saved to line items via save_gift_line_item_data_store_api().
 	 *
 	 * @since 1.0.0
-	 * @since 1.6.0 Updated for per-ticket recipient support.
+	 * @since 1.1.0 Updated for per-ticket recipient support.
 	 *
 	 * @param WC_Order $order Order object.
 	 */
@@ -297,7 +297,7 @@ class RFWC_Blocks_Integration {
 	 * Runs at priority 20 so the classic checkout handler (priority 10) runs first
 	 * and this only handles Store API orders where POST data is absent.
 	 *
-	 * @since 1.6.0
+	 * @since 1.1.0
 	 *
 	 * @param WC_Order_Item_Product $item          Order item.
 	 * @param string                $cart_item_key Cart item key.
@@ -367,7 +367,7 @@ class RFWC_Blocks_Integration {
 	/**
 	 * Clear gift session data after order is fully processed.
 	 *
-	 * @since 1.6.0
+	 * @since 1.1.0
 	 */
 	public function clear_gift_session_data() {
 		if ( WC()->session ) {

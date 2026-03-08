@@ -38,7 +38,19 @@ if ( ! $countdown_timestamp ) {
 	return;
 }
 ?>
-<div class="rfwc-countdown-wrapper">
+<?php
+/**
+ * Filters additional CSS classes on the countdown wrapper.
+ *
+ * Pro addons use this to apply alternative visual styles.
+ *
+ * @since 1.1.0
+ *
+ * @param string $class Extra CSS class(es) to append.
+ */
+$rfwc_countdown_extra_class = apply_filters( 'rfwc_countdown_wrapper_class', '' );
+?>
+<div class="rfwc-countdown-wrapper<?php echo $rfwc_countdown_extra_class ? ' ' . esc_attr( $rfwc_countdown_extra_class ) : ''; ?>">
 	<p class="rfwc-countdown-label"><?php echo esc_html( $countdown_label ); ?></p>
 	<div class="rfwc-countdown" data-end="<?php echo esc_attr( $countdown_timestamp ); ?>">
 		<div class="rfwc-countdown-item">

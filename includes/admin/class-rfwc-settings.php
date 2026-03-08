@@ -58,6 +58,7 @@ class RFWC_Settings {
 	public function get_sections() {
 		$sections = array(
 			''             => __( 'General', 'raffle-for-woocommerce' ),
+			'modules'      => __( 'Modules', 'raffle-for-woocommerce' ),
 			'tickets'      => __( 'Tickets', 'raffle-for-woocommerce' ),
 			'display'      => __( 'Display', 'raffle-for-woocommerce' ),
 			'compliance'   => __( 'Compliance', 'raffle-for-woocommerce' ),
@@ -137,7 +138,7 @@ class RFWC_Settings {
 	/**
 	 * Save the question pool repeater data.
 	 *
-	 * @since 1.7.0
+	 * @since 1.1.0
 	 */
 	private function save_question_pool() {
 		$pool = array();
@@ -182,6 +183,10 @@ class RFWC_Settings {
 	 */
 	public function get_settings( $section = '' ) {
 		switch ( $section ) {
+			case 'modules':
+				$settings = $this->get_module_settings();
+				break;
+
 			case 'tickets':
 				$settings = $this->get_ticket_settings();
 				break;
@@ -251,12 +256,36 @@ class RFWC_Settings {
 			),
 
 			array(
-				'title'    => __( 'Auto-close Sold Out', 'raffle-for-woocommerce' ),
-				'desc'     => __( 'Automatically end raffle when all tickets are sold', 'raffle-for-woocommerce' ),
+				'title'    => __( 'Early Draw When Sold Out', 'raffle-for-woocommerce' ),
+				'desc'     => __( 'Automatically draw winners when all tickets are sold', 'raffle-for-woocommerce' ),
 				'id'       => 'rfwc_auto_close_sold_out',
-				'default'  => 'yes',
+				'default'  => 'no',
 				'type'     => 'checkbox',
-				'desc_tip' => __( 'When enabled, raffles will automatically end when all available tickets have been sold.', 'raffle-for-woocommerce' ),
+				'desc_tip' => __( 'When enabled, raffles with auto-draw will immediately select winners once all tickets sell out instead of waiting for the end date. Per-product setting can override this.', 'raffle-for-woocommerce' ),
+			),
+
+			array(
+				'title'    => __( 'Mixed Checkout', 'raffle-for-woocommerce' ),
+				'desc'     => __( 'Prevent raffle tickets and non-raffle products from being purchased in the same cart', 'raffle-for-woocommerce' ),
+				'id'       => 'rfwc_block_mixed_checkout',
+				'default'  => 'no',
+				'type'     => 'checkbox',
+				'desc_tip' => __( 'When enabled, adding a raffle product to a cart that contains non-raffle items (or vice versa) will show an error. This ensures clean checkout flows.', 'raffle-for-woocommerce' ),
+			),
+
+			array(
+				'title'    => __( 'Guest Access', 'raffle-for-woocommerce' ),
+				'desc'     => __( 'Control whether non-logged-in users can purchase raffle tickets', 'raffle-for-woocommerce' ),
+				'id'       => 'rfwc_guest_access',
+				'default'  => 'allow',
+				'type'     => 'select',
+				'class'    => 'wc-enhanced-select',
+				'options'  => array(
+					'allow'       => __( 'Allow guests (current behavior)', 'raffle-for-woocommerce' ),
+					'block'       => __( 'Block — show "Login required" message', 'raffle-for-woocommerce' ),
+					'force_login' => __( 'Force login — redirect to login before add-to-cart', 'raffle-for-woocommerce' ),
+				),
+				'desc_tip' => __( 'Controls guest access to raffle purchases. "Allow" keeps the current behavior. "Block" shows a login message on the product page. "Force login" redirects guests to the login page.', 'raffle-for-woocommerce' ),
 			),
 
 			array(
@@ -300,10 +329,64 @@ class RFWC_Settings {
 			),
 
 			array(
+				'title'    => __( 'Allow Manual Winner Selection', 'raffle-for-woocommerce' ),
+				'desc'     => __( 'Allow admins to manually select a specific ticket as the winner', 'raffle-for-woocommerce' ),
+				'id'       => 'rfwc_allow_manual_selection',
+				'default'  => 'yes',
+				'type'     => 'checkbox',
+				'desc_tip' => __( 'When disabled, the manual selection section is hidden from the draw page and manual selection AJAX requests are rejected. Only random draw methods are available.', 'raffle-for-woocommerce' ),
+			),
+
+			array(
 				'type' => 'sectionend',
 				'id'   => 'rfwc_winner_options',
 			),
 		);
+	}
+
+	/**
+	 * Get module toggle settings.
+	 *
+	 * Controls which modules are active store-wide. Only enabled
+	 * modules show their product-level settings. Pro modules are
+	 * appended via the `rfwc_get_settings_modules` filter.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return array Settings.
+	 */
+	private function get_module_settings() {
+		$settings = array(
+			array(
+				'title' => __( 'Modules', 'raffle-for-woocommerce' ),
+				'type'  => 'title',
+				'desc'  => __( 'Enable or disable modules. Only enabled modules appear in the product editor and on the frontend.', 'raffle-for-woocommerce' ),
+				'id'    => 'rfwc_modules',
+			),
+
+			array(
+				'title'   => __( 'Bulk/Tiered Pricing', 'raffle-for-woocommerce' ),
+				'desc'    => __( 'Volume discounts — e.g. 10% off for 5+ tickets', 'raffle-for-woocommerce' ),
+				'id'      => 'rfwc_enable_bulk_discounts',
+				'default' => 'yes',
+				'type'    => 'checkbox',
+			),
+
+			array(
+				'title'   => __( 'Instant Win', 'raffle-for-woocommerce' ),
+				'desc'    => __( 'Evaluate tickets at purchase time — customers find out immediately if they won', 'raffle-for-woocommerce' ),
+				'id'      => 'rfwc_enable_instant_win',
+				'default' => 'no',
+				'type'    => 'checkbox',
+			),
+
+			array(
+				'type' => 'sectionend',
+				'id'   => 'rfwc_modules',
+			),
+		);
+
+		return $settings;
 	}
 
 	/**
@@ -329,9 +412,12 @@ class RFWC_Settings {
 				'default'  => 'sequential',
 				'type'     => 'select',
 				'class'    => 'wc-enhanced-select',
-				'options'  => array(
-					'sequential' => __( 'Sequential (000001, 000002...)', 'raffle-for-woocommerce' ),
-					'random'     => __( 'Random (A7X9B2, K3M5N8...)', 'raffle-for-woocommerce' ),
+				'options'  => apply_filters(
+					'rfwc_ticket_format_options',
+					array(
+						'sequential' => __( 'Sequential (000001, 000002...)', 'raffle-for-woocommerce' ),
+						'random'     => __( 'Random (A7X9B2, K3M5N8...)', 'raffle-for-woocommerce' ),
+					)
 				),
 				'desc_tip' => __( 'Choose how ticket numbers should be generated by default.', 'raffle-for-woocommerce' ),
 			),
@@ -444,6 +530,95 @@ class RFWC_Settings {
 			),
 
 			array(
+				'title'    => __( 'Show Instant Win Badge', 'raffle-for-woocommerce' ),
+				'desc'     => __( 'Display the Instant Win badge on raffle product pages', 'raffle-for-woocommerce' ),
+				'id'       => 'rfwc_show_instant_win_badge',
+				'default'  => 'yes',
+				'type'     => 'checkbox',
+				'desc_tip' => __( 'Shows a prominent badge on instant win raffle products so customers know they can find out if they won immediately after purchase.', 'raffle-for-woocommerce' ),
+			),
+
+			array(
+				'title'    => __( 'Use Range Slider for Quantity', 'raffle-for-woocommerce' ),
+				'desc'     => __( 'Replace the default quantity input with a styled range slider on raffle product pages', 'raffle-for-woocommerce' ),
+				'id'       => 'rfwc_use_range_slider',
+				'default'  => 'no',
+				'type'     => 'checkbox',
+				'desc_tip' => __( 'Shows a draggable slider with min/max range and a live value indicator instead of the standard number input.', 'raffle-for-woocommerce' ),
+			),
+
+			array(
+				'title'    => __( 'Show Raffle Image on Winners', 'raffle-for-woocommerce' ),
+				'desc'     => __( 'Display the raffle product thumbnail next to winner information', 'raffle-for-woocommerce' ),
+				'id'       => 'rfwc_show_winner_product_image',
+				'default'  => 'yes',
+				'type'     => 'checkbox',
+				'desc_tip' => __( 'Shows the raffle listing image beside each winner. Most useful when winners are displayed outside the product page via shortcode, so visitors can see which raffle it was.', 'raffle-for-woocommerce' ),
+			),
+
+			array(
+				'title'    => __( 'Show Prize Image on Winners', 'raffle-for-woocommerce' ),
+				'desc'     => __( 'Display the prize product image next to winner information', 'raffle-for-woocommerce' ),
+				'id'       => 'rfwc_show_winner_prize_image',
+				'default'  => 'yes',
+				'type'     => 'checkbox',
+				'desc_tip' => __( 'When the raffle prize is a WooCommerce product, shows the prize product image beside each winner. Helps visitors see what was actually won. Only applies when the prize type is set to "Product".', 'raffle-for-woocommerce' ),
+			),
+
+			array(
+				'title'    => __( 'Winner Location Display', 'raffle-for-woocommerce' ),
+				'desc'     => __( 'What location information to show for winners on the frontend', 'raffle-for-woocommerce' ),
+				'id'       => 'rfwc_winner_location_display',
+				'default'  => 'city',
+				'type'     => 'select',
+				'class'    => 'wc-enhanced-select',
+				'options'  => array(
+					'city'       => __( 'City', 'raffle-for-woocommerce' ),
+					'state'      => __( 'State / Province', 'raffle-for-woocommerce' ),
+					'city_state' => __( 'City + State', 'raffle-for-woocommerce' ),
+					'country'    => __( 'Country', 'raffle-for-woocommerce' ),
+					'none'       => __( 'None (hide location)', 'raffle-for-woocommerce' ),
+				),
+				'desc_tip' => __( 'Controls which location is displayed for winners. "City" is the default. "State" is better for national raffles. "Country" for international.', 'raffle-for-woocommerce' ),
+			),
+
+			array(
+				'title'    => __( 'Instant Win Badge Alignment', 'raffle-for-woocommerce' ),
+				'desc_tip' => __( 'Controls how the Instant Win badge is positioned on the product page.', 'raffle-for-woocommerce' ),
+				'id'       => 'rfwc_instant_win_badge_align',
+				'default'  => 'center',
+				'type'     => 'select',
+				'class'    => 'wc-enhanced-select',
+				'options'  => array(
+					'center'     => __( 'Center', 'raffle-for-woocommerce' ),
+					'left'       => __( 'Left', 'raffle-for-woocommerce' ),
+					'right'      => __( 'Right', 'raffle-for-woocommerce' ),
+					'full-width' => __( 'Full Width', 'raffle-for-woocommerce' ),
+				),
+			),
+
+			array(
+				'title'   => __( 'Show Instant Win Ribbon on Images', 'raffle-for-woocommerce' ),
+				'desc'    => __( 'Show an "Instant Win" ribbon on product images (like the WooCommerce Sale badge)', 'raffle-for-woocommerce' ),
+				'id'      => 'rfwc_show_instant_win_ribbon',
+				'default' => 'no',
+				'type'    => 'checkbox',
+			),
+
+			array(
+				'title'    => __( 'Ribbon Position', 'raffle-for-woocommerce' ),
+				'id'       => 'rfwc_instant_win_ribbon_position',
+				'default'  => 'top-left',
+				'type'     => 'select',
+				'class'    => 'wc-enhanced-select',
+				'options'  => array(
+					'top-left'  => __( 'Top Left', 'raffle-for-woocommerce' ),
+					'top-right' => __( 'Top Right', 'raffle-for-woocommerce' ),
+				),
+				'desc_tip' => __( 'Top Left avoids overlap with the WooCommerce gallery zoom icon.', 'raffle-for-woocommerce' ),
+			),
+
+			array(
 				'type' => 'sectionend',
 				'id'   => 'rfwc_display_options',
 			),
@@ -525,7 +700,7 @@ class RFWC_Settings {
 	/**
 	 * Get compliance settings.
 	 *
-	 * @since 1.7.0
+	 * @since 1.1.0
 	 *
 	 * @return array Settings.
 	 */
@@ -552,6 +727,45 @@ class RFWC_Settings {
 				'desc'  => __( 'Add one or more questions. A random question is shown to customers on each page load.', 'raffle-for-woocommerce' ),
 				'id'    => 'rfwc_skill_question_pool',
 				'type'  => 'rfwc_question_pool',
+			),
+
+			array(
+				'title'             => __( 'Time Limit (seconds)', 'raffle-for-woocommerce' ),
+				'desc'              => __( 'Maximum seconds a customer has to answer the skill question. Leave empty or 0 for no limit.', 'raffle-for-woocommerce' ),
+				'id'                => 'rfwc_skill_question_time_limit',
+				'default'           => '',
+				'type'              => 'number',
+				'desc_tip'          => __( 'When set, a countdown timer appears next to the question. If time runs out, the customer must refresh to get a new question.', 'raffle-for-woocommerce' ),
+				'custom_attributes' => array(
+					'min'  => 0,
+					'step' => 1,
+				),
+			),
+
+			array(
+				'title'             => __( 'Max Attempts Per Product', 'raffle-for-woocommerce' ),
+				'desc'              => __( 'Maximum wrong answers before the customer is locked out of this raffle. Leave empty or 0 for unlimited.', 'raffle-for-woocommerce' ),
+				'id'                => 'rfwc_skill_question_max_attempts',
+				'default'           => '',
+				'type'              => 'number',
+				'desc_tip'          => __( 'Tracked per customer email and product. After exceeding the limit, the add-to-cart form is disabled with a message.', 'raffle-for-woocommerce' ),
+				'custom_attributes' => array(
+					'min'  => 0,
+					'step' => 1,
+				),
+			),
+
+			array(
+				'title'    => __( 'Multiple Choice Display', 'raffle-for-woocommerce' ),
+				'desc'     => __( 'How multiple choice answers are displayed on the product page', 'raffle-for-woocommerce' ),
+				'id'       => 'rfwc_skill_question_mc_display',
+				'default'  => 'radio',
+				'type'     => 'select',
+				'options'  => array(
+					'radio'    => __( 'Radio buttons (default)', 'raffle-for-woocommerce' ),
+					'dropdown' => __( 'Dropdown select', 'raffle-for-woocommerce' ),
+				),
+				'desc_tip' => __( 'Radio buttons show all options at once. Dropdown saves space when there are many choices.', 'raffle-for-woocommerce' ),
 			),
 
 			array(
@@ -595,7 +809,7 @@ class RFWC_Settings {
 	/**
 	 * Output the question pool repeater field for WooCommerce settings.
 	 *
-	 * @since 1.7.0
+	 * @since 1.1.0
 	 *
 	 * @param array $value Field data from the settings array.
 	 */
@@ -641,7 +855,7 @@ class RFWC_Settings {
 	/**
 	 * Render a single question pool item row.
 	 *
-	 * @since 1.7.0
+	 * @since 1.1.0
 	 *
 	 * @param int|string $index Index of the item.
 	 * @param array      $item  Item data with question, type, answer, choices.
@@ -746,6 +960,24 @@ class RFWC_Settings {
 				'default'  => 'yes',
 				'type'     => 'checkbox',
 				'desc_tip' => __( 'When enabled, winners will receive an email confirming their prize has been claimed.', 'raffle-for-woocommerce' ),
+			),
+
+			array(
+				'title'    => __( 'Send Ticket Refunded Notification', 'raffle-for-woocommerce' ),
+				'desc'     => __( 'Send notification email to ticket holders when their tickets are refunded', 'raffle-for-woocommerce' ),
+				'id'       => 'rfwc_email_ticket_refunded',
+				'default'  => 'yes',
+				'type'     => 'checkbox',
+				'desc_tip' => __( 'Notifies the purchaser or gift recipient when their raffle tickets are refunded.', 'raffle-for-woocommerce' ),
+			),
+
+			array(
+				'title'    => __( 'Admin Mass Refund Summary', 'raffle-for-woocommerce' ),
+				'desc'     => __( 'Send summary email to admin after a mass refund completes', 'raffle-for-woocommerce' ),
+				'id'       => 'rfwc_email_admin_mass_refund',
+				'default'  => 'yes',
+				'type'     => 'checkbox',
+				'desc_tip' => __( 'After a mass refund finishes processing, the admin receives a summary with order counts and totals.', 'raffle-for-woocommerce' ),
 			),
 
 			array(

@@ -204,7 +204,7 @@ class RFWC_Install {
 			'rfwc_ticket_prefix'            => '',
 			'rfwc_ticket_start_number'      => 1,
 			'rfwc_enable_recipient_email'   => 'yes',
-			'rfwc_auto_generate_on_payment' => 'yes',
+			'rfwc_generate_tickets_on'      => 'payment',
 			'rfwc_show_countdown'           => 'yes',
 			'rfwc_show_progress_bar'        => 'yes',
 			'rfwc_show_participants_count'  => 'yes',

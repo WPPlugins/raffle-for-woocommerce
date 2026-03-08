@@ -141,6 +141,18 @@ class RFWC_Admin {
 			'priority' => 21,
 		);
 
+		/**
+		 * Filter the raffle product data tabs.
+		 *
+		 * Addons can register additional sub-tabs within the product editor
+		 * for features that need significant UI space (e.g. ticket picker config).
+		 *
+		 * @since 1.1.0
+		 *
+		 * @param array $tabs WooCommerce product data tabs (already includes 'raffle').
+		 */
+		$tabs = apply_filters( 'rfwc_product_tabs', $tabs );
+
 		return $tabs;
 	}
 
@@ -285,17 +297,28 @@ class RFWC_Admin {
 					)
 				);
 
+				$ticket_format_options = array(
+					''           => __( 'Use global setting', 'raffle-for-woocommerce' ),
+					'sequential' => __( 'Sequential (000001, 000002...)', 'raffle-for-woocommerce' ),
+					'random'     => __( 'Random (A7X9B2, K3M5N8...)', 'raffle-for-woocommerce' ),
+				);
+
+				/**
+				 * Filter the ticket format options on the product edit screen.
+				 *
+				 * @since 1.1.0
+				 *
+				 * @param array $options Format key => label.
+				 */
+				$ticket_format_options = apply_filters( 'rfwc_ticket_format_options', $ticket_format_options );
+
 				woocommerce_wp_select(
 					array(
 						'id'          => '_rfwc_ticket_format',
 						'label'       => __( 'Ticket format', 'raffle-for-woocommerce' ),
 						'desc_tip'    => true,
 						'description' => __( 'How ticket numbers should be generated.', 'raffle-for-woocommerce' ),
-						'options'     => array(
-							''           => __( 'Use global setting', 'raffle-for-woocommerce' ),
-							'sequential' => __( 'Sequential (000001, 000002...)', 'raffle-for-woocommerce' ),
-							'random'     => __( 'Random (A7X9B2, K3M5N8...)', 'raffle-for-woocommerce' ),
-						),
+						'options'     => $ticket_format_options,
 						'value'       => $product ? $product->get_meta( '_rfwc_ticket_format', true ) : '',
 						'class'       => 'select short',
 					)
@@ -310,12 +333,23 @@ class RFWC_Admin {
 						'value'       => $product ? $product->get_meta( '_rfwc_ticket_prefix', true ) : '',
 					)
 				);
+
+				woocommerce_wp_text_input(
+					array(
+						'id'          => '_rfwc_ticket_suffix',
+						'label'       => __( 'Ticket suffix', 'raffle-for-woocommerce' ),
+						'desc_tip'    => true,
+						'description' => __( 'Optional suffix appended to ticket numbers (e.g., -2026).', 'raffle-for-woocommerce' ),
+						'value'       => $product ? $product->get_meta( '_rfwc_ticket_suffix', true ) : '',
+					)
+				);
 				?>
 			</div>
 
-			<div class="options_group rfwc-bulk-discount-settings">
-				<p class="form-field">
-					<label><?php esc_html_e( 'Bulk ticket discounts', 'raffle-for-woocommerce' ); ?></label>
+		<?php if ( rfwc_feature_enabled( 'rfwc_enable_bulk_discounts' ) ) : ?>
+		<div class="options_group rfwc-bulk-discount-settings">
+			<p class="form-field">
+				<label><?php esc_html_e( 'Bulk ticket discounts', 'raffle-for-woocommerce' ); ?></label>
 					<span class="description"><?php esc_html_e( 'Offer percentage discounts when customers buy multiple tickets.', 'raffle-for-woocommerce' ); ?></span>
 				</p>
 				<?php
@@ -365,6 +399,7 @@ class RFWC_Admin {
 					</p>
 				<?php endif; ?>
 			</div>
+		<?php endif; ?>
 
 			<div class="options_group">
 				<?php
@@ -416,8 +451,8 @@ class RFWC_Admin {
 				);
 
 				// Show pool question selector when using global pool.
-				$source_meta     = $product ? $product->get_meta( '_rfwc_skill_question_source', true ) : '';
-				$current_source  = $source_meta ? $source_meta : 'global';
+				$source_meta    = $product ? $product->get_meta( '_rfwc_skill_question_source', true ) : '';
+				$current_source = $source_meta ? $source_meta : 'global';
 				$pinned_index   = $product ? $product->get_meta( '_rfwc_skill_question_pool_index', true ) : '';
 				$pool           = get_option( 'rfwc_skill_question_pool', array() );
 
@@ -496,6 +531,16 @@ class RFWC_Admin {
 					)
 				);
 
+				woocommerce_wp_checkbox(
+					array(
+						'id'          => '_rfwc_redirect_to_checkout',
+						'label'       => __( 'Skip cart page', 'raffle-for-woocommerce' ),
+						'desc_tip'    => true,
+						'description' => __( 'Redirect customers directly to checkout after adding this raffle to cart.', 'raffle-for-woocommerce' ),
+						'value'       => $product ? $product->get_meta( '_rfwc_redirect_to_checkout', true ) : 'no',
+					)
+				);
+
 				woocommerce_wp_select(
 					array(
 						'id'          => '_rfwc_enable_free_entry',
@@ -550,7 +595,179 @@ class RFWC_Admin {
 						'value'       => $product ? $product->get_meta( '_rfwc_auto_draw', true ) : 'no',
 					)
 				);
+
+				woocommerce_wp_checkbox(
+					array(
+						'id'          => '_rfwc_unique_winners',
+						'label'       => __( 'Unique winners only', 'raffle-for-woocommerce' ),
+						'desc_tip'    => true,
+						'description' => __( 'Prevent the same customer from winning multiple prizes in this raffle. Each person can win at most once.', 'raffle-for-woocommerce' ),
+						'value'       => $product ? $product->get_meta( '_rfwc_unique_winners', true ) : 'no',
+					)
+				);
+
+				woocommerce_wp_checkbox(
+					array(
+						'id'          => '_rfwc_early_draw_on_sellout',
+						'label'       => __( 'Early draw when sold out', 'raffle-for-woocommerce' ),
+						'desc_tip'    => true,
+						'description' => __( 'Draw winners immediately when all tickets sell out instead of waiting for the end date. Requires auto-draw to be enabled.', 'raffle-for-woocommerce' ),
+						'value'       => $product ? $product->get_meta( '_rfwc_early_draw_on_sellout', true ) : 'no',
+					)
+				);
+
+				woocommerce_wp_text_input(
+					array(
+						'id'                => '_rfwc_min_tickets_for_draw',
+						'label'             => __( 'Minimum tickets for draw', 'raffle-for-woocommerce' ),
+						'type'              => 'number',
+						'desc_tip'          => true,
+						'description'       => __( 'Minimum tickets that must be sold before auto-draw proceeds. If not met, raffle auto-fails. 0 = no minimum.', 'raffle-for-woocommerce' ),
+						'custom_attributes' => array(
+							'min'  => 0,
+							'step' => 1,
+						),
+						'value'             => $product ? $product->get_meta( '_rfwc_min_tickets_for_draw', true ) : '0',
+					)
+				);
 				?>
+			</div>
+
+		<?php if ( rfwc_feature_enabled( 'rfwc_enable_instant_win' ) ) : ?>
+		<div class="options_group rfwc-instant-win-settings">
+			<?php
+			$iw_enabled = $product ? $product->get_meta( '_rfwc_instant_win_enabled', true ) : 'no';
+
+				woocommerce_wp_checkbox(
+					array(
+						'id'          => '_rfwc_instant_win_enabled',
+						'label'       => __( 'Enable Instant Win', 'raffle-for-woocommerce' ),
+						'desc_tip'    => true,
+						'description' => __( 'Evaluate each ticket at purchase time. Customers find out immediately whether they have won.', 'raffle-for-woocommerce' ),
+						'value'       => $iw_enabled,
+					)
+				);
+
+				$iw_only = $product ? $product->get_meta( '_rfwc_instant_win_only', true ) : 'no';
+
+				woocommerce_wp_checkbox(
+					array(
+						'id'            => '_rfwc_instant_win_only',
+						'label'         => __( 'Instant win only', 'raffle-for-woocommerce' ),
+						'desc_tip'      => true,
+						'description'   => __( 'All prizes are distributed through instant win. No separate draw at the end date. The end date will simply close ticket sales.', 'raffle-for-woocommerce' ),
+						'value'         => $iw_only,
+						'wrapper_class' => 'rfwc-iw-field' . ( 'yes' !== $iw_enabled ? ' rfwc-hidden' : '' ),
+					)
+				);
+
+				$iw_mode = $product ? $product->get_meta( '_rfwc_instant_win_mode', true ) : 'probability';
+			if ( ! $iw_mode ) {
+				$iw_mode = 'probability';
+			}
+
+				woocommerce_wp_select(
+					array(
+						'id'            => '_rfwc_instant_win_mode',
+						'label'         => __( 'Instant win mode', 'raffle-for-woocommerce' ),
+						'desc_tip'      => true,
+						'description'   => __( 'Probability: each ticket has an independent random chance. Guaranteed: exactly 1 winner per every N tickets.', 'raffle-for-woocommerce' ),
+						'options'       => array(
+							'probability' => __( 'Probability-based (e.g. 1 in 50 chance)', 'raffle-for-woocommerce' ),
+							'guaranteed'  => __( 'Guaranteed interval (1 winner per N tickets)', 'raffle-for-woocommerce' ),
+						),
+						'value'         => $iw_mode,
+						'class'         => 'select short rfwc-iw-mode-select',
+						'wrapper_class' => 'rfwc-iw-field' . ( 'yes' !== $iw_enabled ? ' rfwc-hidden' : '' ),
+					)
+				);
+
+				woocommerce_wp_text_input(
+					array(
+						'id'                => '_rfwc_instant_win_probability',
+						'label'             => __( 'Win probability (1 in X)', 'raffle-for-woocommerce' ),
+						'type'              => 'number',
+						'desc_tip'          => true,
+						'description'       => __( 'Each ticket has a 1 in X chance of winning. For example, enter 50 for a 1 in 50 chance (2%).', 'raffle-for-woocommerce' ),
+						'custom_attributes' => array(
+							'min'  => 2,
+							'step' => 1,
+						),
+						'value'             => $product ? $product->get_meta( '_rfwc_instant_win_probability', true ) : '50',
+						'placeholder'       => '50',
+						'wrapper_class'     => 'rfwc-iw-field rfwc-iw-probability-field' . ( 'yes' !== $iw_enabled || 'probability' !== $iw_mode ? ' rfwc-hidden' : '' ),
+					)
+				);
+
+				woocommerce_wp_text_input(
+					array(
+						'id'                => '_rfwc_instant_win_interval',
+						'label'             => __( '1 winner per every N tickets', 'raffle-for-woocommerce' ),
+						'type'              => 'number',
+						'desc_tip'          => true,
+						'description'       => __( 'Guarantees exactly 1 winner within every N tickets sold. The winning position is randomly determined.', 'raffle-for-woocommerce' ),
+						'custom_attributes' => array(
+							'min'  => 2,
+							'step' => 1,
+						),
+						'value'             => $product ? $product->get_meta( '_rfwc_instant_win_interval', true ) : '25',
+						'placeholder'       => '25',
+						'wrapper_class'     => 'rfwc-iw-field rfwc-iw-interval-field' . ( 'yes' !== $iw_enabled || 'guaranteed' !== $iw_mode ? ' rfwc-hidden' : '' ),
+					)
+				);
+
+				woocommerce_wp_text_input(
+					array(
+						'id'                => '_rfwc_instant_win_max_winners',
+						'label'             => __( 'Max instant winners', 'raffle-for-woocommerce' ),
+						'type'              => 'number',
+						'desc_tip'          => true,
+						'description'       => __( 'Maximum number of instant winners for this raffle. Leave empty or 0 for unlimited.', 'raffle-for-woocommerce' ),
+						'custom_attributes' => array(
+							'min'  => 0,
+							'step' => 1,
+						),
+						'value'             => $product ? $product->get_meta( '_rfwc_instant_win_max_winners', true ) : '',
+						'wrapper_class'     => 'rfwc-iw-field' . ( 'yes' !== $iw_enabled ? ' rfwc-hidden' : '' ),
+					)
+				);
+
+				woocommerce_wp_checkbox(
+					array(
+						'id'            => '_rfwc_instant_win_require_online_payment',
+						'label'         => __( 'Require instant payment', 'raffle-for-woocommerce' ),
+						'desc_tip'      => true,
+						'description'   => __( 'Hide offline payment gateways (BACS, Check, COD) so results can be revealed immediately.', 'raffle-for-woocommerce' ),
+						'value'         => $product ? ( $product->get_meta( '_rfwc_instant_win_require_online_payment', true ) ? $product->get_meta( '_rfwc_instant_win_require_online_payment', true ) : 'yes' ) : 'yes',
+						'wrapper_class' => 'rfwc-iw-field' . ( 'yes' !== $iw_enabled ? ' rfwc-hidden' : '' ),
+					)
+				);
+			?>
+			</div>
+		<?php endif; ?>
+
+			<div class="options_group">
+				<?php
+				$all_gateways    = WC()->payment_gateways()->payment_gateways();
+				$gateway_options = array();
+				foreach ( $all_gateways as $gateway_id => $gateway ) {
+					$gateway_options[ $gateway_id ] = $gateway->get_title();
+				}
+
+				$disabled_gateways = $product ? $product->get_meta( '_rfwc_disabled_gateways', true ) : array();
+				if ( ! is_array( $disabled_gateways ) ) {
+					$disabled_gateways = array();
+				}
+				?>
+				<p class="form-field">
+					<label for="_rfwc_disabled_gateways"><?php esc_html_e( 'Disabled payment gateways', 'raffle-for-woocommerce' ); ?></label>
+					<select id="_rfwc_disabled_gateways" name="_rfwc_disabled_gateways[]" class="wc-enhanced-select" multiple="multiple" data-placeholder="<?php esc_attr_e( 'No restrictions (all gateways allowed)', 'raffle-for-woocommerce' ); ?>" style="width: 50%;">
+						<?php foreach ( $gateway_options as $gw_id => $gw_title ) : ?>
+							<option value="<?php echo esc_attr( $gw_id ); ?>" <?php echo in_array( $gw_id, $disabled_gateways, true ) ? 'selected="selected"' : ''; ?>><?php echo esc_html( $gw_title ); ?></option>
+						<?php endforeach; ?>
+					</select>
+					<?php echo wp_kses_post( wc_help_tip( __( 'Select payment gateways to hide when this raffle product is in the cart. Useful for disabling Cash on Delivery or other offline methods.', 'raffle-for-woocommerce' ) ) ); ?>
+				</p>
 			</div>
 
 			<div class="options_group rfwc-prize-settings">
@@ -745,6 +962,20 @@ class RFWC_Admin {
 					?>
 				</div>
 			</div>
+
+			<?php
+			/**
+			 * Fires at the end of the Raffle Data product panel.
+			 *
+			 * Addons can hook here to inject additional per-product settings
+			 * (e.g. advanced instant win, ticket picker config).
+			 *
+			 * @since 1.1.0
+			 *
+			 * @param WC_Product|null $product Current product being edited.
+			 */
+			do_action( 'rfwc_admin_product_options', $product );
+			?>
 		</div>
 		<?php
 	}
@@ -772,6 +1003,7 @@ class RFWC_Admin {
 			'_rfwc_max_tickets_per_customer',
 			'_rfwc_ticket_format',
 			'_rfwc_ticket_prefix',
+			'_rfwc_ticket_suffix',
 			'_rfwc_enable_gift',
 			'_rfwc_number_of_winners',
 			'_rfwc_prize_type',
@@ -843,6 +1075,18 @@ class RFWC_Admin {
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing
 		$auto_fulfill = isset( $_POST['_rfwc_auto_fulfill'] ) ? 'yes' : 'no';
 		$product->update_meta_data( '_rfwc_auto_fulfill', $auto_fulfill );
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$unique_winners = isset( $_POST['_rfwc_unique_winners'] ) ? 'yes' : 'no';
+		$product->update_meta_data( '_rfwc_unique_winners', $unique_winners );
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$early_draw = isset( $_POST['_rfwc_early_draw_on_sellout'] ) ? 'yes' : 'no';
+		$product->update_meta_data( '_rfwc_early_draw_on_sellout', $early_draw );
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$min_tickets = isset( $_POST['_rfwc_min_tickets_for_draw'] ) ? absint( $_POST['_rfwc_min_tickets_for_draw'] ) : 0;
+		$product->update_meta_data( '_rfwc_min_tickets_for_draw', (string) $min_tickets );
 
 		// Handle textarea fields for compliance.
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing
@@ -938,6 +1182,53 @@ class RFWC_Admin {
 			$product->update_meta_data( '_rfwc_bulk_discounts', array() );
 		}
 
+		// Handle redirect to checkout checkbox.
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$redirect_checkout = isset( $_POST['_rfwc_redirect_to_checkout'] ) ? 'yes' : 'no';
+		$product->update_meta_data( '_rfwc_redirect_to_checkout', $redirect_checkout );
+
+		// Handle instant win settings.
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$iw_enabled = isset( $_POST['_rfwc_instant_win_enabled'] ) ? 'yes' : 'no';
+		$product->update_meta_data( '_rfwc_instant_win_enabled', $iw_enabled );
+
+		$iw_fields = array(
+			'_rfwc_instant_win_mode',
+			'_rfwc_instant_win_probability',
+			'_rfwc_instant_win_interval',
+			'_rfwc_instant_win_max_winners',
+		);
+
+		foreach ( $iw_fields as $iw_field ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing
+			if ( isset( $_POST[ $iw_field ] ) ) {
+				// phpcs:ignore WordPress.Security.NonceVerification.Missing
+				$product->update_meta_data( $iw_field, sanitize_text_field( wp_unslash( $_POST[ $iw_field ] ) ) );
+			}
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$iw_only = isset( $_POST['_rfwc_instant_win_only'] ) ? 'yes' : 'no';
+		$product->update_meta_data( '_rfwc_instant_win_only', $iw_only );
+
+		if ( 'yes' === $iw_enabled && 'yes' === $iw_only ) {
+			$product->update_meta_data( '_rfwc_auto_draw', 'no' );
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$iw_online_payment = isset( $_POST['_rfwc_instant_win_require_online_payment'] ) ? 'yes' : 'no';
+		$product->update_meta_data( '_rfwc_instant_win_require_online_payment', $iw_online_payment );
+
+		// Handle disabled payment gateways multiselect.
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- WooCommerce handles nonce verification.
+		if ( isset( $_POST['_rfwc_disabled_gateways'] ) && is_array( $_POST['_rfwc_disabled_gateways'] ) ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing
+			$disabled_gateways = array_map( 'sanitize_text_field', wp_unslash( $_POST['_rfwc_disabled_gateways'] ) );
+			$product->update_meta_data( '_rfwc_disabled_gateways', $disabled_gateways );
+		} else {
+			$product->update_meta_data( '_rfwc_disabled_gateways', array() );
+		}
+
 		// Handle pinned pool question index from the dropdown.
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing
 		$saved_source = isset( $_POST['_rfwc_skill_question_source'] ) ? sanitize_text_field( wp_unslash( $_POST['_rfwc_skill_question_source'] ) ) : 'global';
@@ -957,6 +1248,19 @@ class RFWC_Admin {
 				$product->update_meta_data( '_rfwc_skill_question_pool_index', absint( $pool_index ) );
 			}
 		}
+
+		/**
+		 * Fires after core raffle product meta is processed but before save.
+		 *
+		 * Addons can hook here to save their own per-product meta fields
+		 * added via the rfwc_admin_product_options action.
+		 *
+		 * @since 1.1.0
+		 *
+		 * @param int        $post_id Product post ID.
+		 * @param WC_Product $product Product object (meta already updated, not yet saved).
+		 */
+		do_action( 'rfwc_process_product_meta', $post_id, $product );
 
 		$product->set_virtual( true );
 		$product->save();

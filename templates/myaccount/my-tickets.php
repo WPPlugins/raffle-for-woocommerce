@@ -91,6 +91,16 @@ $has_tickets = ! empty( $all_tickets );
 							'refunded'  => __( 'Refunded', 'raffle-for-woocommerce' ),
 						);
 						echo esc_html( isset( $frontend_status_labels[ $ticket_status ] ) ? $frontend_status_labels[ $ticket_status ] : ucfirst( $ticket_status ) );
+
+						// Show instant win result if applicable.
+						if ( class_exists( 'RFWC_Instant_Win_Evaluator' ) ) {
+							$iw_result = RFWC_Instant_Win_Evaluator::get_ticket_result( $ticket );
+							if ( 'won' === $iw_result ) {
+								echo ' <span class="rfwc-iw-tag rfwc-iw-tag-won">&#9889; ' . esc_html__( 'Instant Win!', 'raffle-for-woocommerce' ) . '</span>';
+							} elseif ( 'lost' === $iw_result ) {
+								echo ' <small class="rfwc-iw-tag rfwc-iw-tag-lost">' . esc_html__( 'No instant win', 'raffle-for-woocommerce' ) . '</small>';
+							}
+						}
 						?>
 					</td>
 
@@ -109,6 +119,19 @@ $has_tickets = ! empty( $all_tickets );
 								<?php esc_html_e( 'Order', 'raffle-for-woocommerce' ); ?>
 							</a>
 						<?php endif; ?>
+						<?php
+						/**
+						 * Fires after the default actions in each My Account ticket row.
+						 *
+						 * Addons can hook here to add instant win results, ticket grid
+						 * references, or other per-ticket information.
+						 *
+						 * @since 1.1.0
+						 *
+						 * @param RFWC_Ticket $ticket The current ticket object.
+						 */
+						do_action( 'rfwc_after_ticket_display', $ticket );
+						?>
 					</td>
 				</tr>
 			<?php endforeach; ?>

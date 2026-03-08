@@ -241,7 +241,7 @@
 			var total = this.refundOrderIds.length;
 
 			if ( index >= total ) {
-				self.showRefundResult( successes, failures );
+				self.finalizeMassRefund( successes, failures );
 				return;
 			}
 
@@ -270,6 +270,33 @@
 			} ).fail( function() {
 				failures.push( { order_id: orderId, message: 'Request failed for order #' + orderId } );
 				self.processRefundBatch( index + 1, successes, failures );
+			} );
+		},
+
+		finalizeMassRefund: function( successes, failures ) {
+			var self = this;
+			var totalAmount = 0;
+			var failureMessages = [];
+
+			for ( var i = 0; i < successes.length; i++ ) {
+				if ( successes[ i ].amount_raw ) {
+					totalAmount += parseFloat( successes[ i ].amount_raw );
+				}
+			}
+			for ( var j = 0; j < failures.length; j++ ) {
+				failureMessages.push( failures[ j ].message || '' );
+			}
+
+			$.post( rfwcTickets.ajaxUrl, {
+				action: 'rfwc_mass_refund_complete',
+				nonce: rfwcTickets.nonce,
+				raffle_id: self.refundRaffleId,
+				orders_refunded: successes.length,
+				orders_failed: failures.length,
+				total_amount: totalAmount,
+				failures: failureMessages
+			} ).always( function() {
+				self.showRefundResult( successes, failures );
 			} );
 		},
 

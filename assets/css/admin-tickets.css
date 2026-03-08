@@ -259,6 +259,30 @@
 	color: #1d2327;
 }
 
+/* Method badges (instant win vs draw) */
+.rfwc-method-badge {
+	display: inline-block;
+	padding: 2px 8px;
+	border-radius: 3px;
+	font-size: 12px;
+	font-weight: 500;
+	white-space: nowrap;
+}
+
+.rfwc-method-instant-win {
+	background: linear-gradient(135deg, #fbbf24, #f59e0b);
+	color: #78350f;
+}
+
+.rfwc-method-draw {
+	background: #e5e7eb;
+	color: #374151;
+}
+
+.rfwc-winners-table .column-method {
+	width: 120px;
+}
+
 /* Text helpers */
 .rfwc-text-secondary {
 	color: #888;
@@ -288,6 +312,11 @@
 .rfwc-status-winner {
 	background: #ffd700;
 	color: #333;
+}
+
+.rfwc-status-instant-winner {
+	background: linear-gradient(135deg, #fbbf24, #f59e0b);
+	color: #78350f;
 }
 
 .rfwc-status-cancelled {
@@ -569,4 +598,3 @@
 		width: 95%;
 	}
 }
-

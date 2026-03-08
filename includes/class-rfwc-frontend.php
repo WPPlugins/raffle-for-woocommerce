@@ -39,15 +39,24 @@ class RFWC_Frontend {
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_scripts' ) );
 
 		// Add raffle data to product page.
+		add_action( 'woocommerce_single_product_summary', array( $this, 'display_instant_win_badge' ), 14 );
 		add_action( 'woocommerce_single_product_summary', array( $this, 'display_raffle_countdown' ), 15 );
 		add_action( 'woocommerce_single_product_summary', array( $this, 'display_raffle_progress' ), 16 );
 		add_action( 'woocommerce_single_product_summary', array( $this, 'display_raffle_prize' ), 17 );
 		add_action( 'woocommerce_single_product_summary', array( $this, 'display_raffle_winners' ), 18 );
-		add_action( 'woocommerce_single_product_summary', array( $this, 'display_bulk_discount_tiers' ), 19 );
+		if ( rfwc_feature_enabled( 'rfwc_enable_bulk_discounts' ) ) {
+			add_action( 'woocommerce_single_product_summary', array( $this, 'display_bulk_discount_tiers' ), 19 );
+		}
 
 		// Compact countdown on shop/archive pages.
 		if ( 'yes' === get_option( 'rfwc_show_shop_countdown', 'no' ) ) {
 			add_action( 'woocommerce_after_shop_loop_item_title', array( $this, 'display_shop_countdown' ), 15 );
+		}
+
+		// Instant Win ribbon on product images (like WooCommerce's Sale! badge).
+		if ( 'yes' === get_option( 'rfwc_show_instant_win_ribbon', 'no' ) ) {
+			add_action( 'woocommerce_product_thumbnails', array( $this, 'render_instant_win_ribbon' ) );
+			add_action( 'woocommerce_before_shop_loop_item_title', array( $this, 'render_instant_win_ribbon' ), 9 );
 		}
 
 		// Use custom add to cart template for raffle products.
@@ -71,10 +80,11 @@ class RFWC_Frontend {
 	 */
 	public function enqueue_scripts() {
 		$shop_countdown = 'yes' === get_option( 'rfwc_show_shop_countdown', 'no' );
+		$show_ribbon    = 'yes' === get_option( 'rfwc_show_instant_win_ribbon', 'no' );
 
-		// Load CSS on WooCommerce pages and shop/archive/front page when shop countdown is enabled.
+		// Load CSS on WooCommerce pages and shop/archive/front page when shop countdown or ribbon is enabled.
 		$load_css = is_product() || is_cart() || is_checkout() || is_account_page();
-		if ( $shop_countdown && ( is_shop() || is_product_taxonomy() || is_front_page() ) ) {
+		if ( ( $shop_countdown || $show_ribbon ) && ( is_shop() || is_product_taxonomy() || is_front_page() ) ) {
 			$load_css = true;
 		}
 
@@ -136,19 +146,113 @@ class RFWC_Frontend {
 			'rfwc-frontend',
 			'rfwc_params',
 			array(
-				'ajax_url'        => admin_url( 'admin-ajax.php' ),
-				'nonce'           => wp_create_nonce( 'rfwc-frontend-nonce' ),
-				'currency_symbol' => html_entity_decode( get_woocommerce_currency_symbol() ),
-				'i18n'            => array(
+				'ajax_url'         => admin_url( 'admin-ajax.php' ),
+				'nonce'            => wp_create_nonce( 'rfwc-frontend-nonce' ),
+				'currency_symbol'  => html_entity_decode( get_woocommerce_currency_symbol() ),
+				'use_range_slider'          => get_option( 'rfwc_use_range_slider', 'no' ),
+				'skill_question_time_limit' => absint( get_option( 'rfwc_skill_question_time_limit', 0 ) ),
+				'i18n'             => array(
 					'days'     => __( 'Days', 'raffle-for-woocommerce' ),
 					'hours'    => __( 'Hours', 'raffle-for-woocommerce' ),
 					'minutes'  => __( 'Minutes', 'raffle-for-woocommerce' ),
 					'seconds'  => __( 'Seconds', 'raffle-for-woocommerce' ),
 					'ended'    => __( 'Ended', 'raffle-for-woocommerce' ),
 					'started'  => __( 'Raffle has started', 'raffle-for-woocommerce' ),
-					'you_save' => __( 'You save', 'raffle-for-woocommerce' ),
+					'you_save'     => __( 'You save', 'raffle-for-woocommerce' ),
+					'time_expired' => __( 'Time expired. Please refresh the page to try again.', 'raffle-for-woocommerce' ),
 				),
 			)
+		);
+
+		/**
+		 * Fires after core frontend scripts and styles are enqueued.
+		 *
+		 * Addons can hook here to enqueue additional frontend JS/CSS.
+		 *
+		 * @since 1.1.0
+		 */
+		do_action( 'rfwc_frontend_scripts' );
+	}
+
+	/**
+	 * Display "Instant Win!" badge on product page for instant win raffles.
+	 *
+	 * @since 1.1.0
+	 */
+	public function display_instant_win_badge() {
+		global $product;
+
+		if ( ! $product || 'raffle' !== $product->get_type() ) {
+			return;
+		}
+
+		if ( 'yes' !== get_option( 'rfwc_show_instant_win_badge', 'yes' ) ) {
+			return;
+		}
+
+		if ( 'yes' !== $product->get_meta( '_rfwc_instant_win_enabled', true ) ) {
+			return;
+		}
+
+		if ( ! $product->is_active() ) {
+			return;
+		}
+
+		/**
+		 * Filters additional CSS classes on the instant win badge.
+		 *
+		 * @since 1.1.0
+		 *
+		 * @param string $class Extra CSS class(es) to append.
+		 */
+		$badge_extra_class = apply_filters( 'rfwc_badge_class', '' );
+		$badge_align       = get_option( 'rfwc_instant_win_badge_align', 'center' );
+		$badge_class       = 'rfwc-instant-win-badge rfwc-badge-align-' . $badge_align;
+		if ( $badge_extra_class ) {
+			$badge_class .= ' ' . esc_attr( $badge_extra_class );
+		}
+
+		echo '<div class="' . esc_attr( $badge_class ) . '">';
+		echo '<span class="rfwc-iw-badge-title">';
+		echo '<span class="rfwc-iw-badge-icon">&#9889;</span>';
+		echo '<span class="rfwc-iw-badge-text">' . esc_html__( 'Instant Win!', 'raffle-for-woocommerce' ) . '</span>';
+		echo '</span>';
+		echo '<small class="rfwc-iw-badge-sub">' . esc_html__( 'Find out if you won immediately after purchase', 'raffle-for-woocommerce' ) . '</small>';
+		echo '</div>';
+	}
+
+	/**
+	 * Render the instant win ribbon on product images.
+	 *
+	 * Outputs a small overlay tag on the product image, similar to
+	 * WooCommerce's "Sale!" badge. Uses `woocommerce_product_thumbnails`
+	 * for single product (inside the gallery wrapper) and
+	 * `woocommerce_before_shop_loop_item_title` for archive/shop pages.
+	 *
+	 * @since 1.2.0
+	 */
+	public function render_instant_win_ribbon() {
+		global $product;
+
+		if ( ! $product || 'raffle' !== $product->get_type() ) {
+			return;
+		}
+
+		if ( 'yes' !== $product->get_meta( '_rfwc_instant_win_enabled', true ) ) {
+			return;
+		}
+
+		if ( ! $product->is_active() ) {
+			return;
+		}
+
+		$position = get_option( 'rfwc_instant_win_ribbon_position', 'top-left' );
+		$text     = apply_filters( 'rfwc_instant_win_ribbon_text', __( 'Instant Win', 'raffle-for-woocommerce' ) );
+
+		printf(
+			'<span class="rfwc-iw-ribbon rfwc-iw-ribbon--%s">%s</span>',
+			esc_attr( $position ),
+			esc_html( $text )
 		);
 	}
 
@@ -417,7 +521,6 @@ class RFWC_Frontend {
 			return;
 		}
 
-		// Only show winners if raffle has ended and winners have been selected.
 		if ( ! RFWC_Winner::raffle_has_winners( $product->get_id() ) ) {
 			return;
 		}
@@ -428,11 +531,39 @@ class RFWC_Frontend {
 			return;
 		}
 
+		$instant_winners = array();
+		$draw_winners    = array();
+
+		foreach ( $winners as $winner ) {
+			if ( 'instant_win' === $winner->get_selection_method() ) {
+				$instant_winners[] = $winner;
+			} else {
+				$draw_winners[] = $winner;
+			}
+		}
+
+		/**
+		 * Filter whether to display the instant winners section on the product page.
+		 *
+		 * @since 1.1.0
+		 *
+		 * @param bool        $display Whether to display instant winners. Default true.
+		 * @param WC_Product  $product The raffle product.
+		 * @param array       $instant_winners Array of instant RFWC_Winner objects.
+		 */
+		$show_instant_winners = apply_filters( 'rfwc_display_instant_winners', true, $product, $instant_winners );
+
+		if ( ! $show_instant_winners ) {
+			$instant_winners = array();
+		}
+
 		wc_get_template(
 			'single-product/raffle-winners.php',
 			array(
-				'product' => $product,
-				'winners' => $winners,
+				'product'         => $product,
+				'winners'         => $winners,
+				'instant_winners' => $instant_winners,
+				'draw_winners'    => $draw_winners,
 			),
 			'',
 			RFWC_PLUGIN_PATH . 'templates/'
@@ -514,6 +645,26 @@ class RFWC_Frontend {
 	 */
 	public function add_to_cart_template() {
 		global $product;
+
+		// Guest access gate: "block" hides the form and shows a login prompt.
+		// "force_login" lets the form render but the server-side validation
+		// in validate_add_to_cart() will redirect to login on submit.
+		if ( ! is_user_logged_in() && 'block' === get_option( 'rfwc_guest_access', 'allow' ) ) {
+			$login_url = wp_login_url( get_permalink() );
+
+			if ( function_exists( 'wc_get_page_permalink' ) ) {
+				$myaccount_url = wc_get_page_permalink( 'myaccount' );
+				if ( $myaccount_url ) {
+					$login_url = add_query_arg( 'redirect_to', rawurlencode( get_permalink() ), $myaccount_url );
+				}
+			}
+
+			echo '<div class="rfwc-guest-login-notice">';
+			echo '<p>' . esc_html__( 'You must be logged in to purchase raffle tickets.', 'raffle-for-woocommerce' ) . '</p>';
+			echo '<a href="' . esc_url( $login_url ) . '" class="button rfwc-login-button">' . esc_html__( 'Log in to enter', 'raffle-for-woocommerce' ) . '</a>';
+			echo '</div>';
+			return;
+		}
 
 		wc_get_template(
 			'single-product/add-to-cart/raffle.php',

@@ -55,6 +55,34 @@ class RFWC_Winner_Selector {
 			return new WP_Error( 'no_tickets', __( 'No eligible tickets found for this raffle.', 'raffle-for-woocommerce' ) );
 		}
 
+		// When unique winners is enabled, check that enough distinct users exist.
+		$unique_winners_enabled = false;
+		$raffle_product         = wc_get_product( $raffle_id );
+		if ( $raffle_product && 'yes' === $raffle_product->get_meta( '_rfwc_unique_winners', true ) ) {
+			$unique_winners_enabled = true;
+
+			$distinct_users = array();
+			foreach ( $tickets as $ticket ) {
+				$user_key = strtolower( $ticket->get_purchaser_email() );
+				if ( $ticket->is_gift() ) {
+					$user_key = strtolower( $ticket->get_recipient_email() );
+				}
+				$distinct_users[ $user_key ] = true;
+			}
+
+			if ( count( $distinct_users ) < $num_winners ) {
+				return new WP_Error(
+					'insufficient_unique_users',
+					sprintf(
+						/* translators: %1$d: winners requested, %2$d: distinct users */
+						__( 'Cannot select %1$d unique winners. Only %2$d distinct ticket holders available.', 'raffle-for-woocommerce' ),
+						$num_winners,
+						count( $distinct_users )
+					)
+				);
+			}
+		}
+
 		if ( count( $tickets ) < $num_winners ) {
 			return new WP_Error(
 				'insufficient_tickets',
@@ -67,20 +95,75 @@ class RFWC_Winner_Selector {
 			);
 		}
 
-		// Check if raffle already has winners.
-		if ( RFWC_Winner::raffle_has_winners( $raffle_id ) ) {
+		// Check if raffle already has draw winners (instant win records are excluded).
+		if ( RFWC_Winner::raffle_has_draw_winners( $raffle_id ) ) {
 			return new WP_Error( 'already_drawn', __( 'Winners have already been selected for this raffle. Clear existing winners first.', 'raffle-for-woocommerce' ) );
 		}
 
 		// Select winning ticket indices.
-		$result = self::select_random_indices( count( $tickets ), $num_winners, $method );
+		if ( $unique_winners_enabled && $num_winners > 1 ) {
+			// Iterative selection: pick one at a time, exclude same user's tickets after each.
+			$winning_indices  = array();
+			$excluded_users   = array();
+			$available_pool   = $tickets;
+			$combined_proof   = array(
+				'method'         => $method,
+				'pool_size'      => count( $tickets ),
+				'selections'     => $num_winners,
+				'unique_winners' => true,
+				'timestamp'      => current_time( 'mysql' ),
+				'rounds'         => array(),
+			);
 
-		if ( is_wp_error( $result ) ) {
-			return $result;
+			for ( $round = 0; $round < $num_winners; $round++ ) {
+				// Filter out tickets from users who already won.
+				$round_pool    = array();
+				$round_indices = array();
+				foreach ( $available_pool as $orig_idx => $t ) {
+					$user_key = strtolower( $t->get_purchaser_email() );
+					if ( $t->is_gift() ) {
+						$user_key = strtolower( $t->get_recipient_email() );
+					}
+					if ( ! isset( $excluded_users[ $user_key ] ) ) {
+						$round_pool[]    = $t;
+						$round_indices[] = $orig_idx;
+					}
+				}
+
+				if ( empty( $round_pool ) ) {
+					break;
+				}
+
+				$result = self::select_random_indices( count( $round_pool ), 1, $method );
+				if ( is_wp_error( $result ) ) {
+					return $result;
+				}
+
+				$local_idx                      = $result['indices'][0];
+				$original_idx                    = $round_indices[ $local_idx ];
+				$winning_indices[]               = $original_idx;
+				$combined_proof['rounds'][]      = $result['proof'];
+
+				// Exclude this user from future rounds.
+				$winning_ticket = $tickets[ $original_idx ];
+				$winner_key     = strtolower( $winning_ticket->get_purchaser_email() );
+				if ( $winning_ticket->is_gift() ) {
+					$winner_key = strtolower( $winning_ticket->get_recipient_email() );
+				}
+				$excluded_users[ $winner_key ] = true;
+			}
+
+			$proof = $combined_proof;
+		} else {
+			$result = self::select_random_indices( count( $tickets ), $num_winners, $method );
+
+			if ( is_wp_error( $result ) ) {
+				return $result;
+			}
+
+			$winning_indices = $result['indices'];
+			$proof           = $result['proof'];
 		}
-
-		$winning_indices = $result['indices'];
-		$proof           = $result['proof'];
 
 		// Use a transaction with a locking read to prevent duplicate winners
 		// from concurrent requests (e.g. admin clicks "Draw" while cron fires simultaneously).
@@ -97,8 +180,8 @@ class RFWC_Winner_Selector {
 		);
 		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
-		// Re-check inside transaction -- another process may have inserted winners first.
-		if ( RFWC_Winner::raffle_has_winners( $raffle_id ) ) {
+		// Re-check inside transaction -- another process may have inserted draw winners first.
+		if ( RFWC_Winner::raffle_has_draw_winners( $raffle_id ) ) {
 			$wpdb->query( 'ROLLBACK' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 			return new WP_Error( 'already_drawn', __( 'Winners have already been selected for this raffle. Clear existing winners first.', 'raffle-for-woocommerce' ) );
 		}
@@ -186,6 +269,16 @@ class RFWC_Winner_Selector {
 			$raffle->update_meta_data( '_rfwc_draw_date', current_time( 'mysql' ) );
 			$raffle->save();
 		}
+
+		/**
+		 * Fires after a raffle's main draw completes and status is set to completed.
+		 *
+		 * @since 1.1.0
+		 *
+		 * @param int   $raffle_id The raffle product ID.
+		 * @param array $winners   Array of RFWC_Winner objects.
+		 */
+		do_action( 'rfwc_raffle_completed', $raffle_id, $winners );
 
 		// Send notifications outside the transaction to avoid holding locks during email delivery.
 		if ( $send_notification ) {
@@ -289,6 +382,9 @@ class RFWC_Winner_Selector {
 			$raffle->update_meta_data( '_rfwc_draw_date', current_time( 'mysql' ) );
 			$raffle->save();
 		}
+
+		/** This action is documented in self::select_winners(). */
+		do_action( 'rfwc_raffle_completed', $raffle_id, array( $winner ) );
 
 		return $winner;
 	}
