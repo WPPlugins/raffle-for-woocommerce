@@ -5,7 +5,7 @@ Tags: raffle, lottery, woocommerce, giveaway, tickets
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -342,6 +342,14 @@ The free entry option adds a "Paid Entry" / "Free Entry" tab interface on the ra
 
 == Changelog ==
 
+= 1.1.1 =
+Released March 2026.
+
+**Bug Fixes:**
+
+* Fix: Ticket quantity capped at 999 regardless of available tickets or per-customer limit. Customers with bulk pricing tiers above 999 (e.g., 10,000+) could not reach those tiers. The quantity input now derives its maximum solely from the per-customer limit and available ticket count with no artificial ceiling.
+* Fix: Range slider fallback capping quantity at 999 when no explicit maximum is set on the input.
+
 = 1.1.0 =
 Released March 2026.
 
@@ -362,6 +370,11 @@ Released March 2026.
 * New: Early draw when sold out. Global and per-product setting to automatically draw winners when all tickets sell out instead of waiting for the end date. Wires into the existing auto-close sold out option.
 * New: Minimum tickets threshold for auto-draw. Per-product field to set the minimum number of tickets that must be sold before the auto-draw can proceed. If the threshold is not met when the raffle ends, it auto-fails and tickets become eligible for mass refund.
 * New: Raffle-specific refund emails. New ticket-refunded email sent to ticket holders (including gift recipients) when their tickets are refunded. New admin mass refund summary email sent after a batch refund completes. Both configurable in WooCommerce > Settings > Emails.
+* New: Allow Manual Winner Selection toggle. Admins can disable manual ticket picking so only random draw methods are available. When off, the manual selection section is hidden and AJAX requests are rejected.
+* New: Winner Location Display setting. Choose what location to show for winners on the frontend: City, State/Province, City + State, Country, or None. Replaces the previous city-only display.
+* New: Show Raffle Image on Winners. Displays the raffle product thumbnail beside each winner. Useful when winners are shown outside the product page via shortcode.
+* New: Show Prize Image on Winners. When the raffle prize is a WooCommerce product, shows the prize product image beside each winner so visitors can see what was won.
+* New: Range Slider for Quantity. Optional styled range slider replaces the default number input on raffle product pages, with min/max range and a live value indicator.
 * New: Global module toggles. Enable or disable features from WooCommerce > Settings > Raffle > Modules. Disabled modules are hidden from the product editor and frontend. All new 1.1.0 features default to off so existing stores are unaffected.
 
 **Bug Fixes:**

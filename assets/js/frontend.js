@@ -242,7 +242,8 @@
 			}
 
 			var min = parseInt( $qty.attr( 'min' ), 10 ) || 1;
-			var max = parseInt( $qty.attr( 'max' ), 10 ) || 999;
+			var maxAttr = $qty.attr( 'max' );
+			var max = maxAttr && '' !== maxAttr ? parseInt( maxAttr, 10 ) : 10000;
 			var val = parseInt( $qty.val(), 10 ) || min;
 
 			$qty.attr( 'type', 'hidden' );

@@ -100,14 +100,17 @@ if ( $is_sold_out ) {
 $max_per_customer = $product->get_max_tickets_per_customer();
 $available        = $product->get_available_tickets();
 
-// Determine maximum quantity.
-$max_qty = 999;
+// Determine maximum quantity from actual product constraints.
+// No artificial ceiling — the limit is derived from the per-customer max
+// and available ticket count so bulk pricing tiers above 999 are reachable.
+$qty_limits = array();
 if ( $max_per_customer > 0 ) {
-	$max_qty = min( $max_qty, $max_per_customer );
+	$qty_limits[] = $max_per_customer;
 }
 if ( 'unlimited' !== $available ) {
-	$max_qty = min( $max_qty, (int) $available );
+	$qty_limits[] = (int) $available;
 }
+$max_qty = ! empty( $qty_limits ) ? min( $qty_limits ) : '';
 
 // Compliance features.
 $skill_question_enabled = $product->is_skill_question_enabled();
