@@ -5,7 +5,7 @@ Tags: raffle, lottery, woocommerce, giveaway, tickets
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.1.1
+Stable tag: 1.1.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -97,6 +97,7 @@ Every feature listed below is free. No upgrades needed.
 * Compact countdown badge on shop and archive pages (optional setting).
 * Instant Win ribbon overlay on product images — works on single product, shop, archive, and anywhere products appear (like the WooCommerce "Sale!" badge). Configurable position (top-left or top-right).
 * Instant Win badge alignment: center, left, right, or full width.
+* Instant Win winners display control: always show, only after raffle ends, or never. Prevents discouraging purchases when all instant prizes are claimed early.
 * Urgency color shift when less than 3 days remain.
 * Status badges on archive pages: Winner Selected, Ended, Cancelled, and Failed.
 * Customizable primary color, badge text, and footer for printable tickets.
@@ -341,6 +342,17 @@ The free entry option adds a "Paid Entry" / "Free Entry" tab interface on the ra
 16. Prize claimed.
 
 == Changelog ==
+
+= 1.1.2 =
+Released March 2026.
+
+**New Features:**
+
+* New: Instant Win Winners Display setting. Control when instant win winners appear on the product page and winners shortcode: "Always show" (default, current behavior), "Only after raffle ends" (hides winners while the raffle is still active), or "Never show." Useful for avoiding customer discouragement when all instant prizes are claimed before the raffle sells out. Winners still receive their notification email regardless of this setting. Found in WooCommerce > Settings > Raffle > Display.
+
+**Bug Fixes:**
+
+* Fix: Block checkout spinning indefinitely after payment with instant win enabled. The instant win evaluator was creating a separate order object and calling `$order->save()` for every ticket during the Store API checkout response, causing timeouts and preventing the redirect to the thank-you page. Now accumulates all instant win results in memory on the same order instance and saves once after all tickets are processed.
 
 = 1.1.1 =
 Released March 2026.

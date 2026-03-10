@@ -542,16 +542,26 @@ class RFWC_Frontend {
 			}
 		}
 
+		$iw_display = get_option( 'rfwc_instant_win_winners_display', 'always' );
+
+		if ( 'never' === $iw_display ) {
+			$display_instant = false;
+		} elseif ( 'after_raffle_ends' === $iw_display ) {
+			$display_instant = $product->has_ended();
+		} else {
+			$display_instant = true;
+		}
+
 		/**
 		 * Filter whether to display the instant winners section on the product page.
 		 *
 		 * @since 1.1.0
 		 *
-		 * @param bool        $display Whether to display instant winners. Default true.
+		 * @param bool        $display Whether to display instant winners. Default based on setting.
 		 * @param WC_Product  $product The raffle product.
 		 * @param array       $instant_winners Array of instant RFWC_Winner objects.
 		 */
-		$show_instant_winners = apply_filters( 'rfwc_display_instant_winners', true, $product, $instant_winners );
+		$show_instant_winners = apply_filters( 'rfwc_display_instant_winners', $display_instant, $product, $instant_winners );
 
 		if ( ! $show_instant_winners ) {
 			$instant_winners = array();

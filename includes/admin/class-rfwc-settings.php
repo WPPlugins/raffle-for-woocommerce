@@ -566,6 +566,21 @@ class RFWC_Settings {
 			),
 
 			array(
+				'title'    => __( 'Instant Win Winners Display', 'raffle-for-woocommerce' ),
+				'desc'     => __( 'When to show instant win winners on the product page and winners shortcode', 'raffle-for-woocommerce' ),
+				'id'       => 'rfwc_instant_win_winners_display',
+				'default'  => 'always',
+				'type'     => 'select',
+				'class'    => 'wc-enhanced-select',
+				'options'  => array(
+					'always'            => __( 'Always show', 'raffle-for-woocommerce' ),
+					'after_raffle_ends' => __( 'Only after raffle ends', 'raffle-for-woocommerce' ),
+					'never'             => __( 'Never show', 'raffle-for-woocommerce' ),
+				),
+				'desc_tip' => __( 'Controls visibility of instant win winners on the frontend. "Only after raffle ends" hides winners while the raffle is still active — useful to avoid discouraging ticket purchases when all instant prizes have been claimed early. Winners still receive their notification email regardless of this setting.', 'raffle-for-woocommerce' ),
+			),
+
+			array(
 				'title'    => __( 'Winner Location Display', 'raffle-for-woocommerce' ),
 				'desc'     => __( 'What location information to show for winners on the frontend', 'raffle-for-woocommerce' ),
 				'id'       => 'rfwc_winner_location_display',

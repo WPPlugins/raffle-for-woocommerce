@@ -38,7 +38,12 @@ class RFWC_Instant_Win_Evaluator {
 	/**
 	 * Evaluate a newly generated ticket for instant win.
 	 *
+	 * Uses the caller's $order object to accumulate result meta in memory,
+	 * avoiding per-ticket $order->save() calls. The parent generator saves
+	 * the order once after all tickets are processed.
+	 *
 	 * @since 1.1.0
+	 * @since 1.1.2 Reuse caller's $order to eliminate per-ticket DB saves.
 	 *
 	 * @param RFWC_Ticket $ticket  The generated ticket.
 	 * @param WC_Order    $order   The order object.
@@ -82,9 +87,8 @@ class RFWC_Instant_Win_Evaluator {
 			$is_winner = $this->evaluate_guaranteed( $product, $ticket );
 		}
 
-		// Store result on the ticket via a meta-like approach using the log table.
 		$result_value = $is_winner ? 'won' : 'lost';
-		$this->store_ticket_result( $ticket, $result_value );
+		$this->store_ticket_result( $ticket, $result_value, $order );
 
 		if ( $is_winner ) {
 			$this->create_instant_winner( $ticket, $product, $mode, $order );
@@ -274,29 +278,26 @@ class RFWC_Instant_Win_Evaluator {
 	/**
 	 * Store the instant win result on the ticket.
 	 *
-	 * Uses a dedicated column approach: stores in the ticket's meta via a
-	 * custom table entry in rfwc_log for audit, and sets an order-level flag.
+	 * Accumulates results in the caller's $order object in memory.
+	 * The order is NOT saved here — the ticket generator saves once
+	 * after all tickets are processed, keeping the checkout response fast.
 	 *
 	 * @since 1.1.0
+	 * @since 1.1.2 Accept $order param; stop per-ticket save for checkout performance.
 	 *
-	 * @param RFWC_Ticket $ticket The ticket.
-	 * @param string      $result 'won' or 'lost'.
+	 * @param RFWC_Ticket   $ticket The ticket.
+	 * @param string        $result 'won' or 'lost'.
+	 * @param WC_Order|null $order  Order object (reuse caller's instance to avoid extra DB loads).
 	 */
-	private function store_ticket_result( $ticket, $result ) {
-		global $wpdb;
-
-		$table = esc_sql( $wpdb->prefix . 'rfwc_tickets' );
-
-		// Store result in a meta-style approach using an extra column if available,
-		// or fall back to the order meta approach.
-		$order_id = $ticket->get_order_id();
-		$order    = wc_get_order( $order_id );
+	private function store_ticket_result( $ticket, $result, $order = null ) {
+		if ( ! $order ) {
+			$order = wc_get_order( $ticket->get_order_id() );
+		}
 
 		if ( ! $order ) {
 			return;
 		}
 
-		// Store per-ticket result in order meta as an array.
 		$results = $order->get_meta( '_rfwc_instant_win_results', true );
 		if ( ! is_array( $results ) ) {
 			$results = array();
@@ -311,10 +312,7 @@ class RFWC_Instant_Win_Evaluator {
 		);
 
 		$order->update_meta_data( '_rfwc_instant_win_results', $results );
-
-		// Flag the order as having instant win evaluations.
 		$order->update_meta_data( '_rfwc_has_instant_win', 'yes' );
-		$order->save();
 	}
 
 	/**
