@@ -5,7 +5,7 @@ Tags: raffle, lottery, woocommerce, giveaway, tickets
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.1.2
+Stable tag: 1.1.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -342,6 +342,10 @@ The free entry option adds a "Paid Entry" / "Free Entry" tab interface on the ra
 16. Prize claimed.
 
 == Changelog ==
+
+= 1.1.3 =
+* New: Filterable prize data in winner notification emails — allows Pro addon to display instant win-specific prize names and values instead of the main draw prize
+* Dev: Added `rfwc_winner_email_prize_name` and `rfwc_winner_email_prize_value` filters for customizing prize info in winner emails
 
 = 1.1.2 =
 Released March 2026.

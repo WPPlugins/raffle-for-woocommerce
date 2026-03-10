@@ -37,6 +37,20 @@ if ( ! class_exists( 'RFWC_Email_Winner_Notification' ) ) :
 		public $raffle = null;
 
 		/**
+		 * Resolved prize name (filterable, may differ for IW vs draw winners).
+		 *
+		 * @var string
+		 */
+		public $prize_name = '';
+
+		/**
+		 * Resolved prize value (filterable, may differ for IW vs draw winners).
+		 *
+		 * @var float
+		 */
+		public $prize_value = 0;
+
+		/**
 		 * Constructor.
 		 *
 		 * @since 1.0.0
@@ -115,16 +129,44 @@ if ( ! class_exists( 'RFWC_Email_Winner_Notification' ) ) :
 			$this->raffle    = wc_get_product( $raffle_id );
 			$this->recipient = $ticket->get_holder_email();
 
-			// Get prize name if available.
-			$prize_name = '';
-			if ( $this->raffle && method_exists( $this->raffle, 'get_prize_name' ) ) {
-				$prize_name = $this->raffle->get_prize_name();
+			// Get prize name and value, filterable so Pro can swap in IW-specific prizes.
+			$prize_name  = '';
+			$prize_value = 0;
+			if ( $this->raffle ) {
+				if ( method_exists( $this->raffle, 'get_prize_name' ) ) {
+					$prize_name = $this->raffle->get_prize_name();
+				}
+				if ( method_exists( $this->raffle, 'get_prize_value' ) ) {
+					$prize_value = $this->raffle->get_prize_value();
+				}
 			}
+
+			/**
+			 * Filters the prize name shown in the winner notification email.
+			 *
+			 * @since 1.1.2
+			 *
+			 * @param string              $prize_name Prize display name.
+			 * @param RFWC_Ticket         $ticket     The winning ticket.
+			 * @param RFWC_Product_Raffle $raffle     The raffle product.
+			 */
+			$this->prize_name = apply_filters( 'rfwc_winner_email_prize_name', $prize_name, $ticket, $this->raffle );
+
+			/**
+			 * Filters the prize value shown in the winner notification email.
+			 *
+			 * @since 1.1.2
+			 *
+			 * @param float               $prize_value Prize monetary value.
+			 * @param RFWC_Ticket         $ticket      The winning ticket.
+			 * @param RFWC_Product_Raffle $raffle      The raffle product.
+			 */
+			$this->prize_value = apply_filters( 'rfwc_winner_email_prize_value', $prize_value, $ticket, $this->raffle );
 
 			$this->placeholders['{winner_name}']   = $ticket->get_holder_name();
 			$this->placeholders['{raffle_name}']   = $this->raffle ? $this->raffle->get_name() : '';
 			$this->placeholders['{ticket_number}'] = $ticket->get_formatted_ticket_number();
-			$this->placeholders['{prize_name}']    = $prize_name;
+			$this->placeholders['{prize_name}']    = $this->prize_name;
 
 			if ( $this->is_enabled() && $this->get_recipient() ) {
 				$this->send( $this->get_recipient(), $this->get_subject(), $this->get_content(), $this->get_headers(), $this->get_attachments() );
