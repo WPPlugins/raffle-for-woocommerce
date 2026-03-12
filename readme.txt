@@ -5,7 +5,7 @@ Tags: raffle, lottery, woocommerce, giveaway, tickets
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.1.3
+Stable tag: 1.1.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -342,6 +342,10 @@ The free entry option adds a "Paid Entry" / "Free Entry" tab interface on the ra
 16. Prize claimed.
 
 == Changelog ==
+
+= 1.1.4 =
+* Improvement: Frontend CSS now uses CSS custom properties for card and element colors (`--rfwc-card-bg`, `--rfwc-card-text`, `--rfwc-card-text-secondary`, `--rfwc-card-border`, `--rfwc-button-text`). Defaults match existing values so there is zero visual change. Pro addon can override these via the new Color Customization settings.
+* Improvement: Updated 20+ selectors across card, countdown, progress, prize, quantity, and gift toggle elements to use the new color variables instead of hardcoded hex values.
 
 = 1.1.3 =
 * New: Filterable prize data in winner notification emails — allows Pro addon to display instant win-specific prize names and values instead of the main draw prize

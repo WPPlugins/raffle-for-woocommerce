@@ -20,6 +20,12 @@
 	--rfwc-accent-bg-medium: #f3eaff;
 	--rfwc-accent-border-solid: #e8deff;
 	--rfwc-accent-bg-hover: #faf8ff;
+
+	--rfwc-card-bg: #ffffff;
+	--rfwc-card-text: #333333;
+	--rfwc-card-text-secondary: #666666;
+	--rfwc-card-border: #e5e5e5;
+	--rfwc-button-text: #ffffff;
 }
 
 /* ==========================================================================
@@ -43,7 +49,7 @@
 	margin: 0 0 0.75em;
 	font-size: 0.9em;
 	font-weight: 600;
-	color: #555;
+	color: var(--rfwc-card-text-secondary);
 	text-transform: uppercase;
 	letter-spacing: 0.05em;
 }
@@ -116,7 +122,7 @@
 
 .rfwc-countdown-compact .rfwc-countdown-compact-label {
 	font-weight: 600;
-	color: #555;
+	color: var(--rfwc-card-text-secondary);
 }
 
 .rfwc-countdown-compact .rfwc-countdown {
@@ -203,10 +209,10 @@
 .rfwc-card {
 	display: block;
 	max-width: 320px;
-	border: 1px solid #e5e5e5;
+	border: 1px solid var(--rfwc-card-border);
 	border-radius: 8px;
 	overflow: hidden;
-	background: #fff;
+	background: var(--rfwc-card-bg);
 	box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
 	transition: box-shadow 0.2s ease;
 	text-align: center;
@@ -235,7 +241,7 @@
 	margin: 0 0 0.35em;
 	font-size: 1.05em;
 	font-weight: 700;
-	color: #333;
+	color: var(--rfwc-card-text);
 	line-height: 1.3;
 }
 
@@ -265,17 +271,17 @@
 	margin: 0 0 0.5em;
 	font-size: 1.1em;
 	font-weight: 700;
-	color: #333;
+	color: var(--rfwc-card-text);
 }
 
 .rfwc-card-prize {
 	margin: 0.5em 0;
 	font-size: 0.85em;
-	color: #666;
+	color: var(--rfwc-card-text-secondary);
 }
 
 .rfwc-card-prize strong {
-	color: #333;
+	color: var(--rfwc-card-text);
 }
 
 .rfwc-card-button,
@@ -285,7 +291,7 @@ a.rfwc-card-button:visited {
 	margin-top: 0.75em;
 	padding: 0.6em 1.5em;
 	background: var(--rfwc-accent);
-	color: #fff !important;
+	color: var(--rfwc-button-text) !important;
 	border: none !important;
 	border-bottom: none !important;
 	border-radius: 4px;
@@ -300,7 +306,7 @@ a.rfwc-card-button:visited {
 a.rfwc-card-button:hover,
 a.rfwc-card-button:focus {
 	background: var(--rfwc-accent-dark);
-	color: #fff !important;
+	color: var(--rfwc-button-text) !important;
 	text-decoration: none !important;
 }
 
@@ -364,7 +370,7 @@ a.rfwc-card-button--ended:hover {
 .rfwc-cards-empty {
 	padding: 2em;
 	text-align: center;
-	color: #666;
+	color: var(--rfwc-card-text-secondary);
 	font-style: italic;
 }
 
@@ -400,11 +406,11 @@ a.rfwc-card-button--ended:hover {
 	justify-content: space-between;
 	margin-top: 0.5em;
 	font-size: 0.9em;
-	color: #666;
+	color: var(--rfwc-card-text-secondary);
 }
 
 .rfwc-progress-text strong {
-	color: #333;
+	color: var(--rfwc-card-text);
 }
 
 /* ==========================================================================
@@ -414,11 +420,11 @@ a.rfwc-card-button--ended:hover {
 .rfwc-tickets-info {
 	margin: 1em 0;
 	font-size: 0.95em;
-	color: #666;
+	color: var(--rfwc-card-text-secondary);
 }
 
 .rfwc-tickets-info strong {
-	color: #333;
+	color: var(--rfwc-card-text);
 }
 
 /* ==========================================================================
@@ -444,7 +450,7 @@ a.rfwc-card-button--ended:hover {
 
 .rfwc-prize-label {
 	font-weight: 600;
-	color: #333;
+	color: var(--rfwc-card-text);
 }
 
 /* Prize Item - Used for custom and store credit types */
@@ -481,7 +487,7 @@ a.rfwc-card-button--ended:hover {
 	margin: 0 !important;
 	padding: 0.25em 0.6em;
 	background: var(--rfwc-accent);
-	color: #fff !important;
+	color: var(--rfwc-button-text) !important;
 	font-size: 0.8em;
 	font-weight: 600;
 	text-transform: uppercase;
@@ -504,7 +510,7 @@ a.rfwc-card-button--ended:hover {
 	margin: 0;
 	padding: 0;
 	font-size: 0.95em;
-	color: #444;
+	color: var(--rfwc-card-text-secondary);
 	line-height: 1.5;
 }
 
@@ -528,7 +534,7 @@ a.rfwc-card-button--ended:hover {
 	margin: 0 0 0.75em 0 !important;
 	padding: 0.25em 0.6em;
 	background: var(--rfwc-accent);
-	color: #fff !important;
+	color: var(--rfwc-button-text) !important;
 	font-size: 0.8em;
 	font-weight: 600;
 	text-transform: uppercase;
@@ -556,7 +562,7 @@ a.rfwc-card-button--ended:hover {
 	height: 80px;
 	object-fit: cover;
 	border-radius: 6px;
-	border: 1px solid #e5e5e5;
+	border: 1px solid var(--rfwc-card-border);
 }
 
 .rfwc-prize-product-info {
@@ -569,7 +575,7 @@ a.rfwc-card-button--ended:hover {
 	display: block;
 	font-weight: 600;
 	font-size: 1em;
-	color: #333;
+	color: var(--rfwc-card-text);
 	text-decoration: none;
 }
 
@@ -588,7 +594,7 @@ a.rfwc-card-button--ended:hover {
 .rfwc-prize-description {
 	margin-top: 0.5em;
 	font-size: 0.9em;
-	color: #666;
+	color: var(--rfwc-card-text-secondary);
 }
 
 /* ==========================================================================
@@ -669,15 +675,15 @@ body.rfwc-raffle-product form.cart {
 	gap: 0.75em;
 	margin: 1.25em 0;
 	padding: 0.85em 1em;
-	background: #f8f9fa;
-	border: 1px solid #e0e0e0;
+	background: var(--rfwc-card-bg);
+	border: 1px solid var(--rfwc-card-border);
 	border-radius: 6px;
 }
 
 .rfwc-quantity-label {
 	font-weight: 600;
 	font-size: 0.95em;
-	color: #333;
+	color: var(--rfwc-card-text);
 	white-space: nowrap;
 	margin: 0 !important;
 }
@@ -792,7 +798,7 @@ body.rfwc-raffle-product form.cart {
 	gap: 0.5em;
 	font-weight: 600;
 	font-size: 0.95em;
-	color: #333;
+	color: var(--rfwc-card-text);
 	cursor: pointer;
 	margin: 0;
 }
