@@ -57,6 +57,8 @@
 .rfwc-countdown {
 	display: inline-flex;
 	gap: 10px;
+	flex-wrap: wrap;
+	justify-content: center;
 }
 
 .rfwc-countdown-item {
@@ -209,6 +211,8 @@
 .rfwc-card {
 	display: block;
 	max-width: 320px;
+	margin-left: auto;
+	margin-right: auto;
 	border: 1px solid var(--rfwc-card-border);
 	border-radius: 8px;
 	overflow: hidden;
@@ -1663,9 +1667,27 @@ body.rfwc-raffle-product form.cart {
    Responsive
    ========================================================================== */
 
+@media screen and (max-width: 768px) {
+	.rfwc-prize-product-details {
+		flex-direction: column;
+	}
+
+	.rfwc-prize-product-image img {
+		width: 60px;
+		height: 60px;
+	}
+
+	.rfwc-winner-images {
+		margin-left: 0;
+		width: 100%;
+	}
+}
+
 @media screen and (max-width: 480px) {
 	.rfwc-countdown {
 		gap: 6px;
+		flex-wrap: wrap;
+		justify-content: center;
 	}
 
 	.rfwc-countdown-item {
@@ -1681,13 +1703,35 @@ body.rfwc-raffle-product form.cart {
 		font-size: 0.6em;
 	}
 
+	.rfwc-countdown-compact {
+		white-space: normal;
+		flex-wrap: wrap;
+		justify-content: center;
+	}
+
 	.rfwc-winners-header {
 		flex-direction: column;
 		text-align: center;
 	}
 
 	.rfwc-winner-item {
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 0.5em;
+	}
+
+	.rfwc-prize-item-header {
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 0.35em;
+	}
+
+	.rfwc-quantity-wrapper {
 		flex-wrap: wrap;
+	}
+
+	.rfwc-card-body {
+		padding: 0.75em 1em;
 	}
 }
 

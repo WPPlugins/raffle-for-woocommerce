@@ -182,7 +182,7 @@ class RFWC_Frontend {
 	public function display_instant_win_badge() {
 		global $product;
 
-		if ( ! $product || 'raffle' !== $product->get_type() ) {
+		if ( ! $product instanceof \WC_Product || 'raffle' !== $product->get_type() ) {
 			return;
 		}
 
@@ -234,7 +234,7 @@ class RFWC_Frontend {
 	public function render_instant_win_ribbon() {
 		global $product;
 
-		if ( ! $product || 'raffle' !== $product->get_type() ) {
+		if ( ! $product instanceof \WC_Product || 'raffle' !== $product->get_type() ) {
 			return;
 		}
 
@@ -266,7 +266,7 @@ class RFWC_Frontend {
 	public function display_raffle_countdown() {
 		global $product;
 
-		if ( ! $product || 'raffle' !== $product->get_type() ) {
+		if ( ! $product instanceof \WC_Product || 'raffle' !== $product->get_type() ) {
 			return;
 		}
 
@@ -316,7 +316,7 @@ class RFWC_Frontend {
 	public function display_shop_countdown() {
 		global $product;
 
-		if ( ! $product || 'raffle' !== $product->get_type() ) {
+		if ( ! $product instanceof \WC_Product || 'raffle' !== $product->get_type() ) {
 			return;
 		}
 
@@ -410,7 +410,7 @@ class RFWC_Frontend {
 	public function display_raffle_progress() {
 		global $product;
 
-		if ( ! $product || 'raffle' !== $product->get_type() ) {
+		if ( ! $product instanceof \WC_Product || 'raffle' !== $product->get_type() ) {
 			return;
 		}
 
@@ -447,7 +447,7 @@ class RFWC_Frontend {
 	public function display_raffle_prize() {
 		global $product;
 
-		if ( ! $product || 'raffle' !== $product->get_type() ) {
+		if ( ! $product instanceof \WC_Product || 'raffle' !== $product->get_type() ) {
 			return;
 		}
 
@@ -517,7 +517,7 @@ class RFWC_Frontend {
 	public function display_raffle_winners() {
 		global $product;
 
-		if ( ! $product || 'raffle' !== $product->get_type() ) {
+		if ( ! $product instanceof \WC_Product || 'raffle' !== $product->get_type() ) {
 			return;
 		}
 
@@ -592,7 +592,7 @@ class RFWC_Frontend {
 	public function display_bulk_discount_tiers() {
 		global $product;
 
-		if ( ! $product || 'raffle' !== $product->get_type() ) {
+		if ( ! $product instanceof \WC_Product || 'raffle' !== $product->get_type() ) {
 			return;
 		}
 

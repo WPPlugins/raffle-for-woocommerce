@@ -5,7 +5,7 @@ Tags: raffle, lottery, woocommerce, giveaway, tickets
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.1.4
+Stable tag: 1.1.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -342,6 +342,12 @@ The free entry option adds a "Paid Entry" / "Free Entry" tab interface on the ra
 16. Prize claimed.
 
 == Changelog ==
+
+= 1.1.5 =
+* Fix: Fatal error on sites using Header Footer Elementor or themes that set the global $product variable to a non-object value before WooCommerce initializes it. All frontend template guards now use instanceof checks for full compatibility.
+* Fix: Improved responsive layout for countdown timers inside raffle card shortcodes on small screens.
+* Fix: Winner display, prize details, and quantity selector now stack properly on mobile viewports.
+* Improvement: Single raffle card shortcode is now centered by default.
 
 = 1.1.4 =
 * Improvement: Frontend CSS now uses CSS custom properties for card and element colors (`--rfwc-card-bg`, `--rfwc-card-text`, `--rfwc-card-text-secondary`, `--rfwc-card-border`, `--rfwc-button-text`). Defaults match existing values so there is zero visual change. Pro addon can override these via the new Color Customization settings.
