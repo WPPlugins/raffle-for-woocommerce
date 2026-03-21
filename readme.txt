@@ -5,7 +5,7 @@ Tags: raffle, lottery, woocommerce, giveaway, tickets
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.1.5
+Stable tag: 1.1.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -342,6 +342,9 @@ The free entry option adds a "Paid Entry" / "Free Entry" tab interface on the ra
 16. Prize claimed.
 
 == Changelog ==
+
+= 1.1.6 =
+* Fix: CSV export for tickets and winners was capped at 200 rows. Exports now return all matching records with no hard limit. Admin page views retain the 200-row default for performance.
 
 = 1.1.5 =
 * Fix: Fatal error on sites using Header Footer Elementor or themes that set the global $product variable to a non-object value before WooCommerce initializes it. All frontend template guards now use instanceof checks for full compatibility.

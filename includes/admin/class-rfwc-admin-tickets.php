@@ -118,7 +118,8 @@ class RFWC_Admin_Tickets {
 		$tickets = $this->get_filtered_tickets(
 			'all' === $raffle_id ? 0 : absint( $raffle_id ),
 			$status,
-			$search
+			$search,
+			0
 		);
 
 		$filename = sprintf( 'raffle-tickets-%s.csv', wp_date( 'Y-m-d-His' ) );
@@ -182,7 +183,9 @@ class RFWC_Admin_Tickets {
 	 * @param string $search    Search term.
 	 */
 	private function export_winners( $raffle_id, $claimed, $search = '' ) {
-		$query_args = array();
+		$query_args = array(
+			'limit' => 0,
+		);
 		if ( 'all' !== $raffle_id && absint( $raffle_id ) ) {
 			$query_args['raffle_id'] = absint( $raffle_id );
 		}
@@ -1135,10 +1138,11 @@ class RFWC_Admin_Tickets {
 	 * @param int    $raffle_id Raffle ID to filter by (0 for all).
 	 * @param string $status    Status to filter by (empty for all).
 	 * @param string $search    Search term to filter by (empty for all).
+	 * @param int    $limit     Maximum rows to return. 0 for unlimited.
 	 *
 	 * @return RFWC_Ticket[] Array of ticket objects.
 	 */
-	private function get_filtered_tickets( $raffle_id, $status, $search = '' ) {
+	private function get_filtered_tickets( $raffle_id, $status, $search = '', $limit = 200 ) {
 		global $wpdb;
 
 		$table_name      = esc_sql( $wpdb->prefix . 'rfwc_tickets' );
@@ -1198,7 +1202,12 @@ class RFWC_Admin_Tickets {
 			$sql .= ' WHERE ' . implode( ' AND ', $where );
 		}
 
-		$sql .= ' ORDER BY created_at DESC LIMIT 200';
+		$sql .= ' ORDER BY created_at DESC';
+
+		if ( $limit > 0 ) {
+			$sql    .= ' LIMIT %d';
+			$values[] = absint( $limit );
+		}
 
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Dynamic SQL is built from sanitized/escaped parts above; table name via esc_sql(), values via $wpdb->prepare().
 		if ( ! empty( $values ) ) {

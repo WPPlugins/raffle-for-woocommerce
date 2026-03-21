@@ -665,11 +665,20 @@ class RFWC_Winner {
 		if ( ! empty( $where ) ) {
 			$base_sql .= ' WHERE ' . implode( ' AND ', $where ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Clauses use %d/%s placeholders.
 		}
-		$base_sql .= ' ORDER BY w.created_at DESC LIMIT %d';
-		$values[]  = absint( $args['limit'] );
+		$base_sql .= ' ORDER BY w.created_at DESC';
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- SQL built from esc_sql() table and prepared placeholders.
-		$rows = $wpdb->get_results( $wpdb->prepare( $base_sql, $values ) );
+		if ( $args['limit'] > 0 ) {
+			$base_sql .= ' LIMIT %d';
+			$values[]  = absint( $args['limit'] );
+		}
+
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- SQL built from esc_sql() table and prepared placeholders.
+		if ( ! empty( $values ) ) {
+			$rows = $wpdb->get_results( $wpdb->prepare( $base_sql, $values ) );
+		} else {
+			$rows = $wpdb->get_results( $base_sql );
+		}
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter
 
 		$winners = array();
 		if ( $rows ) {
