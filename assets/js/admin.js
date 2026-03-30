@@ -36,30 +36,29 @@
    * @param {number} numWinners The number of winners selected.
    */
   function updatePrizeTiers(numWinners) {
-    numWinners = parseInt(numWinners, 10) || 1;
-    numWinners = Math.max(1, Math.min(5, numWinners));
+    var maxTiers =
+      (typeof rfwc_admin_params !== "undefined" &&
+        parseInt(rfwc_admin_params.max_prize_tiers, 10)) ||
+      20;
 
-    // Show/hide tier fields based on number of winners.
-    // Find fields by their ID pattern and show/hide the parent .form-field wrapper.
-    for (var tier = 1; tier <= 5; tier++) {
+    numWinners = parseInt(numWinners, 10) || 1;
+    numWinners = Math.max(1, Math.min(maxTiers, numWinners));
+
+    for (var tier = 1; tier <= maxTiers; tier++) {
       var shouldShow = tier <= numWinners;
 
-      // Product prize fields.
       $("#_rfwc_prize_product_" + tier)
         .closest(".form-field")
         .toggle(shouldShow);
 
-      // Credit amount fields.
       $("#_rfwc_prize_credit_" + tier)
         .closest(".form-field")
         .toggle(shouldShow);
 
-      // Custom prize description fields.
       $("#_rfwc_prize_description_" + tier)
         .closest(".form-field")
         .toggle(shouldShow);
 
-      // Custom prize value fields.
       $("#_rfwc_prize_value_" + tier)
         .closest(".form-field")
         .toggle(shouldShow);

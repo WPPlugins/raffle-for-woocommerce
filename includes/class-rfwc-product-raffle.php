@@ -588,12 +588,12 @@ class RFWC_Product_Raffle extends WC_Product {
 	 *
 	 * @since 1.0.0
 	 *
-	 * @param int $tier Prize tier (1-5) for multi-winner raffles.
+	 * @param int $tier Prize tier for multi-winner raffles.
 	 *
 	 * @return string Prize description.
 	 */
 	public function get_prize_description( $tier = 1 ) {
-		$tier = max( 1, min( 5, absint( $tier ) ) );
+		$tier = max( 1, min( rfwc_max_prize_tiers(), absint( $tier ) ) );
 
 		// Try to get tiered descriptions first.
 		$prize_descriptions = $this->get_meta( '_rfwc_prize_descriptions', true );
@@ -612,10 +612,10 @@ class RFWC_Product_Raffle extends WC_Product {
 	 * @since 1.0.0
 	 *
 	 * @param string $description Prize description.
-	 * @param int    $tier        Prize tier (1-5) for multi-winner raffles.
+	 * @param int    $tier        Prize tier for multi-winner raffles.
 	 */
 	public function set_prize_description( $description, $tier = 1 ) {
-		$tier               = max( 1, min( 5, absint( $tier ) ) );
+		$tier               = max( 1, min( rfwc_max_prize_tiers(), absint( $tier ) ) );
 		$prize_descriptions = $this->get_meta( '_rfwc_prize_descriptions', true );
 
 		if ( ! is_array( $prize_descriptions ) ) {
@@ -631,12 +631,12 @@ class RFWC_Product_Raffle extends WC_Product {
 	 *
 	 * @since 1.0.0
 	 *
-	 * @param int $tier Prize tier (1-5) for multi-winner raffles.
+	 * @param int $tier Prize tier for multi-winner raffles.
 	 *
 	 * @return float Prize value.
 	 */
 	public function get_prize_value( $tier = 1 ) {
-		$tier = max( 1, min( 5, absint( $tier ) ) );
+		$tier = max( 1, min( rfwc_max_prize_tiers(), absint( $tier ) ) );
 
 		// Try to get tiered values first.
 		$prize_values = $this->get_meta( '_rfwc_prize_values', true );
@@ -656,10 +656,10 @@ class RFWC_Product_Raffle extends WC_Product {
 	 * @since 1.0.0
 	 *
 	 * @param float $value Prize value.
-	 * @param int   $tier  Prize tier (1-5) for multi-winner raffles.
+	 * @param int   $tier  Prize tier for multi-winner raffles.
 	 */
 	public function set_prize_value( $value, $tier = 1 ) {
-		$tier         = max( 1, min( 5, absint( $tier ) ) );
+		$tier         = max( 1, min( rfwc_max_prize_tiers(), absint( $tier ) ) );
 		$prize_values = $this->get_meta( '_rfwc_prize_values', true );
 
 		if ( ! is_array( $prize_values ) ) {

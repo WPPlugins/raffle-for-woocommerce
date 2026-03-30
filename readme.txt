@@ -5,7 +5,7 @@ Tags: raffle, lottery, woocommerce, giveaway, tickets
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.1.6
+Stable tag: 1.1.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -342,6 +342,10 @@ The free entry option adds a "Paid Entry" / "Free Entry" tab interface on the ra
 16. Prize claimed.
 
 == Changelog ==
+
+= 1.1.7 =
+* Improvement: Number of winners is no longer limited to 5. You can now configure up to 20 winners per raffle (filterable via `rfwc_max_prize_tiers` for even higher limits). Perfect for cash raffles with many winners.
+* Added: `rfwc_get_ordinal()` and `rfwc_max_prize_tiers()` helper functions for consistent tier labeling across free and pro plugins.
 
 = 1.1.6 =
 * Fix: CSV export for tickets and winners was capped at 200 rows. Exports now return all matching records with no hard limit. Admin page views retain the 200-row default for performance.

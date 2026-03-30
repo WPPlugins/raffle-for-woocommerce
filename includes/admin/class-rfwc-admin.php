@@ -117,6 +117,7 @@ class RFWC_Admin {
 					'dismiss_nonce'        => wp_create_nonce( 'rfwc_dismiss_notice' ),
 					'global_skill_enabled' => get_option( 'rfwc_enable_skill_question', 'no' ),
 					'global_free_enabled'  => get_option( 'rfwc_enable_free_entry', 'no' ),
+					'max_prize_tiers'      => rfwc_max_prize_tiers(),
 					'i18n'                 => array(
 						'confirm_draw' => __( 'Are you sure you want to draw a winner? This action cannot be undone.', 'raffle-for-woocommerce' ),
 					),
@@ -577,9 +578,10 @@ class RFWC_Admin {
 						'label'             => __( 'Number of winners', 'raffle-for-woocommerce' ),
 						'type'              => 'number',
 						'desc_tip'          => true,
-						'description'       => __( 'How many winners to select.', 'raffle-for-woocommerce' ),
+						'description'       => __( 'How many winners to select. Each winner can have individual prize configuration.', 'raffle-for-woocommerce' ),
 						'custom_attributes' => array(
 							'min'  => 1,
+							'max'  => rfwc_max_prize_tiers(),
 							'step' => 1,
 						),
 						'value'             => $product ? $product->get_meta( '_rfwc_number_of_winners', true ) : '1',
@@ -804,18 +806,9 @@ class RFWC_Admin {
 						$prize_products = array();
 					}
 
-					$tier_labels = array(
-						1 => __( '1st prize product', 'raffle-for-woocommerce' ),
-						2 => __( '2nd prize product', 'raffle-for-woocommerce' ),
-						3 => __( '3rd prize product', 'raffle-for-woocommerce' ),
-						/* translators: %d: prize tier number */
-						4 => sprintf( __( '%dth prize product', 'raffle-for-woocommerce' ), 4 ),
-						/* translators: %d: prize tier number */
-						5 => sprintf( __( '%dth prize product', 'raffle-for-woocommerce' ), 5 ),
-					);
+					$max_tiers = rfwc_max_prize_tiers();
 
-					// Pre-render all 5 tiers for JS control.
-					for ( $tier = 1; $tier <= 5; $tier++ ) :
+					for ( $tier = 1; $tier <= $max_tiers; $tier++ ) :
 						$selected_product_id = isset( $prize_products[ $tier ] ) ? $prize_products[ $tier ] : '';
 						$selected_product    = $selected_product_id ? wc_get_product( $selected_product_id ) : null;
 
@@ -823,7 +816,8 @@ class RFWC_Admin {
 							array(
 								'id'                => '_rfwc_prize_product_' . $tier,
 								'name'              => '_rfwc_prize_products[' . $tier . ']',
-								'label'             => $tier_labels[ $tier ],
+								/* translators: %s: ordinal (1st, 2nd, etc.) */
+								'label'             => sprintf( __( '%s prize product', 'raffle-for-woocommerce' ), rfwc_get_ordinal( $tier ) ),
 								'class'             => 'wc-product-search',
 								'options'           => $selected_product ? array( $selected_product_id => $selected_product->get_formatted_name() ) : array( '' => '' ),
 								'value'             => $selected_product_id,
@@ -858,25 +852,15 @@ class RFWC_Admin {
 						$prize_credits = array( 1 => $old_credit );
 					}
 
-					$credit_tier_labels = array(
-						1 => __( '1st place credit amount', 'raffle-for-woocommerce' ),
-						2 => __( '2nd place credit amount', 'raffle-for-woocommerce' ),
-						3 => __( '3rd place credit amount', 'raffle-for-woocommerce' ),
-						/* translators: %d: prize tier number */
-						4 => sprintf( __( '%dth place credit amount', 'raffle-for-woocommerce' ), 4 ),
-						/* translators: %d: prize tier number */
-						5 => sprintf( __( '%dth place credit amount', 'raffle-for-woocommerce' ), 5 ),
-					);
-
-					// Pre-render all 5 tiers for JS control.
-					for ( $tier = 1; $tier <= 5; $tier++ ) :
+					for ( $tier = 1; $tier <= $max_tiers; $tier++ ) :
 						$credit_value = isset( $prize_credits[ $tier ] ) ? $prize_credits[ $tier ] : '';
 
 						woocommerce_wp_text_input(
 							array(
 								'id'                => '_rfwc_prize_credit_' . $tier,
 								'name'              => '_rfwc_prize_credits[' . $tier . ']',
-								'label'             => $credit_tier_labels[ $tier ] . ' (' . get_woocommerce_currency_symbol() . ')',
+								/* translators: %1$s: ordinal (1st, 2nd, etc.), %2$s: currency symbol */
+								'label'             => sprintf( __( '%1$s place credit amount (%2$s)', 'raffle-for-woocommerce' ), rfwc_get_ordinal( $tier ), get_woocommerce_currency_symbol() ),
 								'type'              => 'number',
 								'desc_tip'          => true,
 								'description'       => __( 'Amount to award as store credit or coupon.', 'raffle-for-woocommerce' ),
@@ -907,28 +891,7 @@ class RFWC_Admin {
 						$prize_values = array( 1 => $old_value );
 					}
 
-					$desc_tier_labels = array(
-						1 => __( '1st place description', 'raffle-for-woocommerce' ),
-						2 => __( '2nd place description', 'raffle-for-woocommerce' ),
-						3 => __( '3rd place description', 'raffle-for-woocommerce' ),
-						/* translators: %d: prize tier number */
-						4 => sprintf( __( '%dth place description', 'raffle-for-woocommerce' ), 4 ),
-						/* translators: %d: prize tier number */
-						5 => sprintf( __( '%dth place description', 'raffle-for-woocommerce' ), 5 ),
-					);
-
-					$value_tier_labels = array(
-						1 => __( '1st place value', 'raffle-for-woocommerce' ),
-						2 => __( '2nd place value', 'raffle-for-woocommerce' ),
-						3 => __( '3rd place value', 'raffle-for-woocommerce' ),
-						/* translators: %d: prize tier number */
-						4 => sprintf( __( '%dth place value', 'raffle-for-woocommerce' ), 4 ),
-						/* translators: %d: prize tier number */
-						5 => sprintf( __( '%dth place value', 'raffle-for-woocommerce' ), 5 ),
-					);
-
-					// Pre-render all 5 tiers for JS control.
-					for ( $tier = 1; $tier <= 5; $tier++ ) :
+					for ( $tier = 1; $tier <= $max_tiers; $tier++ ) :
 						$description = isset( $prize_descriptions[ $tier ] ) ? $prize_descriptions[ $tier ] : '';
 						$value       = isset( $prize_values[ $tier ] ) ? $prize_values[ $tier ] : '';
 
@@ -936,7 +899,8 @@ class RFWC_Admin {
 							array(
 								'id'          => '_rfwc_prize_description_' . $tier,
 								'name'        => '_rfwc_prize_descriptions[' . $tier . ']',
-								'label'       => $desc_tier_labels[ $tier ],
+								/* translators: %s: ordinal (1st, 2nd, etc.) */
+								'label'       => sprintf( __( '%s place description', 'raffle-for-woocommerce' ), rfwc_get_ordinal( $tier ) ),
 								'desc_tip'    => true,
 								'description' => __( 'Describe the prize for this tier.', 'raffle-for-woocommerce' ),
 								'value'       => $description,
@@ -947,7 +911,8 @@ class RFWC_Admin {
 							array(
 								'id'                => '_rfwc_prize_value_' . $tier,
 								'name'              => '_rfwc_prize_values[' . $tier . ']',
-								'label'             => $value_tier_labels[ $tier ] . ' (' . get_woocommerce_currency_symbol() . ')',
+								/* translators: %1$s: ordinal (1st, 2nd, etc.), %2$s: currency symbol */
+								'label'             => sprintf( __( '%1$s place value (%2$s)', 'raffle-for-woocommerce' ), rfwc_get_ordinal( $tier ), get_woocommerce_currency_symbol() ),
 								'type'              => 'number',
 								'desc_tip'          => true,
 								'description'       => __( 'Estimated value for display purposes.', 'raffle-for-woocommerce' ),
@@ -1035,7 +1000,7 @@ class RFWC_Admin {
 				} elseif ( in_array( $field, array( '_rfwc_total_tickets', '_rfwc_max_tickets_per_customer' ), true ) ) {
 					$value = '' !== $value ? (string) absint( $value ) : '';
 				} elseif ( '_rfwc_number_of_winners' === $field ) {
-					$value = (string) max( 1, absint( $value ) );
+					$value = (string) max( 1, min( rfwc_max_prize_tiers(), absint( $value ) ) );
 				}
 
 				$product->update_meta_data( $field, $value );

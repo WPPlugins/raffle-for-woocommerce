@@ -3,7 +3,7 @@
  * Plugin Name:       Raffle for WooCommerce
  * Plugin URI:        https://wordpress.org/plugins/raffle-for-woocommerce
  * Description:       Run raffles with WooCommerce. Sell tickets and let customers buy tickets for friends and family. PDF tickets, QR validation, and winner selection included.
- * Version:           1.1.6
+ * Version:           1.1.7
  * Author:            Themology
  * Author URI:        https://themology.com
  * License:           GPL v2 or later
@@ -28,7 +28,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @var string
  */
-define( 'RFWC_VERSION', '1.1.6' );
+define( 'RFWC_VERSION', '1.1.7' );
 
 /**
  * Plugin file path.
@@ -612,6 +612,48 @@ function rfwc_feature_enabled( $feature ) {
 	 * @param string $feature The feature option key.
 	 */
 	return apply_filters( 'rfwc_feature_enabled', get_option( $feature, $default ) === 'yes', $feature );
+}
+
+/**
+ * Get the maximum number of prize tiers allowed.
+ *
+ * @since 1.1.7
+ *
+ * @return int
+ */
+function rfwc_max_prize_tiers() {
+	/**
+	 * Filters the maximum number of prize tiers (winners with individual prize config).
+	 *
+	 * @since 1.1.7
+	 *
+	 * @param int $max Maximum prize tiers. Default 20.
+	 */
+	return (int) apply_filters( 'rfwc_max_prize_tiers', 20 );
+}
+
+/**
+ * Get ordinal label for a number (1st, 2nd, 3rd, 4th, etc.).
+ *
+ * @since 1.1.7
+ *
+ * @param int $number Tier number.
+ * @return string Ordinal string.
+ */
+function rfwc_get_ordinal( $number ) {
+	$number = absint( $number );
+
+	switch ( $number ) {
+		case 1:
+			return __( '1st', 'raffle-for-woocommerce' );
+		case 2:
+			return __( '2nd', 'raffle-for-woocommerce' );
+		case 3:
+			return __( '3rd', 'raffle-for-woocommerce' );
+		default:
+			/* translators: %d: tier number */
+			return sprintf( __( '%dth', 'raffle-for-woocommerce' ), $number );
+	}
 }
 
 // Initialize the plugin.
