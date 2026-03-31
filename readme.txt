@@ -5,7 +5,7 @@ Tags: raffle, lottery, woocommerce, giveaway, tickets
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.1.7
+Stable tag: 1.1.8
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -342,6 +342,11 @@ The free entry option adds a "Paid Entry" / "Free Entry" tab interface on the ra
 16. Prize claimed.
 
 == Changelog ==
+
+= 1.1.8 =
+* Improvement: Automatic draw now schedules a precise cron event at the exact raffle end time instead of relying solely on the hourly sweep. Reduces draw delays on sites with low traffic or unreliable WP-Cron.
+* Improvement: Product editor now shows a warning when a raffle has Instant Win enabled but the global Instant Win module is turned off in WooCommerce > Settings > Raffle.
+* Improvement: Added diagnostic logging for auto-draw skip reasons (raffle not ended, winners exist, terminal status, instant-win-only) to WooCommerce logs for easier troubleshooting.
 
 = 1.1.7 =
 * Improvement: Number of winners is no longer limited to 5. You can now configure up to 20 winners per raffle (filterable via `rfwc_max_prize_tiers` for even higher limits). Perfect for cash raffles with many winners.

@@ -132,25 +132,32 @@ class RFWC_Scheduler {
 			return;
 		}
 
+		$logger = wc_get_logger();
+		$ctx    = array( 'source' => 'raffle-for-woocommerce' );
+
 		// Allow early draw for sold-out raffles; otherwise require ended.
 		$is_early_draw = $product->is_sold_out() && ! $product->has_ended();
 		if ( ! $product->has_ended() && ! $is_early_draw ) {
+			$logger->debug( sprintf( 'Auto-draw skipped for raffle #%d: raffle has not ended yet.', $raffle_id ), $ctx );
 			return;
 		}
 
 		// Check if already has draw winners (instant win records should not block).
 		if ( RFWC_Winner::raffle_has_draw_winners( $raffle_id ) ) {
+			$logger->debug( sprintf( 'Auto-draw skipped for raffle #%d: draw winners already exist.', $raffle_id ), $ctx );
 			return;
 		}
 
 		// Must not already have a terminal status.
 		$raffle_status = $product->get_meta( '_rfwc_status', true );
 		if ( in_array( $raffle_status, array( 'completed', 'failed', 'cancelled' ), true ) ) {
+			$logger->debug( sprintf( 'Auto-draw skipped for raffle #%d: terminal status "%s".', $raffle_id, $raffle_status ), $ctx );
 			return;
 		}
 
 		// Skip auto-draw for instant-win-only raffles.
 		if ( 'yes' === $product->get_meta( '_rfwc_instant_win_only', true ) ) {
+			$logger->debug( sprintf( 'Auto-draw skipped for raffle #%d: instant-win-only raffle.', $raffle_id ), $ctx );
 			return;
 		}
 

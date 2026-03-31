@@ -746,6 +746,27 @@ class RFWC_Admin {
 				);
 			?>
 			</div>
+		<?php else : ?>
+			<?php
+			$iw_product_enabled = $product ? $product->get_meta( '_rfwc_instant_win_enabled', true ) : 'no';
+			if ( 'yes' === $iw_product_enabled ) :
+				$settings_url = admin_url( 'admin.php?page=wc-settings&tab=raffle' );
+				?>
+			<div class="options_group">
+				<p class="form-field" style="padding: 8px 12px; margin: 9px 12px; background: #fcf0f1; border-left: 4px solid #d63638; color: #2c3338;">
+					<?php
+					printf(
+						wp_kses(
+							/* translators: %s: URL to WooCommerce Raffle settings */
+							__( 'This raffle has Instant Win enabled, but the global Instant Win module is turned off. Instant win will not work until you enable it in <a href="%s">WooCommerce &gt; Settings &gt; Raffle</a>.', 'raffle-for-woocommerce' ),
+							array( 'a' => array( 'href' => array() ) )
+						),
+						esc_url( $settings_url )
+					);
+					?>
+				</p>
+			</div>
+			<?php endif; ?>
 		<?php endif; ?>
 
 			<div class="options_group">
@@ -1229,6 +1250,18 @@ class RFWC_Admin {
 
 		$product->set_virtual( true );
 		$product->save();
+
+		// Schedule or unschedule the precise auto-draw cron event.
+		$final_auto_draw = $product->get_meta( '_rfwc_auto_draw', true );
+		$final_end_date  = $product->get_meta( '_rfwc_end_date', true );
+
+		if ( 'yes' === $final_auto_draw && $final_end_date ) {
+			$final_end_time = $product->get_meta( '_rfwc_end_time', true );
+			$draw_datetime  = $final_end_date . ' ' . ( $final_end_time ? $final_end_time : '23:59' );
+			RFWC_Scheduler::schedule_draw( $post_id, $draw_datetime );
+		} else {
+			RFWC_Scheduler::unschedule_draw( $post_id );
+		}
 	}
 }
 
