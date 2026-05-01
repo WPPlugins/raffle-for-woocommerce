@@ -5,7 +5,7 @@ Tags: raffle, lottery, woocommerce, giveaway, tickets
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.1.8
+Stable tag: 1.1.9
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -342,6 +342,10 @@ The free entry option adds a "Paid Entry" / "Free Entry" tab interface on the ra
 16. Prize claimed.
 
 == Changelog ==
+
+= 1.1.9 =
+* Fix: "Max per customer" left blank or set to 0 was capping non-gift purchases at 1 ticket instead of unlimited as the field tooltip stated. Empty/0 now correctly means unlimited per customer (constrained only by total tickets), matching the documented behavior. Stores that relied on the previous default-to-1 behavior should set the field to 1 explicitly.
+* Fix: "Max per customer" could be saved with a value greater than "Total tickets". The save handler now clamps the value to total tickets and shows an admin notice when this happens.
 
 = 1.1.8 =
 * Improvement: Automatic draw now schedules a precise cron event at the exact raffle end time instead of relying solely on the hourly sweep. Reduces draw delays on sites with low traffic or unreliable WP-Cron.

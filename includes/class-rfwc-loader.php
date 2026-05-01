@@ -602,12 +602,12 @@ class RFWC_Loader {
 			}
 		}
 
-		// Show editable input when per-customer max > 1 or when bulk discounts
-		// are configured (customer needs to adjust qty to reach tiers).
-		// Otherwise show fixed non-editable qty.
+		// Show editable input unless the admin explicitly capped at 1 with
+		// no bulk discounts. Empty/0 means unlimited per customer, so the
+		// quantity input must remain editable.
 		$max_per = $product->get_max_tickets_per_customer();
 
-		if ( $max_per > 1 || $product->has_bulk_discounts() ) {
+		if ( 1 !== $max_per || $product->has_bulk_discounts() ) {
 			return $product_quantity;
 		}
 

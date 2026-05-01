@@ -316,9 +316,10 @@ class RFWC_Product_Raffle extends WC_Product {
 	 * blocks-based cart.
 	 *
 	 * For non-gift purchases, the limit is the admin-configured max per
-	 * customer (defaults to 1 when not set). For gift purchases, only the
-	 * ticket availability cap applies since each ticket goes to a different
-	 * recipient.
+	 * customer. When max per customer is empty/0 it is treated as unlimited
+	 * (only the ticket availability cap applies). For gift purchases, only
+	 * the ticket availability cap applies since each ticket goes to a
+	 * different recipient.
 	 *
 	 * @since 1.0.5
 	 *
@@ -362,16 +363,12 @@ class RFWC_Product_Raffle extends WC_Product {
 		}
 
 		// Non-gift: respect the admin-configured per-customer limit.
-		// When max_per_customer is set, use that value.
-		// When not set (0/unlimited) and bulk discounts exist, let ticket
-		// availability be the only constraint so customers can reach the tiers.
-		// When not set and no bulk discounts, default to 1 (original behavior).
+		// Empty/0 means unlimited per customer (capped only by available tickets),
+		// matching the field tooltip "Leave empty for unlimited".
 		if ( ! $is_gift_in_cart ) {
 			$max_per = $this->get_max_tickets_per_customer();
 			if ( $max_per > 0 ) {
 				$limits[] = $max_per;
-			} elseif ( ! $this->has_bulk_discounts() ) {
-				$limits[] = 1;
 			}
 		}
 

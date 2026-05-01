@@ -211,7 +211,10 @@ if ( $skill_question_enabled && $question_data && ! $free_entry_enabled ) :
 	<?php endif; ?>
 
 	<?php
-	$show_quantity = $max_per_customer > 1 || $product->has_bulk_discounts();
+	// Show the quantity input unless the admin explicitly capped it at 1.
+	// Empty/0 means unlimited per customer, so the input must be visible
+	// so customers can pick more than one ticket.
+	$show_quantity = 1 !== $max_per_customer || $product->has_bulk_discounts();
 	?>
 
 	<?php do_action( 'woocommerce_before_add_to_cart_quantity' ); ?>

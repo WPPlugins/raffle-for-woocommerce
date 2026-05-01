@@ -1053,6 +1053,26 @@ class RFWC_Admin {
 			}
 		}
 
+		// Cross-field validation: max per customer cannot exceed total tickets.
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- WooCommerce handles nonce.
+		$total_tickets_post = isset( $_POST['_rfwc_total_tickets'] ) ? absint( wp_unslash( $_POST['_rfwc_total_tickets'] ) ) : 0;
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- WooCommerce handles nonce.
+		$max_per_post = isset( $_POST['_rfwc_max_tickets_per_customer'] ) ? absint( wp_unslash( $_POST['_rfwc_max_tickets_per_customer'] ) ) : 0;
+
+		if ( $total_tickets_post > 0 && $max_per_post > $total_tickets_post ) {
+			$product->update_meta_data( '_rfwc_max_tickets_per_customer', (string) $total_tickets_post );
+
+			set_transient(
+				'rfwc_admin_notice_' . get_current_user_id(),
+				sprintf(
+					/* translators: %d: total tickets value */
+					__( 'Max per customer cannot exceed Total tickets. Value reduced to %d.', 'raffle-for-woocommerce' ),
+					$total_tickets_post
+				),
+				30
+			);
+		}
+
 		// Handle checkbox fields.
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing
 		$auto_draw = isset( $_POST['_rfwc_auto_draw'] ) ? 'yes' : 'no';
