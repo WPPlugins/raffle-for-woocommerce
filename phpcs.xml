@@ -52,6 +52,17 @@
 		</properties>
 	</rule>
 
+	<!-- Custom capabilities provided by WooCommerce -->
+	<rule ref="WordPress.WP.Capabilities">
+		<properties>
+			<property name="custom_capabilities" type="array">
+				<element value="manage_woocommerce"/>
+				<element value="view_woocommerce_reports"/>
+				<element value="edit_shop_orders"/>
+			</property>
+		</properties>
+	</rule>
+
 	<!-- Prefixes for functions, classes, hooks, etc. -->
 	<rule ref="WordPress.NamingConventions.PrefixAllGlobals">
 		<properties>

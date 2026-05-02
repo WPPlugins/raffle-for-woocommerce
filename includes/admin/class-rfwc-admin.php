@@ -62,9 +62,9 @@ class RFWC_Admin {
 		// Save product meta.
 		add_action( 'woocommerce_process_product_meta_raffle', array( $this, 'save_product_meta' ) );
 
-		// Note: 'show_if_raffle' CSS class is used by WooCommerce's JS to toggle tab visibility.
-
-		// Hide default tabs for raffle products.
+		// The 'show_if_raffle' / 'hide_if_raffle' CSS classes are toggled by the
+		// plugin's own admin JS (WooCommerce core doesn't know about the raffle
+		// product type). Only attach those classes to tabs that are truly raffle-only.
 		add_filter( 'woocommerce_product_data_tabs', array( $this, 'hide_default_tabs' ) );
 	}
 
@@ -160,7 +160,9 @@ class RFWC_Admin {
 	/**
 	 * Modify default tabs for raffle products.
 	 *
-	 * Shows General tab (for pricing) and hides Shipping tab for raffles.
+	 * Hides the Shipping tab when the product type is "raffle". The General
+	 * tab is force-shown for raffles via JS (see assets/js/admin.js) so it can
+	 * keep its default visibility for every other product type.
 	 *
 	 * @since 1.0.0
 	 *
@@ -168,16 +170,11 @@ class RFWC_Admin {
 	 * @return array Modified tabs.
 	 */
 	public function hide_default_tabs( $tabs ) {
-		// Show General tab for raffles (for pricing fields).
-		if ( isset( $tabs['general'] ) ) {
-			if ( ! isset( $tabs['general']['class'] ) ) {
-				$tabs['general']['class'] = array();
-			}
-			$tabs['general']['class'][] = 'show_if_raffle';
-		}
-
 		// Hide shipping tab for raffles.
 		if ( isset( $tabs['shipping'] ) ) {
+			if ( ! isset( $tabs['shipping']['class'] ) || ! is_array( $tabs['shipping']['class'] ) ) {
+				$tabs['shipping']['class'] = array();
+			}
 			$tabs['shipping']['class'][] = 'hide_if_raffle';
 		}
 

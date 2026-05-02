@@ -67,8 +67,8 @@ class RFWC_Shortcodes {
 	private function get_raffle_product( $id ) {
 		if ( empty( $id ) ) {
 			// Try to auto-detect from WooCommerce product loop.
-		global $product;
-		if ( $product instanceof \WC_Product && 'raffle' === $product->get_type() ) {
+			global $product;
+			if ( $product instanceof \WC_Product && 'raffle' === $product->get_type() ) {
 				return $product;
 			}
 			return null;

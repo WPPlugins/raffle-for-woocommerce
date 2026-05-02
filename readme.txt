@@ -5,7 +5,7 @@ Tags: raffle, lottery, woocommerce, giveaway, tickets
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.1.9
+Stable tag: 1.1.10
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -342,6 +342,12 @@ The free entry option adds a "Paid Entry" / "Free Entry" tab interface on the ra
 16. Prize claimed.
 
 == Changelog ==
+
+= 1.1.10 =
+* Fix: General product data tab was hidden for Simple, Variable, Grouped, and External products when the plugin was active. The tab was incorrectly being tagged with the `show_if_raffle` CSS class, which the plugin's admin JS then hid for any non-raffle product type. The General tab is now only force-shown for raffle products and keeps its default WooCommerce visibility for every other product type.
+* Fix: Selecting "Raffle" as the product type briefly stacked the General panel content (pricing) above the Raffle Settings panel content (dates, tickets) until another tab was clicked. The admin JS was force-showing `#general_product_data` alongside the active panel. Pricing fields are still force-shown inside the General panel via their CSS classes, but the panel itself now follows WooCommerce's normal tab-click visibility.
+* Fix: Extending or relisting a raffle could accept an end date that wasn't actually in the future on sites where the WordPress timezone differs from the server PHP timezone. The validation now parses the merchant's input in the site timezone (via `wp_timezone()`) before comparing against the current UTC time.
+* Dev: Documented Terms of Service link for the QR Server API in the External Services section of the readme. Added a `.distignore` so dev configs (`phpcs.xml`, `phpstan.neon`, `composer.json`, `tasks.md`, `docs/`, etc.) are excluded from WordPress.org packages. Added `manage_woocommerce` and related WooCommerce capabilities to the PHPCS ruleset to silence false-positive "unknown capability" warnings.
 
 = 1.1.9 =
 * Fix: "Max per customer" left blank or set to 0 was capping non-gift purchases at 1 ticket instead of unlimited as the field tooltip stated. Empty/0 now correctly means unlimited per customer (constrained only by total tickets), matching the documented behavior. Stores that relied on the previous default-to-1 behavior should set the field to 1 explicitly.
@@ -710,6 +716,7 @@ What gets sent: Only the ticket validation URL that gets encoded into the QR ima
 When this happens: When a customer views or prints their ticket.
 
 Provider: Foundata GmbH (Germany)
+Terms of service: [goqr.me/api/](https://goqr.me/api/)
 Privacy policy: [goqr.me/de/rechtliches/datenschutz-qrserver.html](https://goqr.me/de/rechtliches/datenschutz-qrserver.html)
 
 The API is free and does not require registration.

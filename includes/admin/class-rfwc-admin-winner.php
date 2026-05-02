@@ -815,7 +815,8 @@ class RFWC_Admin_Winner {
 			wp_send_json_error( array( 'message' => __( 'Invalid date format. Use YYYY-MM-DD.', 'raffle-for-woocommerce' ) ) );
 		}
 
-		if ( strtotime( $new_end_date . ' ' . $new_end_time ) <= current_time( 'timestamp' ) ) {
+		$end_dt = DateTimeImmutable::createFromFormat( 'Y-m-d H:i', $new_end_date . ' ' . $new_end_time, wp_timezone() );
+		if ( ! $end_dt || $end_dt->getTimestamp() <= time() ) {
 			wp_send_json_error( array( 'message' => __( 'New end date must be in the future.', 'raffle-for-woocommerce' ) ) );
 		}
 
@@ -873,7 +874,8 @@ class RFWC_Admin_Winner {
 			wp_send_json_error( array( 'message' => __( 'Invalid date format. Use YYYY-MM-DD.', 'raffle-for-woocommerce' ) ) );
 		}
 
-		if ( strtotime( $new_end_date . ' ' . $new_end_time ) <= current_time( 'timestamp' ) ) {
+		$end_dt = DateTimeImmutable::createFromFormat( 'Y-m-d H:i', $new_end_date . ' ' . $new_end_time, wp_timezone() );
+		if ( ! $end_dt || $end_dt->getTimestamp() <= time() ) {
 			wp_send_json_error( array( 'message' => __( 'New end date must be in the future.', 'raffle-for-woocommerce' ) ) );
 		}
 

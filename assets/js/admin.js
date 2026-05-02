@@ -229,13 +229,16 @@
 
       if (isRaffle) {
         $("#_virtual").prop("checked", true).trigger("change");
-        // Show General tab and its content for pricing fields.
+        // Force the General tab visible in the sidebar and force pricing
+        // fields visible inside the General panel. WooCommerce hides
+        // .show_if_simple / .pricing for unknown product types like raffle.
+        // Do NOT force #general_product_data itself visible — WooCommerce
+        // shows panels via tab clicks; forcing it would stack the General
+        // panel on top of whichever tab is active.
         $(".general_options").show();
         $("li.general_tab").show();
         $(".show_if_simple").show();
         $(".pricing").show();
-        // Ensure the general product data panel is visible.
-        $("#general_product_data").show();
       }
     },
 
