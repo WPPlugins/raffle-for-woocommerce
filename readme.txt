@@ -5,7 +5,7 @@ Tags: raffle, lottery, woocommerce, giveaway, tickets
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.1.10
+Stable tag: 1.1.11
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -342,6 +342,11 @@ The free entry option adds a "Paid Entry" / "Free Entry" tab interface on the ra
 16. Prize claimed.
 
 == Changelog ==
+
+= 1.1.11 =
+* Fix: Countdown timer values, ticket progress styling, and other raffle UI did not render when a raffle was embedded on a regular page via the WooCommerce `[product_page id="X"]` shortcode. Markup loaded correctly but the frontend CSS and JS never enqueued because the asset gate only checked `is_product()`, which returns false on a regular page rendered through the shortcode. Asset loading now also detects raffles embedded via `[product_page]`.
+* New: Self-claim option in gift orders. When the new "Allow Self-Claim in Gift Orders" setting is enabled (WooCommerce > Settings > Raffle > Display), each recipient field at checkout gets a "This ticket is for me" checkbox. Buyers can mix tickets they keep with tickets they gift in a single order. Self tickets stay with the buyer and count against the per-customer max; gift tickets remain exempt and route to recipients as before. Defaults off so existing stores see no change. Classic Checkout only — Block Checkout is not yet supported.
+* Dev: New helper functions `rfwc_get_current_raffle_ids()` and `rfwc_get_current_raffle( $check )` for addons and themes that need to identify the raffle product on the current frontend request, including pages that embed a raffle via `[product_page]`.
 
 = 1.1.10 =
 * Fix: General product data tab was hidden for Simple, Variable, Grouped, and External products when the plugin was active. The tab was incorrectly being tagged with the `show_if_raffle` CSS class, which the plugin's admin JS then hid for any non-raffle product type. The General tab is now only force-shown for raffle products and keeps its default WooCommerce visibility for every other product type.

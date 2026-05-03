@@ -241,6 +241,15 @@ class RFWC_Settings {
 			),
 
 			array(
+				'title'    => __( 'Allow Self-Claim in Gift Orders', 'raffle-for-woocommerce' ),
+				'desc'     => __( 'Add a "This ticket is for me" option to each recipient field at checkout', 'raffle-for-woocommerce' ),
+				'id'       => 'rfwc_enable_gift_self_claim',
+				'default'  => 'no',
+				'type'     => 'checkbox',
+				'desc_tip' => __( 'Lets buyers mix self and gift tickets in a single order. Self tickets count against the per-customer limit; gift tickets stay exempt. Classic Checkout only — Block Checkout is not supported yet.', 'raffle-for-woocommerce' ),
+			),
+
+			array(
 				'title'    => __( 'Generate Tickets On', 'raffle-for-woocommerce' ),
 				'desc'     => __( 'When to generate raffle tickets for an order', 'raffle-for-woocommerce' ),
 				'id'       => 'rfwc_generate_tickets_on',

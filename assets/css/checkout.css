@@ -225,6 +225,41 @@
 }
 
 /**
+ * "This ticket is for me" toggle.
+ */
+.rfwc-self-claim-field {
+	margin: 0 0 0.75em;
+	padding-bottom: 0.75em;
+	border-bottom: 1px dashed #eee;
+}
+
+.rfwc-self-claim-field label {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5em;
+	font-weight: 500;
+	font-size: 0.9em;
+	color: #444;
+	cursor: pointer;
+}
+
+.rfwc-self-claim-field input[type="checkbox"] {
+	width: 16px;
+	height: 16px;
+	margin: 0;
+}
+
+.rfwc-self-claim-note {
+	margin: 0;
+	padding: 0.6em 0.8em;
+	background: #f0f6fb;
+	border-left: 3px solid var(--rfwc-interactive);
+	border-radius: 3px;
+	font-size: 0.9em;
+	color: #444;
+}
+
+/**
  * Hidden helper.
  */
 .rfwc-hidden {

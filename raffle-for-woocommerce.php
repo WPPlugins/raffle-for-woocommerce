@@ -3,7 +3,7 @@
  * Plugin Name:       Raffle for WooCommerce
  * Plugin URI:        https://wordpress.org/plugins/raffle-for-woocommerce
  * Description:       Run raffles with WooCommerce. Sell tickets and let customers buy tickets for friends and family. PDF tickets, QR validation, and winner selection included.
- * Version:           1.1.10
+ * Version:           1.1.11
  * Author:            Themology
  * Author URI:        https://themology.com
  * License:           GPL v2 or later
@@ -28,7 +28,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @var string
  */
-define( 'RFWC_VERSION', '1.1.10' );
+define( 'RFWC_VERSION', '1.1.11' );
 
 /**
  * Plugin file path.
@@ -630,6 +630,112 @@ function rfwc_max_prize_tiers() {
 	 * @param int $max Maximum prize tiers. Default 20.
 	 */
 	return (int) apply_filters( 'rfwc_max_prize_tiers', 20 );
+}
+
+/**
+ * Get all raffle product IDs that are rendered on the current frontend page.
+ *
+ * Returns IDs in this order:
+ *
+ * 1. The queried product when on a real product page (`is_product()` true).
+ * 2. Raffle products referenced via the `[product_page id="X"]` shortcode in
+ *    the current singular post's content.
+ *
+ * The WooCommerce `[product_page]` shortcode renders the full single-product
+ * template inside a regular page, but `is_product()` still returns false for
+ * that page. This helper lets enqueue and render logic recognize that case so
+ * raffle assets and per-feature checks behave consistently.
+ *
+ * Result is cached per request.
+ *
+ * @since 1.1.11
+ *
+ * @return int[] Unique raffle product IDs detected on the current page.
+ */
+function rfwc_get_current_raffle_ids() {
+	static $cache = null;
+
+	if ( null !== $cache ) {
+		return $cache;
+	}
+
+	$cache = array();
+
+	if ( is_admin() && ! wp_doing_ajax() ) {
+		return $cache;
+	}
+
+	if ( ! function_exists( 'wc_get_product' ) ) {
+		return $cache;
+	}
+
+	if ( function_exists( 'is_product' ) && is_product() ) {
+		$product = wc_get_product( get_queried_object_id() );
+		if ( $product && 'raffle' === $product->get_type() ) {
+			$cache[] = (int) $product->get_id();
+		}
+	}
+
+	if ( is_singular() ) {
+		$post = get_post();
+
+		if ( $post instanceof WP_Post && ! empty( $post->post_content )
+			&& has_shortcode( $post->post_content, 'product_page' )
+		) {
+			$pattern = get_shortcode_regex( array( 'product_page' ) );
+
+			if ( $pattern && preg_match_all( '/' . $pattern . '/s', $post->post_content, $matches ) ) {
+				foreach ( $matches[3] as $atts_string ) {
+					$atts = shortcode_parse_atts( $atts_string );
+
+					if ( empty( $atts['id'] ) ) {
+						continue;
+					}
+
+					$shortcode_product = wc_get_product( absint( $atts['id'] ) );
+
+					if ( $shortcode_product && 'raffle' === $shortcode_product->get_type() ) {
+						$cache[] = (int) $shortcode_product->get_id();
+					}
+				}
+			}
+		}
+	}
+
+	$cache = array_values( array_unique( $cache ) );
+
+	return $cache;
+}
+
+/**
+ * Find the first raffle product on the current page that matches a callback.
+ *
+ * Iterates raffle products detected by `rfwc_get_current_raffle_ids()` and
+ * returns the first one for which `$check` returns true. Returns the first
+ * detected raffle when `$check` is null. Used by Pro features to locate the
+ * applicable raffle when `[product_page]` renders a raffle on a regular page,
+ * where `get_the_ID()` would otherwise return the surrounding page ID.
+ *
+ * @since 1.1.11
+ *
+ * @param callable|null $check Optional callback receiving a `WC_Product`,
+ *                             returning bool. Default null.
+ * @return WC_Product|null First matching raffle product, or null.
+ */
+function rfwc_get_current_raffle( $check = null ) {
+	foreach ( rfwc_get_current_raffle_ids() as $product_id ) {
+		$product = wc_get_product( $product_id );
+
+		if ( ! $product || 'raffle' !== $product->get_type() ) {
+			continue;
+		}
+
+		if ( null === $check || call_user_func( $check, $product ) ) {
+			return $product;
+		}
+	}
+
+	return null;
 }
 
 /**

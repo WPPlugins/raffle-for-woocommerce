@@ -106,10 +106,14 @@ class RFWC_Gift_Checkout {
 	 * Display per-ticket gift recipient fields on checkout page.
 	 *
 	 * Shows a gift checkbox and per-ticket recipient fields grouped by cart item.
-	 * Items pre-flagged as gifts from the product page are auto-expanded.
+	 * Items pre-flagged as gifts from the product page are auto-expanded. When
+	 * `rfwc_enable_gift_self_claim` is on, each slot also gets a
+	 * "This ticket is for me" toggle so the buyer can mix self and gift tickets
+	 * in a single order.
 	 *
 	 * @since 1.0.0
-	 * @since 1.1.0 Rewritten for per-ticket recipient fields.
+	 * @since 1.1.0  Rewritten for per-ticket recipient fields.
+	 * @since 1.1.11  Optional per-slot self-claim toggle.
 	 *
 	 * @param WC_Checkout $checkout Checkout object.
 	 */
@@ -133,9 +137,12 @@ class RFWC_Gift_Checkout {
 			}
 		}
 
-		$multiple_items = count( $raffle_items ) > 1;
+		$multiple_items   = count( $raffle_items ) > 1;
+		$self_claim       = $this->is_self_claim_enabled();
+		$buyer_label      = $this->get_buyer_self_label();
+		$buyer_email_text = $this->get_buyer_billing_email();
 		?>
-		<div id="rfwc-gift-checkout" class="rfwc-gift-checkout" data-has-preflagged="<?php echo $has_preflagged_gifts ? '1' : '0'; ?>">
+		<div id="rfwc-gift-checkout" class="rfwc-gift-checkout" data-has-preflagged="<?php echo $has_preflagged_gifts ? '1' : '0'; ?>" data-self-claim="<?php echo $self_claim ? '1' : '0'; ?>">
 			<h3><?php esc_html_e( 'Gift Purchase', 'raffle-for-woocommerce' ); ?></h3>
 
 			<?php if ( $has_preflagged_gifts ) : ?>
@@ -169,6 +176,12 @@ class RFWC_Gift_Checkout {
 
 						<div class="rfwc-gift-recipients-list">
 							<?php for ( $i = 0; $i < $quantity; $i++ ) : ?>
+								<?php
+								$slot_id     = esc_attr( $cart_item_key ) . '_' . absint( $i );
+								$is_self_id  = 'rfwc_recipient_self_' . $slot_id;
+								$slot_prefix = 'rfwc_recipients[' . esc_attr( $cart_item_key ) . '][' . absint( $i ) . ']';
+								$slot_idpfx  = 'rfwc_recipients_' . $slot_id;
+								?>
 								<div class="rfwc-gift-recipient-set" data-index="<?php echo absint( $i ); ?>">
 									<div class="rfwc-gift-recipient-header">
 										<span class="rfwc-recipient-number">
@@ -182,34 +195,58 @@ class RFWC_Gift_Checkout {
 										</span>
 									</div>
 
-									<div class="rfwc-recipient-fields-row">
-										<p class="form-row form-row-first">
-											<label for="rfwc_recipients_<?php echo esc_attr( $cart_item_key ); ?>_<?php echo absint( $i ); ?>_first_name">
-												<?php esc_html_e( 'First name', 'raffle-for-woocommerce' ); ?> <abbr class="required" title="required">*</abbr>
+									<?php if ( $self_claim ) : ?>
+										<p class="form-row form-row-wide rfwc-self-claim-field">
+											<label class="checkbox" for="<?php echo esc_attr( $is_self_id ); ?>">
+												<input type="checkbox" class="input-checkbox rfwc-self-claim-toggle" name="<?php echo esc_attr( $slot_prefix ); ?>[is_self]" id="<?php echo esc_attr( $is_self_id ); ?>" value="1" />
+												<?php echo esc_html( $buyer_label ); ?>
 											</label>
-											<input type="text" class="input-text" name="rfwc_recipients[<?php echo esc_attr( $cart_item_key ); ?>][<?php echo absint( $i ); ?>][first_name]" id="rfwc_recipients_<?php echo esc_attr( $cart_item_key ); ?>_<?php echo absint( $i ); ?>_first_name" placeholder="<?php esc_attr_e( 'First name', 'raffle-for-woocommerce' ); ?>" />
 										</p>
-										<p class="form-row form-row-last">
-											<label for="rfwc_recipients_<?php echo esc_attr( $cart_item_key ); ?>_<?php echo absint( $i ); ?>_last_name">
-												<?php esc_html_e( 'Last name', 'raffle-for-woocommerce' ); ?> <abbr class="required" title="required">*</abbr>
+										<p class="rfwc-self-claim-note rfwc-hidden">
+											<?php
+											if ( $buyer_email_text ) {
+												printf(
+													/* translators: %s: buyer email address */
+													esc_html__( 'This ticket goes to you (%s).', 'raffle-for-woocommerce' ),
+													esc_html( $buyer_email_text )
+												);
+											} else {
+												esc_html_e( 'This ticket goes to you.', 'raffle-for-woocommerce' );
+											}
+											?>
+										</p>
+									<?php endif; ?>
+
+									<div class="rfwc-gift-recipient-fields-inner">
+										<div class="rfwc-recipient-fields-row">
+											<p class="form-row form-row-first">
+												<label for="<?php echo esc_attr( $slot_idpfx ); ?>_first_name">
+													<?php esc_html_e( 'First name', 'raffle-for-woocommerce' ); ?> <abbr class="required" title="required">*</abbr>
+												</label>
+												<input type="text" class="input-text" name="<?php echo esc_attr( $slot_prefix ); ?>[first_name]" id="<?php echo esc_attr( $slot_idpfx ); ?>_first_name" placeholder="<?php esc_attr_e( 'First name', 'raffle-for-woocommerce' ); ?>" />
+											</p>
+											<p class="form-row form-row-last">
+												<label for="<?php echo esc_attr( $slot_idpfx ); ?>_last_name">
+													<?php esc_html_e( 'Last name', 'raffle-for-woocommerce' ); ?> <abbr class="required" title="required">*</abbr>
+												</label>
+												<input type="text" class="input-text" name="<?php echo esc_attr( $slot_prefix ); ?>[last_name]" id="<?php echo esc_attr( $slot_idpfx ); ?>_last_name" placeholder="<?php esc_attr_e( 'Last name', 'raffle-for-woocommerce' ); ?>" />
+											</p>
+										</div>
+
+										<p class="form-row form-row-wide">
+											<label for="<?php echo esc_attr( $slot_idpfx ); ?>_email">
+												<?php esc_html_e( 'Recipient email', 'raffle-for-woocommerce' ); ?> <abbr class="required" title="required">*</abbr>
 											</label>
-											<input type="text" class="input-text" name="rfwc_recipients[<?php echo esc_attr( $cart_item_key ); ?>][<?php echo absint( $i ); ?>][last_name]" id="rfwc_recipients_<?php echo esc_attr( $cart_item_key ); ?>_<?php echo absint( $i ); ?>_last_name" placeholder="<?php esc_attr_e( 'Last name', 'raffle-for-woocommerce' ); ?>" />
+											<input type="email" class="input-text" name="<?php echo esc_attr( $slot_prefix ); ?>[email]" id="<?php echo esc_attr( $slot_idpfx ); ?>_email" placeholder="<?php esc_attr_e( 'email@example.com', 'raffle-for-woocommerce' ); ?>" />
+										</p>
+
+										<p class="form-row form-row-wide">
+											<label for="<?php echo esc_attr( $slot_idpfx ); ?>_message">
+												<?php esc_html_e( 'Gift message (optional)', 'raffle-for-woocommerce' ); ?>
+											</label>
+											<textarea class="input-text" name="<?php echo esc_attr( $slot_prefix ); ?>[message]" id="<?php echo esc_attr( $slot_idpfx ); ?>_message" placeholder="<?php esc_attr_e( 'Add a personal message...', 'raffle-for-woocommerce' ); ?>" rows="2"></textarea>
 										</p>
 									</div>
-
-									<p class="form-row form-row-wide">
-										<label for="rfwc_recipients_<?php echo esc_attr( $cart_item_key ); ?>_<?php echo absint( $i ); ?>_email">
-											<?php esc_html_e( 'Recipient email', 'raffle-for-woocommerce' ); ?> <abbr class="required" title="required">*</abbr>
-										</label>
-										<input type="email" class="input-text" name="rfwc_recipients[<?php echo esc_attr( $cart_item_key ); ?>][<?php echo absint( $i ); ?>][email]" id="rfwc_recipients_<?php echo esc_attr( $cart_item_key ); ?>_<?php echo absint( $i ); ?>_email" placeholder="<?php esc_attr_e( 'email@example.com', 'raffle-for-woocommerce' ); ?>" />
-									</p>
-
-									<p class="form-row form-row-wide">
-										<label for="rfwc_recipients_<?php echo esc_attr( $cart_item_key ); ?>_<?php echo absint( $i ); ?>_message">
-											<?php esc_html_e( 'Gift message (optional)', 'raffle-for-woocommerce' ); ?>
-										</label>
-										<textarea class="input-text" name="rfwc_recipients[<?php echo esc_attr( $cart_item_key ); ?>][<?php echo absint( $i ); ?>][message]" id="rfwc_recipients_<?php echo esc_attr( $cart_item_key ); ?>_<?php echo absint( $i ); ?>_message" placeholder="<?php esc_attr_e( 'Add a personal message...', 'raffle-for-woocommerce' ); ?>" rows="2"></textarea>
-									</p>
 								</div>
 							<?php endfor; ?>
 						</div>
@@ -219,6 +256,53 @@ class RFWC_Gift_Checkout {
 			</div>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Whether the per-slot self-claim toggle is enabled by the merchant.
+	 *
+	 * @since 1.1.11
+	 *
+	 * @return bool
+	 */
+	public function is_self_claim_enabled() {
+		return 'yes' === get_option( 'rfwc_enable_gift_self_claim', 'no' );
+	}
+
+	/**
+	 * Build the label shown next to the self-claim checkbox.
+	 *
+	 * @since 1.1.11
+	 *
+	 * @return string
+	 */
+	private function get_buyer_self_label() {
+		return __( 'This ticket is for me', 'raffle-for-woocommerce' );
+	}
+
+	/**
+	 * Resolve the buyer's billing email for the self-claim confirmation note.
+	 *
+	 * Falls back to the logged-in user's email, or empty string when neither
+	 * is available (the note then shows without the email portion).
+	 *
+	 * @since 1.1.11
+	 *
+	 * @return string
+	 */
+	private function get_buyer_billing_email() {
+		$email = '';
+
+		if ( WC()->customer ) {
+			$email = WC()->customer->get_billing_email();
+		}
+
+		if ( empty( $email ) && is_user_logged_in() ) {
+			$user  = wp_get_current_user();
+			$email = $user && ! empty( $user->user_email ) ? $user->user_email : '';
+		}
+
+		return is_email( $email ) ? sanitize_email( $email ) : '';
 	}
 
 	/**
@@ -249,7 +333,8 @@ class RFWC_Gift_Checkout {
 			return;
 		}
 
-		$error_count = 0;
+		$error_count  = 0;
+		$self_enabled = $this->is_self_claim_enabled();
 
 		foreach ( $recipients as $cart_item_key => $ticket_recipients ) {
 			if ( ! is_array( $ticket_recipients ) ) {
@@ -257,6 +342,11 @@ class RFWC_Gift_Checkout {
 			}
 
 			foreach ( $ticket_recipients as $index => $recipient ) {
+				// Skip validation when the buyer claimed this slot for themselves.
+				if ( $self_enabled && ! empty( $recipient['is_self'] ) ) {
+					continue;
+				}
+
 				$first_name = isset( $recipient['first_name'] ) ? sanitize_text_field( wp_unslash( $recipient['first_name'] ) ) : '';
 				$last_name  = isset( $recipient['last_name'] ) ? sanitize_text_field( wp_unslash( $recipient['last_name'] ) ) : '';
 				$email      = isset( $recipient['email'] ) ? sanitize_email( wp_unslash( $recipient['email'] ) ) : '';
@@ -315,6 +405,143 @@ class RFWC_Gift_Checkout {
 				}
 			}
 		}
+
+		// When self-claim is enabled, enforce per-customer max against the
+		// self-flagged slots only. Add-to-cart can't run this check because
+		// the gift/self split is decided here, at checkout.
+		if ( $self_enabled ) {
+			$this->validate_self_claim_max_per_customer( $recipients );
+		}
+	}
+
+	/**
+	 * Enforce per-customer max ticket count for self-claim slots.
+	 *
+	 * Counts slots that the buyer marked as "for me" per cart item, maps each
+	 * cart item back to its raffle product, and compares against the buyer's
+	 * existing tickets plus self-flagged cart quantity. Gift slots stay
+	 * exempt — only the self portion counts toward the merchant's per-customer
+	 * limit.
+	 *
+	 * @since 1.1.11
+	 *
+	 * @param array $recipients Posted recipients keyed by cart item key.
+	 */
+	private function validate_self_claim_max_per_customer( $recipients ) {
+		if ( ! WC()->cart || WC()->cart->is_empty() ) {
+			return;
+		}
+
+		// Sum the self slots per product across cart items.
+		$self_per_product = array();
+
+		foreach ( $recipients as $cart_item_key => $ticket_recipients ) {
+			if ( ! is_array( $ticket_recipients ) ) {
+				continue;
+			}
+
+			$cart_item = WC()->cart->get_cart_item( $cart_item_key );
+			if ( ! $cart_item || empty( $cart_item['product_id'] ) ) {
+				continue;
+			}
+
+			$product_id = (int) $cart_item['product_id'];
+			$self_count = 0;
+
+			foreach ( $ticket_recipients as $recipient ) {
+				if ( is_array( $recipient ) && ! empty( $recipient['is_self'] ) ) {
+					++$self_count;
+				}
+			}
+
+			if ( $self_count <= 0 ) {
+				continue;
+			}
+
+			if ( ! isset( $self_per_product[ $product_id ] ) ) {
+				$self_per_product[ $product_id ] = 0;
+			}
+
+			$self_per_product[ $product_id ] += $self_count;
+		}
+
+		if ( empty( $self_per_product ) ) {
+			return;
+		}
+
+		foreach ( $self_per_product as $product_id => $self_count ) {
+			$product = wc_get_product( $product_id );
+
+			if ( ! $product || 'raffle' !== $product->get_type() ) {
+				continue;
+			}
+
+			$max_per_customer = (int) $product->get_max_tickets_per_customer();
+			if ( $max_per_customer <= 0 ) {
+				continue;
+			}
+
+			$existing_count = $this->count_existing_customer_tickets( $product_id );
+			$total          = $existing_count + $self_count;
+
+			if ( $total > $max_per_customer ) {
+				wc_add_notice(
+					sprintf(
+						/* translators: 1: max tickets per customer, 2: product name */
+						__( 'You can only keep %1$d ticket(s) for yourself for "%2$s". Please mark fewer slots as "This ticket is for me" or enter recipient details for the rest.', 'raffle-for-woocommerce' ),
+						$max_per_customer,
+						$product->get_name()
+					),
+					'error'
+				);
+			}
+		}
+	}
+
+	/**
+	 * Count tickets already held by the current customer for a raffle.
+	 *
+	 * Mirrors the count used in the cart-time validator so checkout-time
+	 * self-claim limits stay consistent. Counts self-purchased and received
+	 * gift tickets, ignores sent gifts.
+	 *
+	 * @since 1.1.11
+	 *
+	 * @param int $product_id Raffle product ID.
+	 * @return int
+	 */
+	private function count_existing_customer_tickets( $product_id ) {
+		$email = '';
+
+		if ( WC()->customer ) {
+			$email = WC()->customer->get_billing_email();
+		}
+
+		if ( empty( $email ) && is_user_logged_in() ) {
+			$user  = wp_get_current_user();
+			$email = $user && ! empty( $user->user_email ) ? $user->user_email : '';
+		}
+
+		if ( empty( $email ) || ! is_email( $email ) ) {
+			return 0;
+		}
+
+		global $wpdb;
+
+		$table = esc_sql( $wpdb->prefix . 'rfwc_tickets' );
+
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$count = $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COUNT(*) FROM {$table} WHERE raffle_id = %d AND status != 'cancelled' AND ( ( purchaser_email = %s AND is_gift = 0 ) OR recipient_email = %s )",
+				absint( $product_id ),
+				sanitize_email( $email ),
+				sanitize_email( $email )
+			)
+		);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+		return absint( $count );
 	}
 
 	/**
@@ -403,9 +630,20 @@ class RFWC_Gift_Checkout {
 		}
 
 		$item_recipients = array();
+		$self_enabled    = $this->is_self_claim_enabled();
 
 		foreach ( $all_recipients[ $cart_item_key ] as $recipient ) {
 			if ( ! is_array( $recipient ) ) {
+				continue;
+			}
+
+			// Self-claim slot: store a marker entry with no recipient data.
+			// The ticket generator routes this to the buyer's own (non-gift)
+			// ticket pool while keeping the slot index aligned with quantity.
+			if ( $self_enabled && ! empty( $recipient['is_self'] ) ) {
+				$item_recipients[] = array(
+					'is_self' => true,
+				);
 				continue;
 			}
 

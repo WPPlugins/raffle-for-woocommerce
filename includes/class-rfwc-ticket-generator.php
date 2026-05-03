@@ -195,7 +195,14 @@ class RFWC_Ticket_Generator {
 				$ticket->set_purchaser_email( $purchaser_email );
 
 				// Set recipient based on gift status.
-				if ( $has_per_ticket && isset( $item_recipients[ $i ] ) ) {
+				if ( $has_per_ticket && isset( $item_recipients[ $i ] ) && ! empty( $item_recipients[ $i ]['is_self'] ) ) {
+					// Self-claim slot: buyer claimed this ticket for themselves.
+					// Route to the non-gift path so the buyer keeps the ticket
+					// and the gift email won't fire for this index.
+					$ticket->set_recipient_name( $purchaser_name );
+					$ticket->set_recipient_email( $purchaser_email );
+					$ticket->set_is_gift( false );
+				} elseif ( $has_per_ticket && isset( $item_recipients[ $i ] ) ) {
 					// Per-ticket recipient from v1.6.0+ order item meta.
 					$r_first = isset( $item_recipients[ $i ]['first_name'] ) ? $item_recipients[ $i ]['first_name'] : '';
 					$r_last  = isset( $item_recipients[ $i ]['last_name'] ) ? $item_recipients[ $i ]['last_name'] : '';

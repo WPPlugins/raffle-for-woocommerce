@@ -82,8 +82,13 @@ class RFWC_Frontend {
 		$shop_countdown = 'yes' === get_option( 'rfwc_show_shop_countdown', 'no' );
 		$show_ribbon    = 'yes' === get_option( 'rfwc_show_instant_win_ribbon', 'no' );
 
+		// [product_page id="X"] renders the full single-product template on a
+		// regular page where is_product() returns false. Detect that case so
+		// the countdown JS and picker still get their assets.
+		$has_raffle_shortcode = ! empty( rfwc_get_current_raffle_ids() ) && ! is_product();
+
 		// Load CSS on WooCommerce pages and shop/archive/front page when shop countdown or ribbon is enabled.
-		$load_css = is_product() || is_cart() || is_checkout() || is_account_page();
+		$load_css = is_product() || is_cart() || is_checkout() || is_account_page() || $has_raffle_shortcode;
 		if ( ( $shop_countdown || $show_ribbon ) && ( is_shop() || is_product_taxonomy() || is_front_page() ) ) {
 			$load_css = true;
 		}
@@ -100,7 +105,7 @@ class RFWC_Frontend {
 		}
 
 		// Load JS on product pages and shop/archive/front page when shop countdown is enabled.
-		$load_js = is_product();
+		$load_js = is_product() || $has_raffle_shortcode;
 		if ( $shop_countdown && ( is_shop() || is_product_taxonomy() || is_front_page() ) ) {
 			$load_js = true;
 		}

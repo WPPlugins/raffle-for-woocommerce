@@ -33,6 +33,8 @@
 			this.$giftSection = $( '#rfwc-gift-checkout' );
 			this.$isGiftCheckbox = $( '#rfwc_is_gift' );
 			this.$recipientFields = $( '#rfwc-gift-recipient-fields' );
+			this.selfClaimEnabled = this.$giftSection.data( 'self-claim' ) === 1
+				|| this.$giftSection.data( 'self-claim' ) === '1';
 
 			if ( ! this.$giftSection.length ) {
 				return;
@@ -55,6 +57,13 @@
 				} );
 			}
 
+			// Per-slot "This ticket is for me" toggle.
+			if ( this.selfClaimEnabled ) {
+				this.$giftSection.on( 'change', '.rfwc-self-claim-toggle', function() {
+					self.toggleSlotSelfClaim( $( this ).closest( '.rfwc-gift-recipient-set' ) );
+				} );
+			}
+
 			// Note: add/remove recipient buttons removed. Quantity is managed in the cart.
 		},
 
@@ -63,6 +72,7 @@
 		 * If items are pre-flagged, fields are already visible (no checkbox).
 		 */
 		handleInitialState: function() {
+			var self = this;
 			var hasPreflagged = this.$giftSection.data( 'has-preflagged' );
 
 			if ( hasPreflagged === 1 || hasPreflagged === '1' ) {
@@ -70,6 +80,58 @@
 				this.$recipientFields.removeClass( 'rfwc-hidden' ).show();
 			} else if ( this.$isGiftCheckbox.length && this.$isGiftCheckbox.is( ':checkbox' ) ) {
 				this.toggleRecipientFields();
+			}
+
+			// Sync each slot's UI to the saved state of its self-claim checkbox.
+			if ( this.selfClaimEnabled ) {
+				this.$giftSection.find( '.rfwc-gift-recipient-set' ).each( function() {
+					self.toggleSlotSelfClaim( $( this ) );
+				} );
+			}
+		},
+
+		/**
+		 * Toggle a single recipient slot between gift mode and self-claim mode.
+		 *
+		 * In self-claim mode the recipient fields are hidden (and their
+		 * required attribute removed so HTML5 validation doesn't fight us)
+		 * and a small confirmation note is shown instead.
+		 *
+		 * @param {jQuery} $set The .rfwc-gift-recipient-set element.
+		 */
+		toggleSlotSelfClaim: function( $set ) {
+			if ( ! $set.length ) {
+				return;
+			}
+
+			var $toggle = $set.find( '.rfwc-self-claim-toggle' );
+			if ( ! $toggle.length ) {
+				return;
+			}
+
+			var isSelf = $toggle.is( ':checked' );
+			var $inner = $set.find( '.rfwc-gift-recipient-fields-inner' );
+			var $note  = $set.find( '.rfwc-self-claim-note' );
+
+			if ( isSelf ) {
+				$inner.addClass( 'rfwc-hidden' );
+				$note.removeClass( 'rfwc-hidden' );
+				// Drop the required flag from hidden inputs so the browser
+				// doesn't block submission.
+				$inner.find( 'input, textarea' ).each( function() {
+					$( this ).data( 'rfwc-was-required', $( this ).prop( 'required' ) );
+					$( this ).prop( 'required', false );
+				} );
+			} else {
+				$inner.removeClass( 'rfwc-hidden' );
+				$note.addClass( 'rfwc-hidden' );
+				// Restore the required flag for fields that originally had it.
+				$inner.find( 'input, textarea' ).each( function() {
+					var was = $( this ).data( 'rfwc-was-required' );
+					if ( typeof was === 'boolean' && was ) {
+						$( this ).prop( 'required', true );
+					}
+				} );
 			}
 		},
 

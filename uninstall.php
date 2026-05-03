@@ -33,6 +33,7 @@ $rfwc_options = array(
 
 	// General.
 	'rfwc_enable_gift_purchase',
+	'rfwc_enable_gift_self_claim',
 	'rfwc_ticket_number_format',
 	'rfwc_ticket_prefix',
 	'rfwc_ticket_start_number',
