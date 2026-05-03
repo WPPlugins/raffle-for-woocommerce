@@ -56,7 +56,11 @@ if ( ! class_exists( 'RFWC_Email_Ticket_Confirmation' ) ) :
 			);
 
 			// Triggers.
-			add_action( 'rfwc_tickets_generated', array( $this, 'trigger' ), 10, 3 );
+			// Hook to the WooCommerce-dispatched `_notification` variant so
+			// the handler runs even when WC_Emails is initialised by this same
+			// do_action (the source-action callback list is snapshotted before
+			// our class registers itself).
+			add_action( 'rfwc_tickets_generated_notification', array( $this, 'trigger' ), 10, 3 );
 
 			// Parent constructor.
 			parent::__construct();

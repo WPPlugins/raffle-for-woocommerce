@@ -70,6 +70,9 @@ if ( ! class_exists( 'RFWC_Email_Ticket_Refunded' ) ) :
 				'{refund_reason}'  => '',
 			);
 
+			// Hook to the WooCommerce-dispatched `_notification` variant of
+			// `rfwc_ticket_refunded` so the handler runs after WC_Emails has
+			// loaded the email classes for the request.
 			add_action( 'rfwc_ticket_refunded_notification', array( $this, 'trigger' ), 10, 4 );
 
 			parent::__construct();

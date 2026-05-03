@@ -54,7 +54,10 @@ if ( ! class_exists( 'RFWC_Email_Admin_Draw_Failed' ) ) :
 			);
 
 			// Triggers.
-			add_action( 'rfwc_draw_failed', array( $this, 'trigger' ), 10, 3 );
+			// Hook to the WooCommerce-dispatched `_notification` variant so the
+			// handler runs even when WC_Emails is initialised by this same
+			// do_action.
+			add_action( 'rfwc_draw_failed_notification', array( $this, 'trigger' ), 10, 3 );
 
 			// Parent constructor.
 			parent::__construct();

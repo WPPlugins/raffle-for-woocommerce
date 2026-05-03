@@ -5,7 +5,7 @@ Tags: raffle, lottery, woocommerce, giveaway, tickets
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.1.11
+Stable tag: 1.1.12
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -342,6 +342,10 @@ The free entry option adds a "Paid Entry" / "Free Entry" tab interface on the ra
 16. Prize claimed.
 
 == Changelog ==
+
+= 1.1.12 =
+* Fix: Gift recipient email was not sent when every ticket in an order was a gift, so all-gift orders left buyers with the order confirmation but no gift notification reaching the recipient. Triggered by a hook timing issue: each raffle email registered itself on the source action (e.g. `rfwc_gift_tickets_generated`) instead of the WooCommerce-dispatched `_notification` variant. The first email-related action of a request loaded `WC_Emails` for the first time, but PHP's `foreach` over the priority-10 callback bucket ran on a snapshot taken before our handler registered itself, so the gift notification was silently skipped. Mixed self plus gift orders worked because the earlier non-gift action warmed up the registry. Every raffle email handler now hooks the `_notification` variant that WooCommerce dispatches after `WC_Emails::instance()`, so the handler is registered before the dispatch and runs reliably whether emails are sent synchronously or via the deferred background emailer. Affected: ticket confirmation, gift received, winner notification, admin winner alert, prize claimed, admin draw failed, admin mass refund summary, and ticket refunded emails.
+* Dev: Renamed the ticket refund action from `rfwc_ticket_refunded_notification` to `rfwc_ticket_refunded` to match WooCommerce's email action convention. The `_notification` suffix is now appended automatically by WooCommerce, so the email handler listens to the auto-dispatched `rfwc_ticket_refunded_notification` variant. Custom code that hooked into `rfwc_ticket_refunded_notification` directly should switch to `rfwc_ticket_refunded` (the auto-dispatched `_notification` variant remains the email trigger point).
 
 = 1.1.11 =
 * Fix: Countdown timer values, ticket progress styling, and other raffle UI did not render when a raffle was embedded on a regular page via the WooCommerce `[product_page id="X"]` shortcode. Markup loaded correctly but the frontend CSS and JS never enqueued because the asset gate only checked `is_product()`, which returns false on a regular page rendered through the shortcode. Asset loading now also detects raffles embedded via `[product_page]`.

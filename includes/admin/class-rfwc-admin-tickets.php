@@ -2631,7 +2631,17 @@ class RFWC_Admin_Tickets {
 			/**
 			 * Triggers ticket refunded email to holder.
 			 *
+			 * Registered with WooCommerce via `woocommerce_email_actions`. WC
+			 * loads `WC_Emails::instance()` on this hook and then dispatches
+			 * `rfwc_ticket_refunded_notification`, which the email handler
+			 * listens to. Listening to the source action directly used to
+			 * cause a hook timing race when the email classes had not been
+			 * loaded yet for the request.
+			 *
 			 * @since 1.1.0
+			 * @since 1.1.12 Renamed from `rfwc_ticket_refunded_notification`
+			 *               so the auto-appended `_notification` variant
+			 *               carries the email handler.
 			 *
 			 * @param string $email     Recipient email.
 			 * @param array  $tickets   Array of ticket data arrays.
@@ -2639,7 +2649,7 @@ class RFWC_Admin_Tickets {
 			 * @param array  $args      Additional args.
 			 */
 			do_action(
-				'rfwc_ticket_refunded_notification',
+				'rfwc_ticket_refunded',
 				$email,
 				$tickets,
 				$raffle_id,

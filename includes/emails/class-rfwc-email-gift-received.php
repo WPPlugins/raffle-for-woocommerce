@@ -71,7 +71,12 @@ if ( ! class_exists( 'RFWC_Email_Gift_Received' ) ) :
 			);
 
 			// Triggers.
-			add_action( 'rfwc_gift_tickets_generated', array( $this, 'trigger' ), 10, 4 );
+			// Hook to the WooCommerce-dispatched `_notification` variant rather
+			// than the source action so the handler runs even when WC_Emails is
+			// initialised by this same do_action (the source-action callback
+			// list is snapshotted before our class registers itself, which
+			// otherwise drops the very first gift email of the request).
+			add_action( 'rfwc_gift_tickets_generated_notification', array( $this, 'trigger' ), 10, 4 );
 
 			// Parent constructor.
 			parent::__construct();

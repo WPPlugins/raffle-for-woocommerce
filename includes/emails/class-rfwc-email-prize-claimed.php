@@ -56,7 +56,10 @@ if ( ! class_exists( 'RFWC_Email_Prize_Claimed' ) ) :
 			);
 
 			// Trigger.
-			add_action( 'rfwc_prize_claimed', array( $this, 'trigger' ), 10, 2 );
+			// Hook to the WooCommerce-dispatched `_notification` variant so the
+			// handler runs even when WC_Emails is initialised by this same
+			// do_action.
+			add_action( 'rfwc_prize_claimed_notification', array( $this, 'trigger' ), 10, 2 );
 
 			// Parent constructor.
 			parent::__construct();

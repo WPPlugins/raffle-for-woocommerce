@@ -96,7 +96,7 @@ class RFWC_Emails {
 		$actions[] = 'rfwc_resend_winner_notification';
 		$actions[] = 'rfwc_draw_failed';
 		$actions[] = 'rfwc_prize_claimed';
-		$actions[] = 'rfwc_ticket_refunded_notification';
+		$actions[] = 'rfwc_ticket_refunded';
 		$actions[] = 'rfwc_mass_refund_completed';
 
 		return $actions;

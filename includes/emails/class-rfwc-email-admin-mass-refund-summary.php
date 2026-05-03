@@ -55,7 +55,10 @@ if ( ! class_exists( 'RFWC_Email_Admin_Mass_Refund_Summary' ) ) :
 				'{total_amount}'    => '',
 			);
 
-			add_action( 'rfwc_mass_refund_completed', array( $this, 'trigger' ), 10, 2 );
+			// Hook to the WooCommerce-dispatched `_notification` variant so the
+			// handler runs even when WC_Emails is initialised by this same
+			// do_action.
+			add_action( 'rfwc_mass_refund_completed_notification', array( $this, 'trigger' ), 10, 2 );
 
 			parent::__construct();
 
