@@ -3,7 +3,7 @@
  * Plugin Name:       Raffle for WooCommerce
  * Plugin URI:        https://wordpress.org/plugins/raffle-for-woocommerce
  * Description:       Run raffles with WooCommerce. Sell tickets and let customers buy tickets for friends and family. PDF tickets, QR validation, and winner selection included.
- * Version:           1.1.12
+ * Version:           1.1.13
  * Author:            Themology
  * Author URI:        https://themology.com
  * License:           GPL v2 or later
@@ -28,7 +28,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @var string
  */
-define( 'RFWC_VERSION', '1.1.12' );
+define( 'RFWC_VERSION', '1.1.13' );
 
 /**
  * Plugin file path.
@@ -612,6 +612,58 @@ function rfwc_feature_enabled( $feature ) {
 	 * @param string $feature The feature option key.
 	 */
 	return apply_filters( 'rfwc_feature_enabled', get_option( $feature, $default ) === 'yes', $feature );
+}
+
+/**
+ * Write an entry to the Raffle Activity Log.
+ *
+ * Shared helper for both the free plugin and the Pro add-on so every
+ * raffle-related action ends up on the Analytics > Activity Log
+ * timeline. Uses the same `wp_rfwc_log` table the free plugin already
+ * writes to from the admin tickets / winner screens.
+ *
+ * Pass `$raffle_id = 0` for system-level events that aren't tied to a
+ * single raffle (e.g. master draws spanning multiple raffles). The
+ * activity log UI handles `0` by rendering a "System" label.
+ *
+ * @since 1.1.14
+ *
+ * @param int          $raffle_id Raffle ID, or 0 for system-level events.
+ * @param string       $action    Action slug (e.g. 'manual_sale_recorded').
+ * @param string|array $details   Human-readable string, or an array to be
+ *                                JSON-encoded for structured display.
+ * @param int          $user_id   Optional. Acting user ID. Defaults to current.
+ * @return int|false  Inserted row ID on success, false on failure.
+ */
+function rfwc_log_activity( $raffle_id, $action, $details = '', $user_id = 0 ) {
+	global $wpdb;
+
+	$action = sanitize_key( $action );
+	if ( '' === $action ) {
+		return false;
+	}
+
+	if ( is_array( $details ) ) {
+		$details = wp_json_encode( $details );
+	} else {
+		$details = (string) $details;
+	}
+
+	$user_id = $user_id > 0 ? absint( $user_id ) : get_current_user_id();
+
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Audit log writes are intentionally uncached.
+	$inserted = $wpdb->insert(
+		esc_sql( $wpdb->prefix . 'rfwc_log' ),
+		array(
+			'raffle_id' => absint( $raffle_id ),
+			'action'    => $action,
+			'details'   => $details,
+			'user_id'   => $user_id,
+		),
+		array( '%d', '%s', '%s', '%d' )
+	);
+
+	return $inserted ? (int) $wpdb->insert_id : false;
 }
 
 /**

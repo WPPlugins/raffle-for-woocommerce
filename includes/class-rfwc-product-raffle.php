@@ -28,6 +28,19 @@ class RFWC_Product_Raffle extends WC_Product {
 	protected $product_type = 'raffle';
 
 	/**
+	 * Cached sold-ticket count for the current request.
+	 *
+	 * Declared explicitly to avoid the PHP 8.2+ "dynamic property
+	 * deprecated" notice. `null` means "not yet computed" so we can
+	 * distinguish from a real zero.
+	 *
+	 * @since 1.1.14
+	 *
+	 * @var int|null
+	 */
+	protected $tickets_sold_cache = null;
+
+	/**
 	 * Constructor.
 	 *
 	 * @since 1.0.0
@@ -475,7 +488,7 @@ class RFWC_Product_Raffle extends WC_Product {
 	 */
 	public function get_tickets_sold() {
 		// Use request-level cache to avoid repeated COUNT queries on the same page load.
-		if ( isset( $this->tickets_sold_cache ) ) {
+		if ( null !== $this->tickets_sold_cache ) {
 			return $this->tickets_sold_cache;
 		}
 

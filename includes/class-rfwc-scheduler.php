@@ -132,6 +132,22 @@ class RFWC_Scheduler {
 			return;
 		}
 
+		/**
+		 * Filter whether the automatic per-raffle draw should run.
+		 *
+		 * Extensions can return false to suppress the per-raffle draw,
+		 * for example when this raffle belongs to a master drawing that
+		 * handles winner selection across multiple raffles.
+		 *
+		 * @since 1.1.13
+		 *
+		 * @param bool $should_run Whether the auto draw should run for this raffle.
+		 * @param int  $raffle_id  Raffle product ID.
+		 */
+		if ( false === apply_filters( 'rfwc_should_auto_draw', true, $raffle_id ) ) {
+			return;
+		}
+
 		$logger = wc_get_logger();
 		$ctx    = array( 'source' => 'raffle-for-woocommerce' );
 

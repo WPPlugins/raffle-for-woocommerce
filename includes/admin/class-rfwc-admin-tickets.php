@@ -265,6 +265,21 @@ class RFWC_Admin_Tickets {
 		$winner_counts  = RFWC_Winner::get_claim_counts();
 		$refunded_count = $this->get_refunded_ticket_count();
 
+		/**
+		 * Filter extra tabs displayed on the Raffle Tickets admin page.
+		 *
+		 * Each tab is keyed by its `view` query var and accepts:
+		 *  - label (string)       Tab text. Required.
+		 *  - count (int|null)     Optional badge count.
+		 *  - url   (string|null)  Optional override URL (defaults to the standard view link).
+		 *
+		 * @since 1.1.13
+		 *
+		 * @param array  $tabs         Extra tabs to append after the core tabs.
+		 * @param string $current_view Currently active view slug.
+		 */
+		$extra_tabs = (array) apply_filters( 'rfwc_admin_tickets_extra_tabs', array(), $current_view );
+
 		?>
 		<div class="wrap woocommerce">
 			<h1 class="wp-heading-inline"><?php esc_html_e( 'Raffle Tickets', 'raffle-for-woocommerce' ); ?></h1>
@@ -292,10 +307,50 @@ class RFWC_Admin_Tickets {
 						<span class="count">(<?php echo esc_html( $refunded_count ); ?>)</span>
 					<?php endif; ?>
 				</a>
+				<?php foreach ( $extra_tabs as $view_slug => $tab ) :
+					$slug       = sanitize_key( $view_slug );
+					$label      = isset( $tab['label'] ) ? (string) $tab['label'] : '';
+					$count      = isset( $tab['count'] ) ? absint( $tab['count'] ) : 0;
+					$tab_url    = isset( $tab['url'] ) && $tab['url']
+						? (string) $tab['url']
+						: add_query_arg( 'view', $slug, $base_url );
+					$is_active  = $slug === $current_view;
+					if ( '' === $label ) {
+						continue;
+					}
+					?>
+					<a href="<?php echo esc_url( $tab_url ); ?>" class="nav-tab <?php echo $is_active ? 'nav-tab-active' : ''; ?>">
+						<?php echo esc_html( $label ); ?>
+						<?php if ( $count > 0 ) : ?>
+							<span class="count">(<?php echo esc_html( $count ); ?>)</span>
+						<?php endif; ?>
+					</a>
+				<?php endforeach; ?>
 			</nav>
 		</div>
 
 		<?php
+		$core_views = array( 'tickets', 'winners', 'claimed', 'refunded' );
+
+		if ( ! in_array( $current_view, $core_views, true ) ) {
+			/**
+			 * Render a custom Raffle Tickets admin view registered via `rfwc_admin_tickets_extra_tabs`.
+			 *
+			 * Listeners should echo their view markup. Return true to mark the view as handled
+			 * and prevent the default fallback to the All Tickets view.
+			 *
+			 * @since 1.1.13
+			 *
+			 * @param bool   $handled      Whether the view has been rendered.
+			 * @param string $current_view Currently active view slug.
+			 */
+			$handled = (bool) apply_filters( 'rfwc_admin_tickets_render_view', false, $current_view );
+
+			if ( $handled ) {
+				return;
+			}
+		}
+
 		switch ( $current_view ) {
 			case 'winners':
 				$this->render_winners_view( '' );
@@ -844,7 +899,8 @@ class RFWC_Admin_Tickets {
 					<?php endif; ?>
 				</div>
 			<?php else : ?>
-				<table class="wp-list-table widefat fixed striped posts rfwc-winners-table">
+				<div class="rfwc-table-responsive">
+				<table class="wp-list-table widefat striped posts rfwc-winners-table">
 					<thead>
 						<tr>
 							<?php if ( ! $is_claimed_tab ) : ?>
@@ -937,6 +993,7 @@ class RFWC_Admin_Tickets {
 						<?php endforeach; ?>
 					</tbody>
 				</table>
+				</div>
 			<?php endif; ?>
 
 			<div class="rfwc-ajax-message rfwc-hidden" style="margin-top:10px;"></div>
@@ -1226,6 +1283,24 @@ class RFWC_Admin_Tickets {
 	}
 
 	/**
+	 * Tabs (view slugs) that render WooCommerce-style enhanced selects.
+	 *
+	 * On these tabs we explicitly load WooCommerce's wc-enhanced-select
+	 * assets so the dropdowns get SelectWoo styling. Other tabs (All
+	 * Tickets, Winners, Claimed, Mass Refund) don't need the extra
+	 * payload, so we leave them alone to preserve their original look.
+	 *
+	 * @since 1.1.14
+	 *
+	 * @var string[]
+	 */
+	private $views_needing_enhanced_select = array(
+		'volunteers',
+		'manual-sale',
+		'master-draws',
+	);
+
+	/**
 	 * Enqueue scripts for the Raffle Tickets page.
 	 *
 	 * @since 1.0.4
@@ -1252,6 +1327,20 @@ class RFWC_Admin_Tickets {
 			RFWC_VERSION,
 			true
 		);
+
+		// Only load SelectWoo on the tabs that actually use it so the
+		// rest of the page (All Tickets, Winners, etc.) keeps its
+		// original styling.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only routing flag.
+		$current_view = isset( $_GET['view'] ) ? sanitize_key( wp_unslash( $_GET['view'] ) ) : '';
+
+		if ( in_array( $current_view, $this->views_needing_enhanced_select, true ) ) {
+			// WC registers wc-enhanced-select on admin_init, which runs
+			// before admin_enqueue_scripts, so we can enqueue it here
+			// without checking is_registered.
+			wp_enqueue_script( 'wc-enhanced-select' );
+			wp_enqueue_style( 'woocommerce_admin_styles' );
+		}
 
 		wp_localize_script(
 			'rfwc-admin-tickets',

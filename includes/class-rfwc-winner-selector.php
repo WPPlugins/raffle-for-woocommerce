@@ -417,7 +417,19 @@ class RFWC_Winner_Selector {
 			}
 		}
 
-		return $tickets;
+		/**
+		 * Filter the pool of tickets eligible for a draw.
+		 *
+		 * Extensions can use this to combine pools across multiple raffles
+		 * (master drawings), exclude tickets matching custom criteria, or
+		 * inject additional tickets from external sources.
+		 *
+		 * @since 1.1.13
+		 *
+		 * @param RFWC_Ticket[] $tickets   Tickets currently eligible for the draw.
+		 * @param int           $raffle_id Raffle product ID the draw was requested for.
+		 */
+		return apply_filters( 'rfwc_eligible_tickets', $tickets, $raffle_id );
 	}
 
 	/**

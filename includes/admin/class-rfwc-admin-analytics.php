@@ -266,39 +266,61 @@ class RFWC_Admin_Analytics {
 		}
 
 		$action_labels = array(
-			'tickets_generated'        => __( 'Tickets Generated', 'raffle-for-woocommerce' ),
-			'tickets_cancelled'        => __( 'Tickets Cancelled', 'raffle-for-woocommerce' ),
-			'winner_selected'          => __( 'Winner Selected', 'raffle-for-woocommerce' ),
-			'winners_cleared'          => __( 'Winners Cleared', 'raffle-for-woocommerce' ),
-			'prize_claimed'            => __( 'Prize Claimed', 'raffle-for-woocommerce' ),
-			'notification_resent'      => __( 'Notification Resent', 'raffle-for-woocommerce' ),
-			'auto_draw_success'        => __( 'Auto Draw Success', 'raffle-for-woocommerce' ),
-			'auto_draw_error'          => __( 'Auto Draw Failed', 'raffle-for-woocommerce' ),
-			'raffle_failed'            => __( 'Raffle Failed', 'raffle-for-woocommerce' ),
-			'raffle_cancelled'         => __( 'Raffle Cancelled', 'raffle-for-woocommerce' ),
-			'mass_refund'              => __( 'Mass Refund', 'raffle-for-woocommerce' ),
-			'selective_refund'         => __( 'Selective Refund', 'raffle-for-woocommerce' ),
-			'ticket_validated'         => __( 'Ticket Validated', 'raffle-for-woocommerce' ),
-			'ticket_checkin'           => __( 'Ticket Checked In', 'raffle-for-woocommerce' ),
-			'ticket_validation_failed' => __( 'Validation Failed', 'raffle-for-woocommerce' ),
+			'tickets_generated'         => __( 'Tickets Generated', 'raffle-for-woocommerce' ),
+			'tickets_cancelled'         => __( 'Tickets Cancelled', 'raffle-for-woocommerce' ),
+			'winner_selected'           => __( 'Winner Selected', 'raffle-for-woocommerce' ),
+			'winners_cleared'           => __( 'Winners Cleared', 'raffle-for-woocommerce' ),
+			'prize_claimed'             => __( 'Prize Claimed', 'raffle-for-woocommerce' ),
+			'notification_resent'       => __( 'Notification Resent', 'raffle-for-woocommerce' ),
+			'auto_draw_success'         => __( 'Auto Draw Success', 'raffle-for-woocommerce' ),
+			'auto_draw_error'           => __( 'Auto Draw Failed', 'raffle-for-woocommerce' ),
+			'raffle_failed'             => __( 'Raffle Failed', 'raffle-for-woocommerce' ),
+			'raffle_cancelled'          => __( 'Raffle Cancelled', 'raffle-for-woocommerce' ),
+			'mass_refund'               => __( 'Mass Refund', 'raffle-for-woocommerce' ),
+			'selective_refund'          => __( 'Selective Refund', 'raffle-for-woocommerce' ),
+			'ticket_validated'          => __( 'Ticket Validated', 'raffle-for-woocommerce' ),
+			'ticket_checkin'            => __( 'Ticket Checked In', 'raffle-for-woocommerce' ),
+			'ticket_validation_failed'  => __( 'Validation Failed', 'raffle-for-woocommerce' ),
+			// Pro events.
+			'manual_sale_recorded'      => __( 'Manual Sale Recorded', 'raffle-for-woocommerce' ),
+			'volunteer_added'           => __( 'Volunteer Added', 'raffle-for-woocommerce' ),
+			'volunteer_updated'         => __( 'Volunteer Updated', 'raffle-for-woocommerce' ),
+			'volunteer_deleted'         => __( 'Volunteer Deleted', 'raffle-for-woocommerce' ),
+			'volunteer_sale_attributed' => __( 'Volunteer Sale Attributed', 'raffle-for-woocommerce' ),
+			'master_draw_created'       => __( 'Master Draw Created', 'raffle-for-woocommerce' ),
+			'master_draw_updated'       => __( 'Master Draw Updated', 'raffle-for-woocommerce' ),
+			'master_draw_completed'     => __( 'Master Draw Completed', 'raffle-for-woocommerce' ),
+			'master_draw_deleted'       => __( 'Master Draw Deleted', 'raffle-for-woocommerce' ),
+			'master_draw_failed'        => __( 'Master Draw Failed', 'raffle-for-woocommerce' ),
 		);
 
 		$action_icons = array(
-			'tickets_generated'        => 'dashicons-tickets-alt',
-			'tickets_cancelled'        => 'dashicons-no',
-			'winner_selected'          => 'dashicons-awards',
-			'winners_cleared'          => 'dashicons-dismiss',
-			'prize_claimed'            => 'dashicons-yes',
-			'notification_resent'      => 'dashicons-email-alt',
-			'auto_draw_success'        => 'dashicons-yes-alt',
-			'auto_draw_error'          => 'dashicons-warning',
-			'raffle_failed'            => 'dashicons-warning',
-			'raffle_cancelled'         => 'dashicons-dismiss',
-			'mass_refund'              => 'dashicons-money-alt',
-			'selective_refund'         => 'dashicons-money-alt',
-			'ticket_validated'         => 'dashicons-yes',
-			'ticket_checkin'           => 'dashicons-location',
-			'ticket_validation_failed' => 'dashicons-shield',
+			'tickets_generated'         => 'dashicons-tickets-alt',
+			'tickets_cancelled'         => 'dashicons-no',
+			'winner_selected'           => 'dashicons-awards',
+			'winners_cleared'           => 'dashicons-dismiss',
+			'prize_claimed'             => 'dashicons-yes',
+			'notification_resent'       => 'dashicons-email-alt',
+			'auto_draw_success'         => 'dashicons-yes-alt',
+			'auto_draw_error'           => 'dashicons-warning',
+			'raffle_failed'             => 'dashicons-warning',
+			'raffle_cancelled'          => 'dashicons-dismiss',
+			'mass_refund'               => 'dashicons-money-alt',
+			'selective_refund'          => 'dashicons-money-alt',
+			'ticket_validated'          => 'dashicons-yes',
+			'ticket_checkin'            => 'dashicons-location',
+			'ticket_validation_failed'  => 'dashicons-shield',
+			// Pro events.
+			'manual_sale_recorded'      => 'dashicons-cart',
+			'volunteer_added'           => 'dashicons-groups',
+			'volunteer_updated'         => 'dashicons-edit',
+			'volunteer_deleted'         => 'dashicons-no-alt',
+			'volunteer_sale_attributed' => 'dashicons-megaphone',
+			'master_draw_created'       => 'dashicons-calendar-alt',
+			'master_draw_updated'       => 'dashicons-edit',
+			'master_draw_completed'     => 'dashicons-awards',
+			'master_draw_deleted'       => 'dashicons-trash',
+			'master_draw_failed'        => 'dashicons-warning',
 		);
 		?>
 		<table class="wp-list-table widefat fixed striped rfwc-activity-log-table">
@@ -316,8 +338,15 @@ class RFWC_Admin_Analytics {
 					<?php
 					$action_label = isset( $action_labels[ $log->action ] ) ? $action_labels[ $log->action ] : ucwords( str_replace( '_', ' ', $log->action ) );
 					$action_icon  = isset( $action_icons[ $log->action ] ) ? $action_icons[ $log->action ] : 'dashicons-info';
-					$is_error     = in_array( $log->action, array( 'auto_draw_error', 'ticket_validation_failed', 'raffle_failed', 'raffle_cancelled' ), true );
-					$raffle_name  = $log->raffle_name ? $log->raffle_name : sprintf( '#%d', $log->raffle_id );
+					$is_error     = in_array( $log->action, array( 'auto_draw_error', 'ticket_validation_failed', 'raffle_failed', 'raffle_cancelled', 'master_draw_failed' ), true );
+
+					// System-level events (no specific raffle) get a friendly
+					// "System" label instead of an empty cell or #0.
+					if ( 0 === (int) $log->raffle_id ) {
+						$raffle_name = __( 'System', 'raffle-for-woocommerce' );
+					} else {
+						$raffle_name = $log->raffle_name ? $log->raffle_name : sprintf( '#%d', $log->raffle_id );
+					}
 					$details_text = $this->format_log_details( $log->action, $log->details );
 					$user_display = '';
 
@@ -343,10 +372,10 @@ class RFWC_Admin_Analytics {
 							<strong<?php echo $is_error ? ' style="color: #d63638;"' : ''; ?>><?php echo esc_html( $action_label ); ?></strong>
 						</td>
 						<td class="column-raffle">
-							<?php if ( $log->raffle_name ) : ?>
+							<?php if ( $log->raffle_name && (int) $log->raffle_id > 0 ) : ?>
 								<a href="<?php echo esc_url( get_edit_post_link( $log->raffle_id ) ); ?>"><?php echo esc_html( $raffle_name ); ?></a>
 							<?php else : ?>
-								<?php echo esc_html( $raffle_name ); ?>
+								<em><?php echo esc_html( $raffle_name ); ?></em>
 							<?php endif; ?>
 						</td>
 						<td class="column-details">
