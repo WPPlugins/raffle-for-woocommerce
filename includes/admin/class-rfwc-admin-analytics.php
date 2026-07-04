@@ -625,35 +625,11 @@ class RFWC_Admin_Analytics {
 			);
 		}
 
-		// Calculate revenue (tickets * price).
-		$revenue = 0;
-		if ( $raffle_id_clean ) {
-			$tickets_by_raffle = $wpdb->get_results(
-				$wpdb->prepare(
-					'SELECT raffle_id, COUNT(*) as count FROM ' . $table_name . " WHERE DATE(created_at) BETWEEN %s AND %s AND status != 'cancelled' AND raffle_id = %d GROUP BY raffle_id",
-					$start_date_clean,
-					$end_date_clean,
-					$raffle_id_clean
-				)
-			);
-		} else {
-			$tickets_by_raffle = $wpdb->get_results(
-				$wpdb->prepare(
-					'SELECT raffle_id, COUNT(*) as count FROM ' . $table_name . " WHERE DATE(created_at) BETWEEN %s AND %s AND status != 'cancelled' GROUP BY raffle_id",
-					$start_date_clean,
-					$end_date_clean
-				)
-			);
-		}
-
 		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared
 
-		foreach ( $tickets_by_raffle as $row ) {
-			$raffle = wc_get_product( $row->raffle_id );
-			if ( $raffle ) {
-				$revenue += $row->count * floatval( $raffle->get_price() );
-			}
-		}
+		// Revenue from the order line items the tickets were purchased on,
+		// so coupons/discounts and later price changes are reflected.
+		$revenue = $this->get_actual_revenue( $raffle_id_clean, $start_date_clean, $end_date_clean );
 
 		return array(
 			'total_tickets'    => (int) $total_tickets,
@@ -855,7 +831,7 @@ class RFWC_Admin_Analytics {
 				continue;
 			}
 
-			$revenue = $row->ticket_count * $raffle->get_price();
+			$revenue = $this->get_actual_revenue( (int) $row->raffle_id, $start_date, $end_date );
 			$status  = $this->get_raffle_status( $raffle );
 
 			$top_raffles[] = array(
@@ -869,6 +845,125 @@ class RFWC_Admin_Analytics {
 		}
 
 		return $top_raffles;
+	}
+
+	/**
+	 * Order object cache for the current request.
+	 *
+	 * The stats, Top Raffles, and Top Purchasers calculations all run in one
+	 * AJAX request and mostly touch the same orders, so cache lookups to
+	 * avoid refetching each order several times.
+	 *
+	 * @since 1.1.14
+	 *
+	 * @var array
+	 */
+	private $order_cache = array();
+
+	/**
+	 * Get an order, cached for the current request.
+	 *
+	 * @since 1.1.14
+	 *
+	 * @param int $order_id Order ID.
+	 * @return WC_Order|false
+	 */
+	private function get_cached_order( $order_id ) {
+		$order_id = (int) $order_id;
+
+		if ( ! array_key_exists( $order_id, $this->order_cache ) ) {
+			$this->order_cache[ $order_id ] = wc_get_order( $order_id );
+		}
+
+		return $this->order_cache[ $order_id ];
+	}
+
+	/**
+	 * Calculate revenue from the order line items the tickets were purchased on.
+	 *
+	 * Uses the amount actually charged at checkout (after coupons/discounts)
+	 * instead of ticket count multiplied by the raffle's current list price,
+	 * so discounts and later price changes don't skew the figures. Counted
+	 * tickets per order item are capped at the purchased quantity so free
+	 * bonus tickets (which share the same order item) don't inflate revenue.
+	 *
+	 * Includes tax by default to match the gross figures the dashboard
+	 * reported previously. Use the `rfwc_analytics_revenue_include_tax`
+	 * filter to report net revenue instead.
+	 *
+	 * @since 1.1.14
+	 *
+	 * @param int    $raffle_id       Optional raffle ID filter. 0 for all raffles.
+	 * @param string $start_date      Start date (Y-m-d).
+	 * @param string $end_date        End date (Y-m-d).
+	 * @param string $purchaser_email Optional purchaser email filter.
+	 * @return float
+	 */
+	private function get_actual_revenue( $raffle_id, $start_date, $end_date, $purchaser_email = '' ) {
+		global $wpdb;
+		$table_name = esc_sql( $wpdb->prefix . 'rfwc_tickets' );
+
+		$sql    = "SELECT order_id, order_item_id, COUNT(*) as ticket_count
+			FROM {$table_name}
+			WHERE DATE(created_at) BETWEEN %s AND %s AND status != 'cancelled'";
+		$params = array( $start_date, $end_date );
+
+		if ( $raffle_id ) {
+			$sql     .= ' AND raffle_id = %d';
+			$params[] = $raffle_id;
+		}
+
+		if ( '' !== $purchaser_email ) {
+			$sql     .= ' AND purchaser_email = %s';
+			$params[] = $purchaser_email;
+		}
+
+		$sql .= ' GROUP BY order_id, order_item_id';
+
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$rows = $wpdb->get_results( $wpdb->prepare( $sql, $params ) );
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+		/**
+		 * Filter whether analytics revenue includes tax.
+		 *
+		 * Defaults to true (gross revenue, matching the pre-1.1.14 figures
+		 * for tax-inclusive stores). Return false to report net revenue.
+		 *
+		 * @since 1.1.14
+		 *
+		 * @param bool $include_tax Whether to include tax in revenue figures.
+		 */
+		$include_tax = apply_filters( 'rfwc_analytics_revenue_include_tax', true );
+
+		$revenue = 0.0;
+
+		foreach ( (array) $rows as $row ) {
+			$order = $this->get_cached_order( $row->order_id );
+			if ( ! $order instanceof WC_Order ) {
+				continue;
+			}
+
+			$item = $order->get_item( $row->order_item_id );
+			if ( ! $item instanceof WC_Order_Item_Product ) {
+				continue;
+			}
+
+			$quantity = max( 1, (int) $item->get_quantity() );
+
+			$line_total = (float) $item->get_total();
+			if ( $include_tax ) {
+				$line_total += (float) $item->get_total_tax();
+			}
+
+			// Cap counted tickets at the purchased quantity so free bonus
+			// tickets sharing this order item don't add phantom revenue.
+			$counted = min( (int) $row->ticket_count, $quantity );
+
+			$revenue += ( $line_total / $quantity ) * $counted;
+		}
+
+		return $revenue;
 	}
 
 	/**
@@ -974,25 +1069,14 @@ class RFWC_Admin_Analytics {
 
 		$top_purchasers = array();
 		foreach ( $results as $row ) {
-			// Calculate total spent.
-			$spent = 0;
-			if ( ! empty( $row->raffle_ids ) ) {
-				$raffle_ids = explode( ',', $row->raffle_ids );
-				foreach ( $raffle_ids as $rid ) {
-					$raffle = wc_get_product( absint( $rid ) );
-					if ( $raffle ) {
-						// Count tickets for this specific raffle.
-						$ticket_count = $wpdb->get_var(
-							$wpdb->prepare(
-								'SELECT COUNT(*) FROM ' . $table_name . " WHERE purchaser_email = %s AND raffle_id = %d AND status != 'cancelled'",
-								sanitize_email( $row->purchaser_email ),
-								absint( $rid )
-							)
-						);
-						$spent       += $ticket_count * floatval( $raffle->get_price() );
-					}
-				}
-			}
+			// Spend from actual order line-item totals, scoped to the same
+			// date range and raffle filter as the rest of the report.
+			$spent = $this->get_actual_revenue(
+				$raffle_id_clean,
+				$start_date_clean,
+				$end_date_clean,
+				$row->purchaser_email
+			);
 
 			$top_purchasers[] = array(
 				'name'         => $row->purchaser_name ? $row->purchaser_name : $row->purchaser_email,

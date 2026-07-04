@@ -5,7 +5,7 @@ Tags: raffle, lottery, woocommerce, giveaway, tickets
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.1.13
+Stable tag: 1.1.14
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -342,6 +342,10 @@ The free entry option adds a "Paid Entry" / "Free Entry" tab interface on the ra
 16. Prize claimed.
 
 == Changelog ==
+
+= 1.1.14 =
+* Fix: Analytics revenue was calculated as ticket count multiplied by the raffle's current list price, so coupons and discounts applied at checkout were not reflected and figures overstated actual income. Changing a raffle's price after tickets had sold also rewrote historical revenue. The main revenue stat, Top Raffles table, and CSV export now calculate revenue from the actual order line-item totals the tickets were purchased on. Figures include tax by default to match the previous gross numbers; use the new `rfwc_analytics_revenue_include_tax` filter (return false) to report net revenue instead.
+* Fix: The Top Purchasers "spent" figure ignored the selected date range and always showed each purchaser's lifetime spend for a raffle. It is now scoped to the same date range and raffle filter as the rest of the report, and is calculated from actual order totals so discounts are reflected.
 
 = 1.1.13 =
 * Dev: New filter `rfwc_eligible_tickets` exposes the draw pool so addons can combine tickets across multiple raffles (e.g. a master drawing). Defaults to the existing per-raffle pool, so no behavior change for stores that do not extend it.
