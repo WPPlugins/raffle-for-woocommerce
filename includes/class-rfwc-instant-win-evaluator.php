@@ -483,7 +483,8 @@ class RFWC_Instant_Win_Evaluator {
 		// Check if any raffle in this order is instant-win-only (no main draw).
 		$is_iw_only = false;
 		if ( ! empty( $results ) ) {
-			$first_raffle = wc_get_product( $results[0]['raffle_id'] );
+			$first_result = reset( $results );
+			$first_raffle = wc_get_product( $first_result['raffle_id'] );
 			if ( $first_raffle && 'yes' === $first_raffle->get_meta( '_rfwc_instant_win_only', true ) ) {
 				$is_iw_only = true;
 			}

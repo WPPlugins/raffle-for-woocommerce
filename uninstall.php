@@ -29,6 +29,8 @@ $rfwc_options = array(
 	'rfwc_db_version',
 	'rfwc_flush_rewrite_rules',
 	'rfwc_welcome_notice_dismissed',
+	'rfwc_installed_at',
+	'rfwc_completed_raffles_count',
 	'rfwc_remove_data_on_uninstall',
 
 	// General.
@@ -110,6 +112,10 @@ $rfwc_options = array(
 foreach ( $rfwc_options as $rfwc_option ) {
 	delete_option( $rfwc_option );
 }
+
+// Review prompt state stored per user.
+delete_metadata( 'user', 0, 'rfwc_review_prompt_dismissed', '', true );
+delete_metadata( 'user', 0, 'rfwc_review_prompt_remind_at', '', true );
 
 // Delete post meta (product meta).
 $wpdb->query( "DELETE FROM {$wpdb->postmeta} WHERE meta_key LIKE '_rfwc_%'" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared

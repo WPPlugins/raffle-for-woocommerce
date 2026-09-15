@@ -53,6 +53,9 @@ class RFWC_Install {
 		update_option( 'rfwc_version', RFWC_VERSION );
 		update_option( 'rfwc_db_version', self::DB_VERSION );
 
+		// First install date, used by the one-time review prompt.
+		add_option( 'rfwc_installed_at', time(), '', false );
+
 		// Flag to flush rewrite rules on next init.
 		update_option( 'rfwc_flush_rewrite_rules', true );
 

@@ -3,7 +3,7 @@
  * Plugin Name:       Raffle for WooCommerce
  * Plugin URI:        https://wordpress.org/plugins/raffle-for-woocommerce
  * Description:       Run raffles with WooCommerce. Sell tickets and let customers buy tickets for friends and family. PDF tickets, QR validation, and winner selection included.
- * Version:           1.1.14
+ * Version:           1.1.15
  * Author:            Themology
  * Author URI:        https://themology.com
  * License:           GPL v2 or later
@@ -14,7 +14,7 @@
  * Requires PHP:      7.4
  * Requires Plugins:  woocommerce
  * WC requires at least: 8.0
- * WC tested up to:   10.7.0
+ * WC tested up to:   11.1.0
  *
  * @package RaffleForWooCommerce
  */
@@ -28,7 +28,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @var string
  */
-define( 'RFWC_VERSION', '1.1.14' );
+define( 'RFWC_VERSION', '1.1.15' );
 
 /**
  * Plugin file path.
@@ -134,6 +134,7 @@ final class Raffle_For_WooCommerce {
 		// Initialize admin notices early (doesn't depend on WooCommerce).
 		if ( is_admin() ) {
 			$this->admin_notices = new RFWC_Admin_Notices();
+			new RFWC_Admin_Review_Prompt();
 		}
 	}
 
@@ -184,6 +185,7 @@ final class Raffle_For_WooCommerce {
 		// Admin classes that don't depend on WooCommerce.
 		if ( is_admin() ) {
 			require_once RFWC_PLUGIN_DIR . 'includes/admin/class-rfwc-admin-notices.php';
+			require_once RFWC_PLUGIN_DIR . 'includes/admin/class-rfwc-admin-review-prompt.php';
 		}
 	}
 

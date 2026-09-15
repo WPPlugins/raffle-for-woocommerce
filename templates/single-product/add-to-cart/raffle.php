@@ -163,6 +163,8 @@ if ( $skill_question_enabled && $question_data && ! $free_entry_enabled ) :
 
 <?php endif; ?>
 
+<?php do_action( 'woocommerce_before_add_to_cart_form' ); ?>
+
 <form class="cart" action="<?php echo esc_url( apply_filters( 'woocommerce_add_to_cart_form_action', $product->get_permalink() ) ); ?>" method="post" enctype="multipart/form-data">
 
 	<?php if ( $skill_question_enabled && $question_data ) : ?>
@@ -275,6 +277,8 @@ if ( $skill_question_enabled && $question_data && ! $free_entry_enabled ) :
 		</span>
 	<?php endif; ?>
 </form>
+
+<?php do_action( 'woocommerce_after_add_to_cart_form' ); ?>
 
 <?php if ( $free_entry_enabled ) : ?>
 	</div><!-- .rfwc-compliance-panel--paid -->

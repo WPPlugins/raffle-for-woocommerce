@@ -3,9 +3,9 @@ Contributors: themology
 Donate link: https://themology.com/donate/
 Tags: raffle, lottery, woocommerce, giveaway, tickets
 Requires at least: 6.0
-Tested up to: 7.0
+Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.1.14
+Stable tag: 1.1.15
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -342,6 +342,11 @@ The free entry option adds a "Paid Entry" / "Free Entry" tab interface on the ra
 16. Prize claimed.
 
 == Changelog ==
+
+= 1.1.15 =
+* New: A one-time review prompt on the Raffle Tickets page and the Raffle settings tab, shown after 14 days of use or 10 completed raffles. Dismiss it once and it stays gone. Nothing is sent anywhere.
+* Fix: The raffle add-to-cart template did not fire `woocommerce_before_add_to_cart_form` and `woocommerce_after_add_to_cart_form`, so anything hooked there (including the Pro instant win prize tier cards) never showed on the product page. Both hooks now fire in the same spots as WooCommerce's own templates.
+* Fix: The instant win thank-you message read the first result with a fixed array key, so the "instant win only" wording never showed and two PHP warnings were logged on every instant win order.
 
 = 1.1.14 =
 * Fix: Analytics revenue was calculated as ticket count multiplied by the raffle's current list price, so coupons and discounts applied at checkout were not reflected and figures overstated actual income. Changing a raffle's price after tickets had sold also rewrote historical revenue. The main revenue stat, Top Raffles table, and CSV export now calculate revenue from the actual order line-item totals the tickets were purchased on. Figures include tax by default to match the previous gross numbers; use the new `rfwc_analytics_revenue_include_tax` filter (return false) to report net revenue instead.
