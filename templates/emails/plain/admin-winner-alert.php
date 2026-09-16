@@ -37,7 +37,7 @@ echo esc_html__( 'Ticket Number', 'raffle-for-woocommerce' ) . ': ' . esc_html( 
 echo esc_html__( 'Raffle', 'raffle-for-woocommerce' ) . ': ' . esc_html( $raffle ? $raffle->get_name() : __( 'Unknown', 'raffle-for-woocommerce' ) ) . "\n\n";
 
 if ( $raffle ) {
-	echo esc_html__( 'Manage Winners', 'raffle-for-woocommerce' ) . ': ' . esc_url( get_edit_post_link( $raffle->get_id() ) ) . "\n\n";
+	echo esc_html__( 'Manage Winners', 'raffle-for-woocommerce' ) . ': ' . esc_url( admin_url( 'post.php?post=' . absint( $raffle->get_id() ) . '&action=edit' ) ) . "\n\n";
 }
 
 if ( $additional_content ) {

@@ -5,7 +5,7 @@ Tags: raffle, lottery, woocommerce, giveaway, tickets
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.1.15
+Stable tag: 1.1.16
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -342,6 +342,9 @@ The free entry option adds a "Paid Entry" / "Free Entry" tab interface on the ra
 16. Prize claimed.
 
 == Changelog ==
+
+= 1.1.16 =
+* Fix: The "Manage Winners" button in the admin winner alert email and the "Review Raffle Settings" link in the draw failed email were empty whenever the email was sent during a customer's checkout or a scheduled draw, because the link was built with a function that returns nothing for visitors without edit rights. Both the HTML and plain-text emails now always link to the raffle's edit screen. This also removes a PHP deprecation notice logged on each of those emails.
 
 = 1.1.15 =
 * New: A one-time review prompt on the Raffle Tickets page and the Raffle settings tab, shown after 14 days of use or 10 completed raffles. Dismiss it once and it stays gone. Nothing is sent anywhere.

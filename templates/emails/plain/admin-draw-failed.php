@@ -31,7 +31,7 @@ echo esc_html__( 'Reason', 'raffle-for-woocommerce' ) . ': ' . esc_html( $error_
 echo esc_html__( 'Time', 'raffle-for-woocommerce' ) . ': ' . esc_html( wp_date( 'F j, Y g:i a' ) ) . "\n\n";
 
 if ( $raffle ) {
-	echo esc_html__( 'Review Raffle Settings', 'raffle-for-woocommerce' ) . ': ' . esc_url( get_edit_post_link( $raffle->get_id() ) ) . "\n\n";
+	echo esc_html__( 'Review Raffle Settings', 'raffle-for-woocommerce' ) . ': ' . esc_url( admin_url( 'post.php?post=' . absint( $raffle->get_id() ) . '&action=edit' ) ) . "\n\n";
 }
 
 if ( $additional_content ) {

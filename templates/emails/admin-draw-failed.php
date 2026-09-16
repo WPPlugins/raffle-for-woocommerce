@@ -48,7 +48,7 @@ do_action( 'woocommerce_email_header', $email_heading, $email ); // phpcs:ignore
 
 <?php if ( $raffle ) : ?>
 <p>
-	<a href="<?php echo esc_url( get_edit_post_link( $raffle->get_id() ) ); ?>" style="background-color: #e2401c; color: #ffffff; padding: 10px 20px; text-decoration: none; border-radius: 3px; display: inline-block;">
+	<a href="<?php echo esc_url( admin_url( 'post.php?post=' . absint( $raffle->get_id() ) . '&action=edit' ) ); ?>" style="background-color: #e2401c; color: #ffffff; padding: 10px 20px; text-decoration: none; border-radius: 3px; display: inline-block;">
 		<?php esc_html_e( 'Review Raffle Settings', 'raffle-for-woocommerce' ); ?>
 	</a>
 </p>
