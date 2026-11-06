@@ -1297,6 +1297,7 @@ class RFWC_Admin_Tickets {
 	private $views_needing_enhanced_select = array(
 		'volunteers',
 		'manual-sale',
+		'free-entries',
 		'master-draws',
 	);
 

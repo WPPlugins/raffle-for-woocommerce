@@ -1,15 +1,15 @@
 === Raffle for WooCommerce ===
 Contributors: themology
 Donate link: https://themology.com/donate/
-Tags: raffle, lottery, woocommerce, giveaway, tickets
+Tags: raffle, lottery, competition, instant win, tickets
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.1.16
+Stable tag: 1.1.17
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Run raffles with WooCommerce. Sell tickets, draw winners, and let customers buy tickets for friends and family.
+Sell raffle and lottery tickets in WooCommerce. Run prize competitions with instant wins, gift tickets, free entries and automatic winner draws.
 
 == Description ==
 
@@ -226,6 +226,10 @@ All shortcodes accept a product ID or use `id="latest"` / `id="active"` to autom
 
 Yes. Every feature listed above works without paying anything. No feature locks. No nag screens. No premium gates. If you need advanced interactive features like ticket picking grids, lucky wheel, or gamification animations, those are available in the separate [Raffle for WooCommerce Pro](https://themology.com/products/raffle-for-woocommerce-pro) addon. But the free plugin is a complete raffle system on its own — most stores will never need anything more.
 
+= Can I run prize competitions with this plugin? =
+
+Yes. Each competition is a WooCommerce product with a ticket limit, a closing date, and a countdown. Add a skill question, offer a free entry route, award instant wins at checkout, and cap how many tickets one customer can buy. The winner is drawn automatically when the competition closes.
+
 = How does gift ticket purchasing work? =
 
 When a customer adds raffle tickets to their cart, they can choose to buy them as a gift. They enter the recipient's name and email at checkout. The recipient gets an email saying they received raffle tickets. The recipient's name appears on the ticket and enters the draw.
@@ -322,6 +326,8 @@ Go to WooCommerce > Raffle Tickets > Mass Refund tab. Select a failed or cancell
 
 The free entry option adds a "Paid Entry" / "Free Entry" tab interface on the raffle product page. This satisfies "no purchase necessary" requirements in jurisdictions like Canadian provinces. Enable it in WooCommerce > Settings > Raffle > Compliance and write your own instructions. Use the `[Your Address]` placeholder to auto-insert your WooCommerce store address. You can also override this per product.
 
+When a free entry arrives by post or email, record it in WooCommerce > Raffle Tickets > Free entries. Pick the raffle, add the entrant's name and email, and confirm you checked their skill question answer if the raffle uses one. The plugin issues their tickets through a zero-cost order, so they go into the draw like any paid ticket, and the entrant gets the raffle ticket email.
+
 == Screenshots ==
 
 1. Plugins Settings
@@ -342,6 +348,10 @@ The free entry option adds a "Paid Entry" / "Free Entry" tab interface on the ra
 16. Prize claimed.
 
 == Changelog ==
+
+= 1.1.17 =
+* New: Free entries tab at WooCommerce > Raffle Tickets for recording postal and other no-purchase entries. Each entry creates a completed order at 0.00 and issues tickets the same way a paid order does. Only the raffle ticket email is sent, never the WooCommerce order emails, and it can be turned off per entry. The form checks that the raffle is still open, has tickets left, and that the entrant answered the skill question when one is set.
+* Dev: New `rfwc_free_entry_recorded` action fires after a free entry is recorded, and `rfwc_free_entries_after_form` lets addons add to the Free entries tab.
 
 = 1.1.16 =
 * Fix: The "Manage Winners" button in the admin winner alert email and the "Review Raffle Settings" link in the draw failed email were empty whenever the email was sent during a customer's checkout or a scheduled draw, because the link was built with a function that returns nothing for visitors without edit rights. Both the HTML and plain-text emails now always link to the raffle's edit screen. This also removes a PHP deprecation notice logged on each of those emails.

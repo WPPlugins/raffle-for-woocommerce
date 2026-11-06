@@ -281,6 +281,7 @@ class RFWC_Admin_Analytics {
 			'ticket_validated'          => __( 'Ticket Validated', 'raffle-for-woocommerce' ),
 			'ticket_checkin'            => __( 'Ticket Checked In', 'raffle-for-woocommerce' ),
 			'ticket_validation_failed'  => __( 'Validation Failed', 'raffle-for-woocommerce' ),
+			'free_entry_recorded'       => __( 'Free Entry Recorded', 'raffle-for-woocommerce' ),
 			// Pro events.
 			'manual_sale_recorded'      => __( 'Manual Sale Recorded', 'raffle-for-woocommerce' ),
 			'volunteer_added'           => __( 'Volunteer Added', 'raffle-for-woocommerce' ),
@@ -310,6 +311,7 @@ class RFWC_Admin_Analytics {
 			'ticket_validated'          => 'dashicons-yes',
 			'ticket_checkin'            => 'dashicons-location',
 			'ticket_validation_failed'  => 'dashicons-shield',
+			'free_entry_recorded'       => 'dashicons-email-alt',
 			// Pro events.
 			'manual_sale_recorded'      => 'dashicons-cart',
 			'volunteer_added'           => 'dashicons-groups',
