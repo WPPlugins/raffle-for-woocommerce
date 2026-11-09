@@ -5,7 +5,7 @@ Tags: raffle, lottery, competition, instant win, tickets
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.1.17
+Stable tag: 1.1.18
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -66,6 +66,7 @@ Every feature listed below is free. No upgrades needed.
   * `[raffle_cards category="prizes" limit="4"]` - Display raffles from a product category.
   * `[raffle_cards status="active" limit="6" columns="3"]` - All active raffles in a 3-column grid.
   * `[raffle_cards status="all" orderby="random" limit="8"]` - All raffles in random order.
+  * `[raffle_cards countdown="no"]` - Hide the countdown badge on each card. Also works on `[raffle_card]`.
 * `[raffle_countdown id="123"]` - Live countdown timer (compact or full format).
 * `[raffle_progress id="123"]` - Ticket sales progress bar.
 * `[raffle_prize id="123"]` - Prize information display.
@@ -348,6 +349,11 @@ When a free entry arrives by post or email, record it in WooCommerce > Raffle Ti
 16. Prize claimed.
 
 == Changelog ==
+
+= 1.1.18 =
+* Fix: Raffle tickets could not be added to the cart with themes that send the product form over AJAX, such as Aki. Those themes leave out the Buy button when they send the form, so the product ID never reached WooCommerce and the cart stayed empty. The form now also sends the product ID in a hidden field.
+* New: `countdown="no"` attribute for the `[raffle_card]` and `[raffle_cards]` shortcodes to hide the countdown badge on cards. Cards still show the countdown by default.
+* Tweak: Tested with WooCommerce 11.2.2.
 
 = 1.1.17 =
 * New: Free entries tab at WooCommerce > Raffle Tickets for recording postal and other no-purchase entries. Each entry creates a completed order at 0.00 and issues tickets the same way a paid order does. Only the raffle ticket email is sent, never the WooCommerce order emails, and it can be turned off per entry. The form checks that the raffle is still open, has tickets left, and that the entrant answered the skill question when one is set.

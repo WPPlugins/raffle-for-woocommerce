@@ -165,14 +165,22 @@ class RFWC_Shortcodes {
 	/**
 	 * [raffle_card] — Full product card with image, countdown, prize, and CTA.
 	 *
+	 * Usage examples:
+	 *   [raffle_card id="123"]
+	 *   [raffle_card id="123" countdown="no"]
+	 *
 	 * @since 1.0.4
+	 * @since 1.1.18 Added the `countdown` attribute.
 	 *
 	 * @param array $atts Shortcode attributes.
 	 * @return string HTML output.
 	 */
 	public function shortcode_card( $atts ) {
 		$atts = shortcode_atts(
-			array( 'id' => '' ),
+			array(
+				'id'        => '',
+				'countdown' => 'yes', // yes | no.
+			),
 			$atts,
 			'raffle_card'
 		);
@@ -182,9 +190,13 @@ class RFWC_Shortcodes {
 			return '';
 		}
 
-		$this->frontend->enqueue_countdown_script();
+		$show_countdown = wc_string_to_bool( $atts['countdown'] );
 
-		return $this->render_single_card( $product );
+		if ( $show_countdown ) {
+			$this->frontend->enqueue_countdown_script();
+		}
+
+		return $this->render_single_card( $product, $show_countdown );
 	}
 
 	/**
@@ -195,8 +207,10 @@ class RFWC_Shortcodes {
 	 *   [raffle_cards status="active" limit="6" columns="3"]
 	 *   [raffle_cards category="prizes" limit="4" orderby="date"]
 	 *   [raffle_cards status="all" columns="2" orderby="random"]
+	 *   [raffle_cards countdown="no"]
 	 *
 	 * @since 1.0.5
+	 * @since 1.1.18 Added the `countdown` attribute.
 	 *
 	 * @param array $atts Shortcode attributes.
 	 * @return string HTML output.
@@ -204,13 +218,14 @@ class RFWC_Shortcodes {
 	public function shortcode_cards( $atts ) {
 		$atts = shortcode_atts(
 			array(
-				'ids'      => '',       // Comma-separated product IDs.
-				'category' => '',       // Product category slug.
-				'status'   => 'active', // active | ended | all.
-				'limit'    => '6',      // Max cards to show.
-				'columns'  => '3',      // Grid columns (1-4).
-				'orderby'  => 'date',   // date | price | title | random.
-				'order'    => 'DESC',   // ASC | DESC.
+				'ids'       => '',       // Comma-separated product IDs.
+				'category'  => '',       // Product category slug.
+				'status'    => 'active', // active | ended | all.
+				'limit'     => '6',      // Max cards to show.
+				'columns'   => '3',      // Grid columns (1-4).
+				'orderby'   => 'date',   // date | price | title | random.
+				'order'     => 'DESC',   // ASC | DESC.
+				'countdown' => 'yes',    // yes | no.
 			),
 			$atts,
 			'raffle_cards'
@@ -222,7 +237,11 @@ class RFWC_Shortcodes {
 			return '<p class="rfwc-cards-empty">' . esc_html__( 'No raffles found.', 'raffle-for-woocommerce' ) . '</p>';
 		}
 
-		$this->frontend->enqueue_countdown_script();
+		$show_countdown = wc_string_to_bool( $atts['countdown'] );
+
+		if ( $show_countdown ) {
+			$this->frontend->enqueue_countdown_script();
+		}
 
 		$columns = max( 1, min( 4, absint( $atts['columns'] ) ) );
 
@@ -230,7 +249,7 @@ class RFWC_Shortcodes {
 		?>
 		<div class="rfwc-cards-grid rfwc-cards-grid--cols-<?php echo esc_attr( $columns ); ?>">
 			<?php foreach ( $products as $product ) : ?>
-				<?php echo $this->render_single_card( $product ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- render_single_card returns escaped HTML. ?>
+				<?php echo $this->render_single_card( $product, $show_countdown ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- render_single_card returns escaped HTML. ?>
 			<?php endforeach; ?>
 		</div>
 		<?php
@@ -359,11 +378,13 @@ class RFWC_Shortcodes {
 	 * Shared between [raffle_card] (single) and [raffle_cards] (grid).
 	 *
 	 * @since 1.0.5
+	 * @since 1.1.18 Added the `$show_countdown` parameter.
 	 *
-	 * @param RFWC_Product_Raffle $product The raffle product.
+	 * @param RFWC_Product_Raffle $product        The raffle product.
+	 * @param bool                $show_countdown Whether to render the compact countdown badge.
 	 * @return string Card HTML.
 	 */
-	private function render_single_card( $product ) {
+	private function render_single_card( $product, $show_countdown = true ) {
 		$status      = $product->get_meta( '_rfwc_status', true );
 		$is_terminal = in_array( $status, array( 'completed', 'failed', 'cancelled' ), true );
 		$has_ended   = $product->has_ended() || $is_terminal;
@@ -382,7 +403,11 @@ class RFWC_Shortcodes {
 					<a href="<?php echo esc_url( $permalink ); ?>"><?php echo esc_html( $product->get_name() ); ?></a>
 				</h3>
 				<div class="rfwc-card-price"><?php echo wp_kses_post( $product->get_price_html() ); ?></div>
-				<?php $this->frontend->render_compact_countdown( $product ); ?>
+				<?php
+				if ( $show_countdown ) {
+					$this->frontend->render_compact_countdown( $product );
+				}
+				?>
 				<?php if ( ! empty( $prize_desc ) ) : ?>
 					<div class="rfwc-card-prize">
 						<strong><?php esc_html_e( 'Prize:', 'raffle-for-woocommerce' ); ?></strong>

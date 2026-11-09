@@ -259,6 +259,12 @@ if ( $skill_question_enabled && $question_data && ! $free_entry_enabled ) :
 		</div>
 	<?php endif; ?>
 
+	<?php
+	// Themes that submit this form over AJAX with jQuery serialize() drop the
+	// clicked button, so the product ID also travels in a hidden field.
+	?>
+	<input type="hidden" name="add-to-cart" value="<?php echo esc_attr( $product->get_id() ); ?>" />
+
 	<button type="submit" name="add-to-cart" value="<?php echo esc_attr( $product->get_id() ); ?>" class="single_add_to_cart_button button alt<?php echo esc_attr( wc_wp_theme_get_element_class_name( 'button' ) ? ' ' . wc_wp_theme_get_element_class_name( 'button' ) : '' ); ?>">
 		<?php echo esc_html( $product->single_add_to_cart_text() ); ?>
 	</button>
