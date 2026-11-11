@@ -142,6 +142,7 @@ class RFWC_Admin_Tickets {
 				__( 'Is Gift', 'raffle-for-woocommerce' ),
 				__( 'Purchaser Name', 'raffle-for-woocommerce' ),
 				__( 'Purchaser Email', 'raffle-for-woocommerce' ),
+				__( 'Purchaser Phone', 'raffle-for-woocommerce' ),
 				__( 'Status', 'raffle-for-woocommerce' ),
 				__( 'Order ID', 'raffle-for-woocommerce' ),
 				__( 'Date', 'raffle-for-woocommerce' ),
@@ -162,6 +163,7 @@ class RFWC_Admin_Tickets {
 					$ticket->is_gift() ? __( 'Yes', 'raffle-for-woocommerce' ) : __( 'No', 'raffle-for-woocommerce' ),
 					$ticket->get_purchaser_name(),
 					$ticket->get_purchaser_email(),
+					$this->get_order_phone( $ticket->get_order_id() ),
 					ucfirst( $ticket->get_status() ),
 					$ticket->get_order_id(),
 					wp_date( 'Y-m-d H:i:s', strtotime( $ticket->get_created_at() ) ),
@@ -747,6 +749,10 @@ class RFWC_Admin_Tickets {
 								<td class="column-purchaser">
 									<?php echo esc_html( $ticket->get_purchaser_name() ); ?>
 									<br><span class="rfwc-text-secondary"><?php echo esc_html( $ticket->get_purchaser_email() ); ?></span>
+									<?php $purchaser_phone = $this->get_order_phone( $order_id ); ?>
+									<?php if ( $purchaser_phone ) : ?>
+										<br><a href="<?php echo esc_url( 'tel:' . preg_replace( '/[^0-9+]/', '', $purchaser_phone ) ); ?>" class="rfwc-text-secondary"><?php echo esc_html( $purchaser_phone ); ?></a>
+									<?php endif; ?>
 								</td>
 								<td class="column-order">
 									<a href="<?php echo esc_url( $order_url ); ?>">#<?php echo esc_html( $order_id ); ?></a>
@@ -2826,6 +2832,33 @@ class RFWC_Admin_Tickets {
 			),
 			array( '%d', '%s', '%s', '%d' )
 		);
+	}
+
+	/**
+	 * Get the billing phone for an order, cached per request.
+	 *
+	 * Free and postal entries have no order, so they return an empty string.
+	 *
+	 * @since 1.1.19
+	 *
+	 * @param int $order_id Order ID.
+	 *
+	 * @return string Billing phone, or empty string.
+	 */
+	private function get_order_phone( $order_id ) {
+		static $phones = array();
+
+		$order_id = absint( $order_id );
+		if ( ! $order_id ) {
+			return '';
+		}
+
+		if ( ! isset( $phones[ $order_id ] ) ) {
+			$order               = wc_get_order( $order_id );
+			$phones[ $order_id ] = $order ? (string) $order->get_billing_phone() : '';
+		}
+
+		return $phones[ $order_id ];
 	}
 
 	/**

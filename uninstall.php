@@ -74,6 +74,7 @@ $rfwc_options = array(
 	'rfwc_frontend_accent_color',
 
 	// Print ticket.
+	'rfwc_enable_customer_ticket_print',
 	'rfwc_ticket_primary_color',
 	'rfwc_ticket_footer_text',
 	'rfwc_ticket_badge_text',

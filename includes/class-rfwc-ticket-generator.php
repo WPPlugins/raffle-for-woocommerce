@@ -21,6 +21,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 class RFWC_Ticket_Generator {
 
 	/**
+	 * How many numbers to try before giving up on a ticket.
+	 *
+	 * @since 1.1.19
+	 */
+	const SAVE_ATTEMPTS = 50;
+
+	/**
 	 * Constructor.
 	 *
 	 * @since 1.0.0
@@ -235,7 +242,7 @@ class RFWC_Ticket_Generator {
 
 				$ticket->set_status( 'active' );
 
-				$ticket_id = $ticket->save();
+				$ticket_id = $this->save_new_ticket( $ticket, $raffle_id, $product );
 
 				if ( $ticket_id ) {
 					$generated_tickets[] = $ticket_id;
@@ -368,6 +375,44 @@ class RFWC_Ticket_Generator {
 				}
 			}
 		}
+	}
+
+	/**
+	 * Save a new ticket, picking a fresh number if another order took it first.
+	 *
+	 * @since 1.1.19
+	 *
+	 * @param RFWC_Ticket         $ticket    Ticket to insert.
+	 * @param int                 $raffle_id Raffle ID.
+	 * @param RFWC_Product_Raffle $product   Raffle product.
+	 *
+	 * @return int|false Ticket ID, or false if it could not be saved.
+	 */
+	private function save_new_ticket( $ticket, $raffle_id, $product ) {
+		$ticket_id = $ticket->save();
+
+		// Orders paid at the same time can pick the same number. The unique key
+		// rejects the second insert, so pick a new number instead of losing the ticket.
+		$attempt = 1;
+		while ( ! $ticket_id && $attempt < self::SAVE_ATTEMPTS ) {
+			if ( ! RFWC_Ticket::number_exists( $raffle_id, $ticket->get_ticket_number() ) ) {
+				break; // Failed for another reason; a new number won't help.
+			}
+
+			usleep( wp_rand( 1000, 10000 ) );
+			$ticket->set_ticket_number( $this->generate_ticket_number( $raffle_id, $product ) );
+			$ticket_id = $ticket->save();
+			++$attempt;
+		}
+
+		if ( ! $ticket_id ) {
+			wc_get_logger()->error(
+				sprintf( 'Could not save a ticket for raffle %1$d, order %2$d.', $raffle_id, $ticket->get_order_id() ),
+				array( 'source' => 'raffle-for-woocommerce' )
+			);
+		}
+
+		return $ticket_id;
 	}
 
 	/**

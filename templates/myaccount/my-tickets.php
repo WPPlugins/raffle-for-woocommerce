@@ -109,7 +109,7 @@ $has_tickets = ! empty( $all_tickets );
 					</td>
 
 					<td class="woocommerce-orders-table__cell woocommerce-orders-table__cell-order-actions" data-title="<?php esc_attr_e( 'Actions', 'raffle-for-woocommerce' ); ?>">
-						<?php if ( 'active' === $ticket_status || 'winner' === $ticket_status ) : ?>
+						<?php if ( ( 'active' === $ticket_status || 'winner' === $ticket_status ) && RFWC_PDF_Ticket::is_customer_print_enabled() ) : ?>
 							<a href="<?php echo esc_url( RFWC_PDF_Ticket::get_download_url( $ticket ) ); ?>" class="woocommerce-button button" target="_blank">
 								<?php esc_html_e( 'Print', 'raffle-for-woocommerce' ); ?>
 							</a>

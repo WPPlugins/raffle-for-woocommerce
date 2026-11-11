@@ -687,6 +687,15 @@ class RFWC_Settings {
 			),
 
 			array(
+				'title'    => __( 'Customer Printing', 'raffle-for-woocommerce' ),
+				'desc'     => __( 'Show the Print button on the My Account tickets page', 'raffle-for-woocommerce' ),
+				'id'       => 'rfwc_enable_customer_ticket_print',
+				'default'  => 'yes',
+				'type'     => 'checkbox',
+				'desc_tip' => __( 'When disabled, customers cannot print or open their tickets. Store managers can still print tickets from the admin.', 'raffle-for-woocommerce' ),
+			),
+
+			array(
 				'title'    => __( 'Primary Color', 'raffle-for-woocommerce' ),
 				'desc'     => __( 'Main color used for ticket header and accents', 'raffle-for-woocommerce' ),
 				'id'       => 'rfwc_ticket_primary_color',

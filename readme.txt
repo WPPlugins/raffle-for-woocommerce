@@ -5,7 +5,7 @@ Tags: raffle, lottery, competition, instant win, tickets
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.1.18
+Stable tag: 1.1.19
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -349,6 +349,11 @@ When a free entry arrives by post or email, record it in WooCommerce > Raffle Ti
 16. Prize claimed.
 
 == Changelog ==
+
+= 1.1.19 =
+* Fix: Tickets could go missing when several orders were paid at the same time. Two orders could pick the same ticket number, the second ticket was rejected, and the order ended up with fewer tickets than the customer bought. The plugin now picks a new number and saves the ticket.
+* New: Customer printing setting in Settings > Print Ticket. Turn it off to hide the Print button on the My Account tickets page. Store managers can still print tickets from the admin.
+* New: The purchaser's billing phone shows under their email in the Raffle Tickets list and as a Purchaser Phone column in the CSV export. Props Rafig ([@rafig](https://profiles.wordpress.org/rafig/)).
 
 = 1.1.18 =
 * Fix: Raffle tickets could not be added to the cart with themes that send the product form over AJAX, such as Aki. Those themes leave out the Buy button when they send the form, so the product ID never reached WooCommerce and the cart stayed empty. The form now also sends the product ID in a hidden field.

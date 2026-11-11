@@ -119,6 +119,10 @@ class RFWC_PDF_Ticket {
 			return true;
 		}
 
+		if ( ! self::is_customer_print_enabled() ) {
+			return false;
+		}
+
 		$current_user = wp_get_current_user();
 		if ( ! $current_user->ID ) {
 			return false;
@@ -625,6 +629,27 @@ body {
 		}
 
 		return false;
+	}
+
+	/**
+	 * Whether customers can print their own tickets.
+	 *
+	 * @since 1.1.19
+	 *
+	 * @return bool True if customer printing is enabled.
+	 */
+	public static function is_customer_print_enabled() {
+		/**
+		 * Filters whether customers can print their own raffle tickets.
+		 *
+		 * @since 1.1.19
+		 *
+		 * @param bool $enabled True if the Customer Printing setting is on.
+		 */
+		return (bool) apply_filters(
+			'rfwc_enable_customer_ticket_print',
+			'yes' === get_option( 'rfwc_enable_customer_ticket_print', 'yes' )
+		);
 	}
 
 	/**
