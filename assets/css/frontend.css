@@ -54,6 +54,24 @@
 	letter-spacing: 0.05em;
 }
 
+/* Scheduled draw line: shown when the draw is later than the end date. */
+.rfwc-scheduled-draw {
+	margin: 0 0 1.5em;
+	font-size: 0.9em;
+	color: var(--rfwc-card-text);
+	text-align: center;
+}
+
+.rfwc-countdown-wrapper + .rfwc-scheduled-draw {
+	margin-top: -0.5em;
+}
+
+.rfwc-scheduled-draw-label {
+	margin-right: 0.4em;
+	font-weight: 600;
+	color: var(--rfwc-card-text-secondary);
+}
+
 .rfwc-countdown {
 	display: inline-flex;
 	gap: 10px;

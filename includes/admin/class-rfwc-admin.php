@@ -260,6 +260,38 @@ class RFWC_Admin {
 						),
 					)
 				);
+
+				woocommerce_wp_text_input(
+					array(
+						'id'                => '_rfwc_scheduled_draw_date',
+						'label'             => __( 'Draw date', 'raffle-for-woocommerce' ),
+						'placeholder'       => 'YYYY-MM-DD',
+						'class'             => 'short date-picker',
+						'desc_tip'          => true,
+						'description'       => __( 'When the winners are drawn, if later than the end date. Ticket sales still close at the end date. Leave empty to draw at the end date.', 'raffle-for-woocommerce' ),
+						'value'             => $product ? $product->get_meta( '_rfwc_scheduled_draw_date', true ) : '',
+						'custom_attributes' => array(
+							'maxlength' => 10,
+							'pattern'   => '[0-9]{4}-(0[1-9]|1[012])-(0[1-9]|1[0-9]|2[0-9]|3[01])',
+						),
+					)
+				);
+
+				woocommerce_wp_text_input(
+					array(
+						'id'                => '_rfwc_scheduled_draw_time',
+						'label'             => __( 'Draw time', 'raffle-for-woocommerce' ),
+						'placeholder'       => 'HH:MM',
+						'class'             => 'short',
+						'desc_tip'          => true,
+						'description'       => __( 'The time of the draw (24-hour format). Defaults to the end time if empty.', 'raffle-for-woocommerce' ),
+						'value'             => $product ? $product->get_meta( '_rfwc_scheduled_draw_time', true ) : '',
+						'custom_attributes' => array(
+							'maxlength' => 5,
+							'pattern'   => '([01]?[0-9]|2[0-3]):[0-5][0-9]',
+						),
+					)
+				);
 				?>
 			</div>
 
@@ -982,6 +1014,8 @@ class RFWC_Admin {
 			'_rfwc_start_time',
 			'_rfwc_end_date',
 			'_rfwc_end_time',
+			'_rfwc_scheduled_draw_date',
+			'_rfwc_scheduled_draw_time',
 			'_rfwc_total_tickets',
 			'_rfwc_max_tickets_per_customer',
 			'_rfwc_ticket_format',
@@ -1005,12 +1039,12 @@ class RFWC_Admin {
 				$value = sanitize_text_field( wp_unslash( $_POST[ $field ] ) );
 
 				// Field-specific validation.
-				if ( in_array( $field, array( '_rfwc_start_date', '_rfwc_end_date' ), true ) ) {
+				if ( in_array( $field, array( '_rfwc_start_date', '_rfwc_end_date', '_rfwc_scheduled_draw_date' ), true ) ) {
 					// Validate date format (YYYY-MM-DD) or allow empty.
 					if ( '' !== $value && ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $value ) ) {
 						continue; // Skip invalid date.
 					}
-				} elseif ( in_array( $field, array( '_rfwc_start_time', '_rfwc_end_time' ), true ) ) {
+				} elseif ( in_array( $field, array( '_rfwc_start_time', '_rfwc_end_time', '_rfwc_scheduled_draw_time' ), true ) ) {
 					// Validate time format (HH:MM) or allow empty.
 					if ( '' !== $value && ! preg_match( '/^([01]?\d|2[0-3]):[0-5]\d$/', $value ) ) {
 						continue; // Skip invalid time.
@@ -1048,6 +1082,11 @@ class RFWC_Admin {
 				// Show admin notice.
 				set_transient( 'rfwc_admin_notice_' . get_current_user_id(), __( 'Raffle end date/time must be after the start date/time. End date has been cleared.', 'raffle-for-woocommerce' ), 30 );
 			}
+		}
+
+		// Cross-field validation: the draw date must be after the end date.
+		if ( $product->clear_invalid_scheduled_draw() && ! get_transient( 'rfwc_admin_notice_' . get_current_user_id() ) ) {
+			set_transient( 'rfwc_admin_notice_' . get_current_user_id(), __( 'Raffle draw date/time must be after the end date/time. Draw date has been cleared.', 'raffle-for-woocommerce' ), 30 );
 		}
 
 		// Cross-field validation: max per customer cannot exceed total tickets.
@@ -1270,12 +1309,10 @@ class RFWC_Admin {
 
 		// Schedule or unschedule the precise auto-draw cron event.
 		$final_auto_draw = $product->get_meta( '_rfwc_auto_draw', true );
-		$final_end_date  = $product->get_meta( '_rfwc_end_date', true );
+		$draw_timestamp  = $product->get_draw_timestamp();
 
-		if ( 'yes' === $final_auto_draw && $final_end_date ) {
-			$final_end_time = $product->get_meta( '_rfwc_end_time', true );
-			$draw_datetime  = $final_end_date . ' ' . ( $final_end_time ? $final_end_time : '23:59' );
-			RFWC_Scheduler::schedule_draw( $post_id, $draw_datetime );
+		if ( 'yes' === $final_auto_draw && $draw_timestamp ) {
+			RFWC_Scheduler::schedule_draw( $post_id, wp_date( 'Y-m-d H:i', $draw_timestamp ) );
 		} else {
 			RFWC_Scheduler::unschedule_draw( $post_id );
 		}

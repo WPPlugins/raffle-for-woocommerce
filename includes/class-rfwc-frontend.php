@@ -41,6 +41,7 @@ class RFWC_Frontend {
 		// Add raffle data to product page.
 		add_action( 'woocommerce_single_product_summary', array( $this, 'display_instant_win_badge' ), 14 );
 		add_action( 'woocommerce_single_product_summary', array( $this, 'display_raffle_countdown' ), 15 );
+		add_action( 'woocommerce_single_product_summary', array( $this, 'display_raffle_draw_date' ), 15 );
 		add_action( 'woocommerce_single_product_summary', array( $this, 'display_raffle_progress' ), 16 );
 		add_action( 'woocommerce_single_product_summary', array( $this, 'display_raffle_prize' ), 17 );
 		add_action( 'woocommerce_single_product_summary', array( $this, 'display_raffle_winners' ), 18 );
@@ -283,6 +284,8 @@ class RFWC_Frontend {
 		$start_timestamp = $product->get_start_timestamp();
 		$has_started     = $product->has_started();
 		$has_ended       = $product->has_ended();
+		$draw_timestamp  = $product->is_awaiting_draw() ? $product->get_scheduled_draw_timestamp() : null;
+		$next_timestamp  = ( ! $has_ended && $product->has_scheduled_draw() ) ? $product->get_scheduled_draw_timestamp() : null;
 
 		// Also treat the raffle as ended if it was completed, failed, or cancelled
 		// (before the scheduled end date). The _rfwc_status meta is set by the
@@ -290,8 +293,15 @@ class RFWC_Frontend {
 		if ( ! $has_ended ) {
 			$status = $product->get_meta( '_rfwc_status', true );
 			if ( in_array( $status, array( 'completed', 'failed', 'cancelled' ), true ) ) {
-				$has_ended = true;
+				$has_ended      = true;
+				$draw_timestamp = null;
+				$next_timestamp = null;
 			}
+		}
+
+		// Winners drawn by hand while the raffle waited for its draw date: no draw countdown.
+		if ( $draw_timestamp && ( in_array( $product->get_meta( '_rfwc_status', true ), array( 'completed', 'failed', 'cancelled' ), true ) || RFWC_Winner::raffle_has_draw_winners( $product->get_id() ) ) ) {
+			$draw_timestamp = null;
 		}
 
 		// Pass variables to template.
@@ -303,6 +313,39 @@ class RFWC_Frontend {
 				'start_timestamp' => $start_timestamp,
 				'has_started'     => $has_started,
 				'has_ended'       => $has_ended,
+				'draw_timestamp'  => $draw_timestamp,
+				'next_timestamp'  => $next_timestamp,
+			),
+			'',
+			RFWC_PLUGIN_PATH . 'templates/'
+		);
+	}
+
+	/**
+	 * Display the scheduled draw date on the product page.
+	 *
+	 * Shown only when the draw date is later than the end date and no draw
+	 * has happened yet. Does not depend on the countdown setting.
+	 *
+	 * @since 1.1.20
+	 */
+	public function display_raffle_draw_date() {
+		global $product;
+
+		if ( ! $product instanceof \WC_Product || 'raffle' !== $product->get_type() || ! $product->has_scheduled_draw() ) {
+			return;
+		}
+
+		$status = $product->get_meta( '_rfwc_status', true );
+		if ( in_array( $status, array( 'completed', 'failed', 'cancelled' ), true ) || RFWC_Winner::raffle_has_draw_winners( $product->get_id() ) ) {
+			return;
+		}
+
+		wc_get_template(
+			'single-product/raffle-draw-date.php',
+			array(
+				'product'        => $product,
+				'draw_timestamp' => $product->get_scheduled_draw_timestamp(),
 			),
 			'',
 			RFWC_PLUGIN_PATH . 'templates/'

@@ -271,6 +271,132 @@ class RFWC_Product_Raffle extends WC_Product {
 	}
 
 	/**
+	 * Get the scheduled draw date.
+	 *
+	 * @since 1.1.20
+	 *
+	 * @return string Draw date in YYYY-MM-DD format or empty string.
+	 */
+	public function get_scheduled_draw_date() {
+		return (string) $this->get_meta( '_rfwc_scheduled_draw_date', true );
+	}
+
+	/**
+	 * Get the scheduled draw time.
+	 *
+	 * @since 1.1.20
+	 *
+	 * @return string Draw time in HH:MM format or empty string.
+	 */
+	public function get_scheduled_draw_time() {
+		return (string) $this->get_meta( '_rfwc_scheduled_draw_time', true );
+	}
+
+	/**
+	 * Get the scheduled draw as a timestamp.
+	 *
+	 * An empty draw time falls back to the end time, then 23:59.
+	 *
+	 * @since 1.1.20
+	 *
+	 * @return int|null Unix timestamp or null if no draw date is set.
+	 */
+	public function get_scheduled_draw_timestamp() {
+		$date = $this->get_scheduled_draw_date();
+
+		if ( ! $date ) {
+			return null;
+		}
+
+		$time = $this->get_scheduled_draw_time();
+		if ( ! $time ) {
+			$time = $this->get_end_time() ? $this->get_end_time() : '23:59';
+		}
+
+		try {
+			$dt = new DateTime( $date . ' ' . $time, wp_timezone() );
+			return $dt->getTimestamp();
+		} catch ( Exception $e ) {
+			return null;
+		}
+	}
+
+	/**
+	 * Whether the raffle has a draw date later than its end date.
+	 *
+	 * A draw date without an end date, or not after it, does not count.
+	 *
+	 * @since 1.1.20
+	 *
+	 * @return bool
+	 */
+	public function has_scheduled_draw() {
+		$end  = $this->get_end_timestamp();
+		$draw = $this->get_scheduled_draw_timestamp();
+
+		return $end && $draw && $draw > $end;
+	}
+
+	/**
+	 * Get when the winners are drawn.
+	 *
+	 * The scheduled draw when it is later than the end date, otherwise the
+	 * end date. A stale draw date copied by product duplication falls back
+	 * to the end date this way.
+	 *
+	 * @since 1.1.20
+	 *
+	 * @return int|null Unix timestamp or null if the raffle has no end date.
+	 */
+	public function get_draw_timestamp() {
+		return $this->has_scheduled_draw() ? $this->get_scheduled_draw_timestamp() : $this->get_end_timestamp();
+	}
+
+	/**
+	 * Whether a scheduled draw is set and has not been reached yet.
+	 *
+	 * Blocks the automatic draw and early draw on sellout until the draw date.
+	 *
+	 * @since 1.1.20
+	 *
+	 * @return bool
+	 */
+	public function is_before_scheduled_draw() {
+		return $this->has_scheduled_draw() && $this->get_scheduled_draw_timestamp() > time();
+	}
+
+	/**
+	 * Whether ticket sales have closed and the scheduled draw is still ahead.
+	 *
+	 * @since 1.1.20
+	 *
+	 * @return bool
+	 */
+	public function is_awaiting_draw() {
+		return $this->has_ended() && $this->is_before_scheduled_draw();
+	}
+
+	/**
+	 * Clear a draw date that has no end date or is not after the end date.
+	 *
+	 * Updates meta on the object only; the caller saves.
+	 *
+	 * @since 1.1.20
+	 *
+	 * @return bool True when the draw date was cleared.
+	 */
+	public function clear_invalid_scheduled_draw() {
+		if ( ! $this->get_scheduled_draw_date() || $this->has_scheduled_draw() ) {
+			return false;
+		}
+
+		$this->update_meta_data( '_rfwc_scheduled_draw_date', '' );
+		$this->update_meta_data( '_rfwc_scheduled_draw_time', '' );
+
+		return true;
+	}
+
+	/**
 	 * Get total tickets available.
 	 *
 	 * @since 1.0.0

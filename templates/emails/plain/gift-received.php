@@ -91,8 +91,8 @@ echo "----------\n\n";
 echo esc_html__( 'Raffle:', 'raffle-for-woocommerce' ) . ' ' . esc_html( $raffle_name ) . "\n";
 echo esc_html__( 'Link:', 'raffle-for-woocommerce' ) . ' ' . esc_url( $raffle_link ) . "\n";
 
-if ( ! $is_preview && method_exists( $raffle, 'get_end_date' ) && $raffle->get_end_date() ) {
-	echo esc_html__( 'Draw Date:', 'raffle-for-woocommerce' ) . ' ' . esc_html( wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), strtotime( $raffle->get_end_date() ) ) ) . "\n";
+if ( ! $is_preview && method_exists( $raffle, 'get_draw_timestamp' ) && $raffle->get_draw_timestamp() ) {
+	echo esc_html__( 'Draw Date:', 'raffle-for-woocommerce' ) . ' ' . esc_html( wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $raffle->get_draw_timestamp() ) ) . "\n";
 }
 
 if ( ! $is_preview && method_exists( $raffle, 'get_prize_name' ) && $raffle->get_prize_name() ) {

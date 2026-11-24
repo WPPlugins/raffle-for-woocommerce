@@ -105,6 +105,11 @@ class RFWC_Scheduler {
 				continue;
 			}
 
+			// Wait for a scheduled draw date later than the end date.
+			if ( $product->is_before_scheduled_draw() ) {
+				continue;
+			}
+
 			// Check if already has draw winners (instant win records should not block).
 			if ( RFWC_Winner::raffle_has_draw_winners( $raffle->ID ) ) {
 				continue;
@@ -150,6 +155,12 @@ class RFWC_Scheduler {
 
 		$logger = wc_get_logger();
 		$ctx    = array( 'source' => 'raffle-for-woocommerce' );
+
+		// A scheduled draw date wins over the end date and over early draw on sellout.
+		if ( $product->is_before_scheduled_draw() ) {
+			$logger->debug( sprintf( 'Auto-draw skipped for raffle #%d: scheduled draw date not reached.', $raffle_id ), $ctx );
+			return;
+		}
 
 		// Allow early draw for sold-out raffles; otherwise require ended.
 		$is_early_draw = $product->is_sold_out() && ! $product->has_ended();

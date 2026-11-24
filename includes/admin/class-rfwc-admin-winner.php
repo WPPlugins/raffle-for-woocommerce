@@ -827,6 +827,7 @@ class RFWC_Admin_Winner {
 
 		$product->update_meta_data( '_rfwc_end_date', $new_end_date );
 		$product->update_meta_data( '_rfwc_end_time', $new_end_time );
+		$product->clear_invalid_scheduled_draw();
 		$product->delete_meta_data( '_rfwc_status' );
 		$product->save();
 
@@ -890,6 +891,7 @@ class RFWC_Admin_Winner {
 		// Reset status and set new end date.
 		$product->update_meta_data( '_rfwc_end_date', $new_end_date );
 		$product->update_meta_data( '_rfwc_end_time', $new_end_time );
+		$product->clear_invalid_scheduled_draw();
 		$product->delete_meta_data( '_rfwc_status' );
 		$product->save();
 

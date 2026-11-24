@@ -5,7 +5,7 @@ Tags: raffle, lottery, competition, instant win, tickets
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.1.19
+Stable tag: 1.1.20
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -349,6 +349,11 @@ When a free entry arrives by post or email, record it in WooCommerce > Raffle Ti
 16. Prize claimed.
 
 == Changelog ==
+
+= 1.1.20 =
+* New: Optional Draw date and Draw time fields on raffles. Ticket sales still close at the end date, and winners are drawn at the draw date. Leave both empty and the raffle draws at the end date, as before.
+* New: Once sales close, the product page counts down to the draw and shows the draw date under the countdown.
+* Fix: The Draw Date in ticket and gift emails showed the wrong time. A raffle ending at 7:00 pm on a UTC+6 site showed 6:00 am. The email now shows the real draw time.
 
 = 1.1.19 =
 * Fix: Tickets could go missing when several orders were paid at the same time. Two orders could pick the same ticket number, the second ticket was rejected, and the order ended up with fewer tickets than the customer bought. The plugin now picks a new number and saves the ticket.

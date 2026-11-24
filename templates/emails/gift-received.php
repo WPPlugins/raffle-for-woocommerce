@@ -147,13 +147,13 @@ do_action( 'woocommerce_email_header', $email_heading, $email ); // phpcs:ignore
 				</a>
 			</td>
 		</tr>
-		<?php if ( ! $is_preview && method_exists( $raffle, 'get_end_date' ) && $raffle->get_end_date() ) : ?>
+		<?php if ( ! $is_preview && method_exists( $raffle, 'get_draw_timestamp' ) && $raffle->get_draw_timestamp() ) : ?>
 			<tr>
 				<th scope="row" style="text-align: left; border: 1px solid #e5e5e5; padding: 12px; background-color: #f8f8f8;">
 					<?php esc_html_e( 'Draw Date', 'raffle-for-woocommerce' ); ?>
 				</th>
 				<td style="text-align: left; border: 1px solid #e5e5e5; padding: 12px;">
-					<?php echo esc_html( wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), strtotime( $raffle->get_end_date() ) ) ); ?>
+					<?php echo esc_html( wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $raffle->get_draw_timestamp() ) ); ?>
 				</td>
 			</tr>
 		<?php endif; ?>

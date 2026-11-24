@@ -541,6 +541,11 @@ class RFWC_Ticket_Generator {
 				continue;
 			}
 
+			// A scheduled draw date wins over early draw on sellout.
+			if ( $product->is_before_scheduled_draw() ) {
+				continue;
+			}
+
 			// Must not already have a status set (completed/failed/cancelled).
 			$status = $product->get_meta( '_rfwc_status', true );
 			if ( ! empty( $status ) ) {

@@ -69,12 +69,26 @@
 			$( '.rfwc-countdown' ).each( function() {
 				var $countdown = $( this );
 				var endTime = parseInt( $countdown.data( 'end' ), 10 ) * 1000;
+				var nextTime = parseInt( $countdown.data( 'next' ), 10 ) * 1000 || 0;
+				var nextLabel = $countdown.data( 'next-label' ) || '';
+
+				// Sales closed: count down to the scheduled draw instead.
+				var maybeSwitchToDraw = function() {
+					if ( nextTime && Date.now() >= endTime ) {
+						endTime = nextTime;
+						nextTime = 0;
+						$countdown.closest( '.rfwc-countdown-wrapper' ).find( '.rfwc-countdown-label' ).text( nextLabel );
+					}
+				};
 
 				// Update immediately.
+				maybeSwitchToDraw();
 				self.updateCountdown( $countdown, endTime );
 
 				// Update every second.
 				var interval = setInterval( function() {
+					maybeSwitchToDraw();
+
 					var shouldStop = self.updateCountdown( $countdown, endTime );
 					if ( shouldStop ) {
 						clearInterval( interval );

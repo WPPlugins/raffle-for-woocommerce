@@ -170,7 +170,7 @@ class RFWC_PDF_Ticket {
 		$ticket_number = $ticket->get_formatted_ticket_number();
 		$holder_name   = $ticket->get_holder_name();
 		$raffle_name   = $raffle->get_name();
-		$draw_date     = $raffle->get_end_timestamp();
+		$draw_date     = $raffle->get_draw_timestamp();
 		$qr_code_url   = RFWC_QR_Code::get_ticket_qr_url( $ticket, 150 );
 		$order         = wc_get_order( $ticket->get_order_id() );
 
