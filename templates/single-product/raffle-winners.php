@@ -291,7 +291,7 @@ if ( $is_name_masked || 'none' === $location_display ) {
 					printf(
 						/* translators: %s: date */
 						esc_html__( 'Drawn on: %s', 'raffle-for-woocommerce' ),
-						esc_html( wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), strtotime( $draw_date ) ) )
+						esc_html( mysql2date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $draw_date ) )
 					);
 					?>
 				</p>

@@ -831,6 +831,8 @@ class RFWC_Admin_Winner {
 		$product->delete_meta_data( '_rfwc_status' );
 		$product->save();
 
+		RFWC_Scheduler::sync_draw_event( $product );
+
 		$this->log_activity(
 			$raffle_id,
 			'raffle_extended',
@@ -894,6 +896,8 @@ class RFWC_Admin_Winner {
 		$product->clear_invalid_scheduled_draw();
 		$product->delete_meta_data( '_rfwc_status' );
 		$product->save();
+
+		RFWC_Scheduler::sync_draw_event( $product );
 
 		$this->log_activity(
 			$raffle_id,

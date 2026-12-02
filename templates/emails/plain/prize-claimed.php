@@ -54,8 +54,9 @@ echo "----------\n\n";
 echo esc_html__( 'Ticket Number:', 'raffle-for-woocommerce' ) . ' ' . esc_html( $ticket_number ) . "\n";
 echo esc_html__( 'Raffle:', 'raffle-for-woocommerce' ) . ' ' . esc_html( $raffle_name ) . "\n";
 
-if ( ! $is_preview && method_exists( $raffle, 'get_prize_name' ) && $raffle->get_prize_name() ) {
-	echo esc_html__( 'Prize:', 'raffle-for-woocommerce' ) . ' ' . esc_html( $raffle->get_prize_name() ) . "\n";
+$display_prize_name = $is_preview ? '' : ( isset( $email->prize_name ) ? $email->prize_name : '' );
+if ( ! empty( $display_prize_name ) ) {
+	echo esc_html__( 'Prize:', 'raffle-for-woocommerce' ) . ' ' . esc_html( $display_prize_name ) . "\n";
 }
 
 echo esc_html__( 'Winner:', 'raffle-for-woocommerce' ) . ' ' . esc_html( $winner_name ) . "\n";

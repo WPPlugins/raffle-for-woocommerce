@@ -5,7 +5,7 @@ Tags: raffle, lottery, competition, instant win, tickets
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.1.20
+Stable tag: 1.1.21
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -349,6 +349,14 @@ When a free entry arrives by post or email, record it in WooCommerce > Raffle Ti
 16. Prize claimed.
 
 == Changelog ==
+
+= 1.1.21 =
+* Fix: The winner email showed the first prize to every winner. On a raffle with three prize tiers, the second and third winners got the first prize name and value. Each winner now sees their own prize, and the Prize Claimed email does the same.
+* Fix: Store credit prizes for the sixth winner and later all used the fifth winner's amount. Each tier now keeps its own amount.
+* Fix: The Drawn on time on the product page was shifted by the site timezone. A draw at 7:01 am on a UTC+6 site showed 1:01 pm. It now shows the real draw time.
+* Fix: Warnings after saving a raffle, such as an end date set before the start date, never showed. They now show at the top of the edit screen.
+* Fix: With early draw on sellout turned on, a sold-out raffle still waited for its end date when a draw was already scheduled. It now draws as soon as the last ticket sells.
+* Fix: Extend and Relist didn't schedule the draw for the new end time. The draw is now scheduled when you extend or relist a raffle.
 
 = 1.1.20 =
 * New: Optional Draw date and Draw time fields on raffles. Ticket sales still close at the end date, and winners are drawn at the draw date. Leave both empty and the raffle draws at the end date, as before.

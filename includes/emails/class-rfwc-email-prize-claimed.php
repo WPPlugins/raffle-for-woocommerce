@@ -37,6 +37,13 @@ if ( ! class_exists( 'RFWC_Email_Prize_Claimed' ) ) :
 		public $raffle = null;
 
 		/**
+		 * Prize label for the winner's tier.
+		 *
+		 * @var string
+		 */
+		public $prize_name = '';
+
+		/**
 		 * Constructor.
 		 *
 		 * @since 1.0.4
@@ -115,6 +122,12 @@ if ( ! class_exists( 'RFWC_Email_Prize_Claimed' ) ) :
 			$this->ticket    = $ticket;
 			$this->raffle    = wc_get_product( $raffle_id );
 			$this->recipient = $ticket->get_holder_email();
+
+			$this->prize_name = '';
+			if ( $this->raffle && method_exists( $this->raffle, 'get_prize_label' ) ) {
+				$winner           = RFWC_Winner::get_by_ticket( $ticket->get_id() );
+				$this->prize_name = $this->raffle->get_prize_label( $winner ? $winner->get_prize_tier() : 1 );
+			}
 
 			$this->placeholders['{winner_name}']   = $ticket->get_holder_name();
 			$this->placeholders['{raffle_name}']   = $this->raffle ? $this->raffle->get_name() : '';

@@ -62,10 +62,48 @@ class RFWC_Admin {
 		// Save product meta.
 		add_action( 'woocommerce_process_product_meta_raffle', array( $this, 'save_product_meta' ) );
 
+		// Show validation notices queued while saving raffle meta.
+		add_action( 'admin_notices', array( $this, 'display_save_notices' ) );
+
 		// The 'show_if_raffle' / 'hide_if_raffle' CSS classes are toggled by the
 		// plugin's own admin JS (WooCommerce core doesn't know about the raffle
 		// product type). Only attach those classes to tabs that are truly raffle-only.
 		add_filter( 'woocommerce_product_data_tabs', array( $this, 'hide_default_tabs' ) );
+	}
+
+	/**
+	 * Queue a notice to show after the product save redirect.
+	 *
+	 * @since 1.1.21
+	 *
+	 * @param string $message Notice text.
+	 */
+	private function queue_save_notice( $message ) {
+		$key     = 'rfwc_admin_notice_' . get_current_user_id();
+		$notices = (array) get_transient( $key );
+
+		$notices[] = $message;
+		set_transient( $key, array_values( array_filter( $notices ) ), 60 );
+	}
+
+	/**
+	 * Display and clear notices queued while saving raffle meta.
+	 *
+	 * @since 1.1.21
+	 */
+	public function display_save_notices() {
+		$key     = 'rfwc_admin_notice_' . get_current_user_id();
+		$notices = get_transient( $key );
+
+		if ( empty( $notices ) ) {
+			return;
+		}
+
+		delete_transient( $key );
+
+		foreach ( (array) $notices as $notice ) {
+			printf( '<div class="notice notice-warning is-dismissible"><p>%s</p></div>', esc_html( $notice ) );
+		}
 	}
 
 	/**
@@ -1060,6 +1098,7 @@ class RFWC_Admin {
 		}
 
 		// Cross-field validation: ensure end datetime is after start datetime.
+		$end_date_cleared = false;
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing
 		$start_date = isset( $_POST['_rfwc_start_date'] ) ? sanitize_text_field( wp_unslash( $_POST['_rfwc_start_date'] ) ) : '';
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing
@@ -1080,13 +1119,15 @@ class RFWC_Admin {
 				$product->update_meta_data( '_rfwc_end_time', '' );
 
 				// Show admin notice.
-				set_transient( 'rfwc_admin_notice_' . get_current_user_id(), __( 'Raffle end date/time must be after the start date/time. End date has been cleared.', 'raffle-for-woocommerce' ), 30 );
+				$this->queue_save_notice( __( 'Raffle end date/time must be after the start date/time. End date has been cleared.', 'raffle-for-woocommerce' ) );
+				$end_date_cleared = true;
 			}
 		}
 
 		// Cross-field validation: the draw date must be after the end date.
-		if ( $product->clear_invalid_scheduled_draw() && ! get_transient( 'rfwc_admin_notice_' . get_current_user_id() ) ) {
-			set_transient( 'rfwc_admin_notice_' . get_current_user_id(), __( 'Raffle draw date/time must be after the end date/time. Draw date has been cleared.', 'raffle-for-woocommerce' ), 30 );
+		// The end-date notice already explains a draw date cleared with it.
+		if ( $product->clear_invalid_scheduled_draw() && ! $end_date_cleared ) {
+			$this->queue_save_notice( __( 'Raffle draw date/time must be after the end date/time. Draw date has been cleared.', 'raffle-for-woocommerce' ) );
 		}
 
 		// Cross-field validation: max per customer cannot exceed total tickets.
@@ -1098,14 +1139,12 @@ class RFWC_Admin {
 		if ( $total_tickets_post > 0 && $max_per_post > $total_tickets_post ) {
 			$product->update_meta_data( '_rfwc_max_tickets_per_customer', (string) $total_tickets_post );
 
-			set_transient(
-				'rfwc_admin_notice_' . get_current_user_id(),
+			$this->queue_save_notice(
 				sprintf(
 					/* translators: %d: total tickets value */
 					__( 'Max per customer cannot exceed Total tickets. Value reduced to %d.', 'raffle-for-woocommerce' ),
 					$total_tickets_post
-				),
-				30
+				)
 			);
 		}
 
@@ -1308,14 +1347,7 @@ class RFWC_Admin {
 		$product->save();
 
 		// Schedule or unschedule the precise auto-draw cron event.
-		$final_auto_draw = $product->get_meta( '_rfwc_auto_draw', true );
-		$draw_timestamp  = $product->get_draw_timestamp();
-
-		if ( 'yes' === $final_auto_draw && $draw_timestamp ) {
-			RFWC_Scheduler::schedule_draw( $post_id, wp_date( 'Y-m-d H:i', $draw_timestamp ) );
-		} else {
-			RFWC_Scheduler::unschedule_draw( $post_id );
-		}
+		RFWC_Scheduler::sync_draw_event( $product );
 	}
 }
 

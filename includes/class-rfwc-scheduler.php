@@ -291,6 +291,23 @@ class RFWC_Scheduler {
 	}
 
 	/**
+	 * Book or clear the precise draw event from the raffle's current settings.
+	 *
+	 * @since 1.1.21
+	 *
+	 * @param RFWC_Product_Raffle $product Raffle product.
+	 */
+	public static function sync_draw_event( $product ) {
+		$draw_timestamp = $product->get_draw_timestamp();
+
+		if ( 'yes' === $product->get_meta( '_rfwc_auto_draw', true ) && $draw_timestamp ) {
+			self::schedule_draw( $product->get_id(), wp_date( 'Y-m-d H:i', $draw_timestamp ) );
+		} else {
+			self::unschedule_draw( $product->get_id() );
+		}
+	}
+
+	/**
 	 * Unschedule a raffle draw.
 	 *
 	 * @since 1.0.0

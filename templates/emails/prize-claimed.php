@@ -79,13 +79,14 @@ do_action( 'woocommerce_email_header', $email_heading, $email ); // phpcs:ignore
 				<?php echo esc_html( $raffle_name ); ?>
 			</td>
 		</tr>
-		<?php if ( ! $is_preview && method_exists( $raffle, 'get_prize_name' ) && $raffle->get_prize_name() ) : ?>
+		<?php $display_prize_name = $is_preview ? '' : ( isset( $email->prize_name ) ? $email->prize_name : '' ); ?>
+		<?php if ( ! empty( $display_prize_name ) ) : ?>
 			<tr>
 				<th scope="row" style="text-align: left; border: 1px solid #e5e5e5; padding: 12px; background-color: #f8f8f8;">
 					<?php esc_html_e( 'Prize', 'raffle-for-woocommerce' ); ?>
 				</th>
 				<td style="text-align: left; border: 1px solid #e5e5e5; padding: 12px;">
-					<strong><?php echo esc_html( $raffle->get_prize_name() ); ?></strong>
+					<strong><?php echo esc_html( $display_prize_name ); ?></strong>
 				</td>
 			</tr>
 		<?php endif; ?>

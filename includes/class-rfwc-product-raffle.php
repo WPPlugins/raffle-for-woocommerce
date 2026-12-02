@@ -877,12 +877,12 @@ class RFWC_Product_Raffle extends WC_Product {
 	 *
 	 * @since 1.0.0
 	 *
-	 * @param int $tier Prize tier (1-5) for multi-winner raffles.
+	 * @param int $tier Prize tier for multi-winner raffles.
 	 *
 	 * @return float Credit amount.
 	 */
 	public function get_prize_credit_amount( $tier = 1 ) {
-		$tier = max( 1, min( 5, absint( $tier ) ) );
+		$tier = max( 1, min( rfwc_max_prize_tiers(), absint( $tier ) ) );
 
 		// Try to get tiered credits first.
 		$prize_credits = $this->get_meta( '_rfwc_prize_credits', true );
@@ -902,10 +902,10 @@ class RFWC_Product_Raffle extends WC_Product {
 	 * @since 1.0.0
 	 *
 	 * @param float $amount Credit amount.
-	 * @param int   $tier   Prize tier (1-5) for multi-winner raffles.
+	 * @param int   $tier   Prize tier for multi-winner raffles.
 	 */
 	public function set_prize_credit_amount( $amount, $tier = 1 ) {
-		$tier          = max( 1, min( 5, absint( $tier ) ) );
+		$tier          = max( 1, min( rfwc_max_prize_tiers(), absint( $tier ) ) );
 		$prize_credits = $this->get_meta( '_rfwc_prize_credits', true );
 
 		if ( ! is_array( $prize_credits ) ) {
@@ -914,6 +914,52 @@ class RFWC_Product_Raffle extends WC_Product {
 
 		$prize_credits[ $tier ] = floatval( $amount );
 		$this->update_meta_data( '_rfwc_prize_credits', $prize_credits );
+	}
+
+	/**
+	 * Get the prize label for a tier, based on the prize type.
+	 *
+	 * @since 1.1.21
+	 *
+	 * @param int $tier Prize tier (1, 2, 3...).
+	 *
+	 * @return string Prize product name, store credit label, or custom prize description.
+	 */
+	public function get_prize_label( $tier = 1 ) {
+		switch ( $this->get_prize_type() ) {
+			case 'product':
+				$prize_product = $this->get_prize_product( $tier );
+				return $prize_product ? $prize_product->get_name() : '';
+
+			case 'store_credit':
+				return $this->get_prize_credit_amount( $tier ) > 0 ? __( 'Store credit', 'raffle-for-woocommerce' ) : '';
+
+			default:
+				return (string) $this->get_prize_description( $tier );
+		}
+	}
+
+	/**
+	 * Get the prize value for a tier, based on the prize type.
+	 *
+	 * @since 1.1.21
+	 *
+	 * @param int $tier Prize tier (1, 2, 3...).
+	 *
+	 * @return float Prize product price, store credit amount, or custom prize value.
+	 */
+	public function get_prize_display_value( $tier = 1 ) {
+		switch ( $this->get_prize_type() ) {
+			case 'product':
+				$prize_product = $this->get_prize_product( $tier );
+				return $prize_product ? floatval( $prize_product->get_price() ) : 0;
+
+			case 'store_credit':
+				return $this->get_prize_credit_amount( $tier );
+
+			default:
+				return $this->get_prize_value( $tier );
+		}
 	}
 
 	/**

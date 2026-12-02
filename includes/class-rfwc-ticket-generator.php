@@ -571,8 +571,11 @@ class RFWC_Ticket_Generator {
 				continue;
 			}
 
-			// Schedule an immediate draw.
-			if ( ! wp_next_scheduled( 'rfwc_auto_draw_raffle', array( $raffle_id ) ) ) {
+			// Schedule an immediate draw. The precise end-time event shares this hook and args,
+			// so move it to now instead of treating it as an already-scheduled draw.
+			$next_draw = wp_next_scheduled( 'rfwc_auto_draw_raffle', array( $raffle_id ) );
+			if ( ! $next_draw || $next_draw > time() ) {
+				RFWC_Scheduler::unschedule_draw( $raffle_id );
 				wp_schedule_single_event( time(), 'rfwc_auto_draw_raffle', array( $raffle_id ) );
 			}
 

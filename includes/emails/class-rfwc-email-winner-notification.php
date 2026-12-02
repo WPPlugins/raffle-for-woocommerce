@@ -135,13 +135,11 @@ if ( ! class_exists( 'RFWC_Email_Winner_Notification' ) ) :
 			// Get prize name and value, filterable so Pro can swap in IW-specific prizes.
 			$prize_name  = '';
 			$prize_value = 0;
-			if ( $this->raffle ) {
-				if ( method_exists( $this->raffle, 'get_prize_name' ) ) {
-					$prize_name = $this->raffle->get_prize_name();
-				}
-				if ( method_exists( $this->raffle, 'get_prize_value' ) ) {
-					$prize_value = $this->raffle->get_prize_value();
-				}
+			if ( $this->raffle && method_exists( $this->raffle, 'get_prize_label' ) ) {
+				$winner      = RFWC_Winner::get_by_ticket( $ticket->get_id() );
+				$prize_tier  = $winner ? $winner->get_prize_tier() : 1;
+				$prize_name  = $this->raffle->get_prize_label( $prize_tier );
+				$prize_value = $this->raffle->get_prize_display_value( $prize_tier );
 			}
 
 			/**
